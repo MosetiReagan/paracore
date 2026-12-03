@@ -2,7 +2,7 @@ use crate::{
     hardware,
     worker::{self, CancellationToken, Cancelled, Operation, Request, WorkerConfig},
 };
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -15,16 +15,22 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncReadExt, AsyncWrite, AsyncWriteExt},
     process::{Child, Command},
+    sync::{mpsc, oneshot, watch},
     task::JoinSet,
-    time::timeout,
+    time::{Instant, timeout, timeout_at},
 };
 use tokio_util::task::AbortOnDropHandle;
 
 const MAX_WORKERS: usize = 64;
 const PROFILE_TIMEOUT: Duration = Duration::from_secs(30);
 const LEASE_CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
+const LEASE_VERSION: u32 = 2;
+const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
+const LEASE_TTL: Duration = Duration::from_secs(20);
+const HEARTBEAT_FRAME_LIMIT: usize = 128;
+const EVENT_QUEUE_CAPACITY: usize = 32;
 const RANK_FIELDS: [&str; 6] = [
     "rank",
     "world_size",
@@ -92,6 +98,26 @@ struct Lease {
     threads: usize,
     memory_limit_bytes: Option<u64>,
     spec: Value,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Heartbeat {
+    version: u32,
+    #[serde(rename = "type")]
+    kind: HeartbeatKind,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum HeartbeatKind {
+    Heartbeat,
+}
+
+#[derive(Clone)]
+enum LeaseStatus {
+    Renewed(Instant),
+    Revoked(String),
 }
 
 fn default_timeout() -> u16 {
@@ -181,7 +207,7 @@ impl Config {
                 .map_or_else(|| PathBuf::from("python3"), PathBuf::from)
         });
         Lease {
-            version: worker::VERSION,
+            version: LEASE_VERSION,
             workspace: worker.workspace.clone(),
             python,
             threads: worker.threads,
@@ -525,7 +551,8 @@ async fn launch_ssh(
         result = async {
             let mut stdin = child.stdin.take().context("SSH lease unavailable")?;
             stdin.write_all(&request).await.context("send SSH lease request")?;
-            worker::receive(&mut child, Some(stdin), &mut on_progress).await
+            let heartbeats = AbortOnDropHandle::new(tokio::spawn(send_heartbeats(stdin)));
+            worker::receive(&mut child, || drop(heartbeats), &mut on_progress).await
         } => result,
     };
     if result.is_err() {
@@ -534,6 +561,21 @@ async fn launch_ssh(
         close_ssh(&mut child).await;
     }
     add_diagnostics(result, &mut diagnostics).await
+}
+
+async fn send_heartbeats(mut output: impl AsyncWrite + Unpin) -> Result<()> {
+    let mut frame = serde_json::to_vec(&Heartbeat {
+        version: LEASE_VERSION,
+        kind: HeartbeatKind::Heartbeat,
+    })?;
+    frame.push(b'\n');
+    loop {
+        tokio::time::sleep(HEARTBEAT_INTERVAL).await;
+        output
+            .write_all(&frame)
+            .await
+            .context("send SSH lease heartbeat")?;
+    }
 }
 
 async fn close_ssh(child: &mut Child) {
@@ -625,7 +667,7 @@ fn read_lease(input: &mut impl BufRead) -> Result<Lease> {
     );
     let lease: Lease = serde_json::from_slice(&raw).context("decode SSH lease")?;
     ensure!(
-        lease.version == worker::VERSION,
+        lease.version == LEASE_VERSION,
         "unsupported SSH lease version"
     );
     ensure!(
@@ -633,6 +675,39 @@ fn read_lease(input: &mut impl BufRead) -> Result<Lease> {
         "SSH worker needs absolute workspace and Python paths"
     );
     Ok(lease)
+}
+
+fn read_heartbeat(input: &mut impl BufRead) -> Result<()> {
+    let mut frame = Vec::new();
+    let size = input
+        .take((HEARTBEAT_FRAME_LIMIT + 1) as u64)
+        .read_until(b'\n', &mut frame)?;
+    ensure!(size > 0, "SSH worker lease closed");
+    ensure!(
+        size <= HEARTBEAT_FRAME_LIMIT && frame.last() == Some(&b'\n'),
+        "invalid SSH lease heartbeat framing"
+    );
+    let message: Heartbeat =
+        serde_json::from_slice(&frame).context("decode SSH lease heartbeat")?;
+    ensure!(
+        message.version == LEASE_VERSION,
+        "unsupported SSH lease heartbeat version"
+    );
+    Ok(())
+}
+
+async fn lease_revoked(mut updates: watch::Receiver<LeaseStatus>, ttl: Duration) -> anyhow::Error {
+    loop {
+        let expires = match &*updates.borrow_and_update() {
+            LeaseStatus::Renewed(received) => *received + ttl,
+            LeaseStatus::Revoked(message) => return anyhow!("{message}"),
+        };
+        match timeout_at(expires, updates.changed()).await {
+            Ok(Ok(())) => {}
+            Ok(Err(_)) => return anyhow!("SSH worker lease reader stopped"),
+            Err(_) => return anyhow!("SSH worker lease heartbeat expired"),
+        }
+    }
 }
 
 fn emit(kind: &str, data: Value) -> Result<()> {
@@ -646,47 +721,135 @@ fn emit(kind: &str, data: Value) -> Result<()> {
 }
 
 pub async fn serve_lease(cancellation: CancellationToken) -> Result<()> {
-    let (send_lease, lease) = tokio::sync::oneshot::channel();
-    let monitor = cancellation.clone();
+    let (send_lease, lease) = oneshot::channel();
+    let (heartbeats, updates) = watch::channel(LeaseStatus::Renewed(Instant::now()));
     // A detached reader waits for SSH stdin without holding the Tokio runtime open.
     std::thread::Builder::new()
         .name("ssh-lease".to_owned())
         .spawn(move || {
             let mut stdin = io::stdin().lock();
             let lease = read_lease(&mut stdin);
+            let mut last_seen = Instant::now();
+            if lease.is_ok() {
+                heartbeats.send_replace(LeaseStatus::Renewed(last_seen));
+            }
             let valid = lease.is_ok();
-            if send_lease.send(lease).is_ok() && valid {
-                // EOF or an unexpected extra control byte revokes the lease.
-                let _ = stdin.read(&mut [0_u8]);
-                monitor.cancel();
+            if send_lease.send(lease).is_err() || !valid {
+                return;
+            }
+            loop {
+                let update = match read_heartbeat(&mut stdin) {
+                    Ok(()) => {
+                        let received = Instant::now();
+                        if received.duration_since(last_seen) >= LEASE_TTL {
+                            let _ = heartbeats.send(LeaseStatus::Revoked(
+                                "SSH worker lease heartbeat expired".to_owned(),
+                            ));
+                            break;
+                        }
+                        last_seen = received;
+                        LeaseStatus::Renewed(received)
+                    }
+                    Err(error) => {
+                        let _ = heartbeats.send(LeaseStatus::Revoked(format!("{error:#}")));
+                        break;
+                    }
+                };
+                if heartbeats.send(update).is_err() {
+                    break;
+                }
             }
         })?;
 
     let lease = tokio::select! {
         biased;
         _ = cancellation.cancelled() => return Err(Cancelled.into()),
-        result = lease => result.context("SSH lease reader exited")?,
-    };
-    let result = match lease {
-        Ok(lease) => {
-            lease
-                .execute(cancellation.clone(), |event| {
-                    if emit("progress", event).is_err() {
-                        cancellation.cancel();
-                    }
-                })
-                .await
+        result = timeout(LEASE_TTL, lease) => {
+            result.context("SSH worker lease was not opened")?.context("SSH lease reader exited")?
         }
+    };
+    let output = lease_output(cancellation.clone())?;
+    let result = match lease {
+        Ok(lease) => execute_monitored(lease, &output, updates, cancellation).await,
         Err(error) => Err(error),
     };
     match result {
-        Ok(result) => emit("result", result),
+        Ok(result) => emit_terminal(output, "result", result).await,
         Err(error) => {
             let message: String = format!("{error:#}").chars().take(4096).collect();
-            let _ = emit("error", json!({"message": message}));
+            let _ = emit_terminal(output, "error", json!({"message": message})).await;
             bail!("{message}");
         }
     }
+}
+
+async fn execute_monitored(
+    lease: Lease,
+    output: &mpsc::Sender<LeaseEvent>,
+    updates: watch::Receiver<LeaseStatus>,
+    cancellation: CancellationToken,
+) -> Result<Value> {
+    let execution = lease.execute(cancellation.clone(), |event| {
+        if output.try_send(LeaseEvent::Progress(event)).is_err() {
+            cancellation.cancel();
+        }
+    });
+    tokio::pin!(execution);
+    tokio::select! {
+        biased;
+        error = lease_revoked(updates, LEASE_TTL) => {
+            cancellation.cancel();
+            let _ = execution.await;
+            Err(error)
+        }
+        result = &mut execution => result,
+    }
+}
+
+enum LeaseEvent {
+    Progress(Value),
+    Terminal(&'static str, Value, oneshot::Sender<Result<()>>),
+}
+
+fn lease_output(cancellation: CancellationToken) -> Result<mpsc::Sender<LeaseEvent>> {
+    let (output, mut events) = mpsc::channel(EVENT_QUEUE_CAPACITY);
+    // A stalled SSH stdout must never prevent a rank from being cancelled.
+    std::thread::Builder::new()
+        .name("ssh-output".to_owned())
+        .spawn(move || {
+            while let Some(event) = events.blocking_recv() {
+                match event {
+                    LeaseEvent::Progress(data) => {
+                        if emit("progress", data).is_err() {
+                            cancellation.cancel();
+                            break;
+                        }
+                    }
+                    LeaseEvent::Terminal(kind, data, sent) => {
+                        let _ = sent.send(emit(kind, data));
+                        break;
+                    }
+                }
+            }
+        })?;
+    Ok(output)
+}
+
+async fn emit_terminal(
+    output: mpsc::Sender<LeaseEvent>,
+    kind: &'static str,
+    data: Value,
+) -> Result<()> {
+    let (sent, delivery) = oneshot::channel();
+    timeout(LEASE_CLOSE_TIMEOUT, async {
+        output
+            .send(LeaseEvent::Terminal(kind, data, sent))
+            .await
+            .context("SSH event writer stopped")?;
+        delivery.await.context("SSH event writer stopped")?
+    })
+    .await
+    .context("SSH terminal event delivery timed out")?
 }
 
 #[cfg(test)]
@@ -800,5 +963,74 @@ mod tests {
         ] {
             assert!(read_lease(&mut payload.as_bytes()).is_err());
         }
+    }
+
+    #[test]
+    fn only_versioned_and_bounded_heartbeat_frames_renew_a_lease() -> Result<()> {
+        read_heartbeat(&mut b"{\"version\":2,\"type\":\"heartbeat\"}\n".as_slice())?;
+        for invalid in [
+            b"".as_slice(),
+            b"{\"version\":1,\"type\":\"heartbeat\"}\n",
+            b"{\"version\":2,\"type\":\"heartbeat\"}",
+            b"{\"version\":2,\"type\":\"result\"}\n",
+            b"{\"version\":2,\"type\":\"heartbeat\",\"extra\":true}\n",
+            &[b'a'; HEARTBEAT_FRAME_LIMIT + 1],
+        ] {
+            assert!(read_heartbeat(&mut &*invalid).is_err());
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn silent_lease_expires_while_its_reader_is_open() {
+        let ttl = Duration::from_millis(20);
+        let (controller, updates) = watch::channel(LeaseStatus::Renewed(Instant::now()));
+        let error = lease_revoked(updates, ttl).await;
+        assert_eq!(error.to_string(), "SSH worker lease heartbeat expired");
+        drop(controller);
+    }
+
+    #[tokio::test]
+    async fn an_expired_lease_cancels_and_reaps_an_active_rank() -> Result<()> {
+        use std::{fs, os::unix::fs::PermissionsExt};
+
+        let workspace = tempfile::tempdir()?;
+        let interpreter = workspace.path().join("worker");
+        fs::write(
+            &interpreter,
+            r#"#!/bin/sh
+cat >/dev/null
+printf '{"version":1,"type":"progress","data":{"pid":%s}}\n' "$$"
+exec sleep 60
+"#,
+        )?;
+        fs::set_permissions(&interpreter, fs::Permissions::from_mode(0o700))?;
+        let lease = Lease {
+            version: LEASE_VERSION,
+            workspace: workspace.path().to_owned(),
+            python: interpreter,
+            threads: 1,
+            memory_limit_bytes: None,
+            spec: json!({}),
+        };
+        let (output, mut events) = mpsc::channel(4);
+        let (controller, updates) = watch::channel(LeaseStatus::Renewed(Instant::now()));
+        let worker = tokio::spawn(async move {
+            execute_monitored(lease, &output, updates, CancellationToken::new()).await
+        });
+        let Some(LeaseEvent::Progress(activity)) =
+            timeout(Duration::from_secs(10), events.recv()).await?
+        else {
+            bail!("worker did not report its PID");
+        };
+        let pid = activity["pid"].as_u64().context("invalid worker PID")?;
+        let process = PathBuf::from(format!("/proc/{pid}"));
+        assert!(process.exists());
+
+        controller.send_replace(LeaseStatus::Renewed(Instant::now() - LEASE_TTL));
+        let error = timeout(Duration::from_secs(5), worker).await??.unwrap_err();
+        assert_eq!(error.to_string(), "SSH worker lease heartbeat expired");
+        assert!(!process.exists());
+        Ok(())
     }
 }

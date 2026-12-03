@@ -48,4 +48,4 @@ This example runs rank 0 locally and rank 1 over SSH. Set `master_addr` to the r
 local-ai distributed run --config inventory.json
 ```
 
-The CLI writes versioned progress JSON to stderr and a rank-ordered result to stdout. On rank failure or interruption, it cancels the remaining ranks. The SSH stdin lease also cancels the remote worker when the coordinator disconnects. Restart with the same dataset, rank count, thread settings and training specification, setting `"resume": true` in `spec`.
+The CLI writes versioned progress JSON to stderr and a rank-ordered result to stdout. On rank failure or interruption, it cancels the remaining ranks. The coordinator renews the SSH stdin lease every five seconds. The remote worker is cancelled if stdin closes, a heartbeat is malformed, or 20 seconds pass without a valid heartbeat. Restart with the same dataset, rank count, thread settings and training specification, setting `"resume": true` in `spec`.

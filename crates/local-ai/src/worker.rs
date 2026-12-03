@@ -11,7 +11,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader},
-    process::{Child, ChildStdin, Command},
+    process::{Child, Command},
     time::timeout,
 };
 pub use tokio_util::sync::CancellationToken;
@@ -280,13 +280,13 @@ async fn exchange(
         .await
         .context("send worker request")?;
     drop(stdin);
-    receive(child, None, on_progress).await
+    receive(child, || {}, on_progress).await
 }
 
 /// A remote worker keeps the lease open until it supplies a terminal event.
 pub(crate) async fn receive(
     child: &mut Child,
-    lease: Option<ChildStdin>,
+    release_lease: impl FnOnce(),
     on_progress: &mut impl FnMut(Value),
 ) -> Result<Value> {
     let mut stdout = BufReader::new(child.stdout.take().context("worker stdout unavailable")?);
@@ -307,7 +307,7 @@ pub(crate) async fn receive(
         }
     };
 
-    drop(lease);
+    release_lease();
     let status = timeout(TERMINAL_TIMEOUT, async {
         ensure!(
             next_event(&mut stdout, &mut buffer).await?.is_none(),

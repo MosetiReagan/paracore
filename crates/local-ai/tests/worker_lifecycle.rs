@@ -239,6 +239,19 @@ exec sleep 60
 
 #[tokio::test]
 async fn ssh_lease_eof_revokes_and_reaps_a_worker() -> Result<()> {
+    verify_lease_revocation(None, "SSH worker lease closed").await
+}
+
+#[tokio::test]
+async fn ssh_lease_rejects_malformed_heartbeat_and_reaps_a_worker() -> Result<()> {
+    verify_lease_revocation(
+        Some(b"{\"version\":2,\"type\":\"heartbeat\"}\n{\"version\":1,\"type\":\"heartbeat\"}\n"),
+        "unsupported SSH lease heartbeat version",
+    )
+    .await
+}
+
+async fn verify_lease_revocation(frames: Option<&[u8]>, reason: &str) -> Result<()> {
     let fixture = Fixture::new(
         r#"
 cat >/dev/null
@@ -247,7 +260,7 @@ exec sleep 60
 "#,
     )?;
     let lease = json!({
-        "version": 1,
+        "version": 2,
         "workspace": fixture.workspace.path(),
         "python": fixture.config.python,
         "threads": 1,
@@ -266,13 +279,19 @@ exec sleep 60
         .write_all(format!("{lease}\n").as_bytes())
         .await?;
     let pid = wait_for_worker_pid(fixture.workspace.path()).await?;
-    drop(lease_channel);
+    let _open_lease = if let Some(frames) = frames {
+        lease_channel.write_all(frames).await?;
+        Some(lease_channel)
+    } else {
+        drop(lease_channel);
+        None
+    };
 
     let output = tokio::time::timeout(Duration::from_secs(5), remote.wait_with_output()).await??;
     assert!(!output.status.success());
     let terminal: Value = serde_json::from_slice(&output.stdout)?;
     assert_eq!(terminal["type"], "error");
-    assert_eq!(terminal["data"]["message"], "worker operation cancelled");
+    assert_eq!(terminal["data"]["message"], reason);
     assert!(!Path::new(&format!("/proc/{pid}")).exists());
     Ok(())
 }
