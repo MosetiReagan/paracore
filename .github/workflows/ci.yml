@@ -52,6 +52,21 @@ jobs:
         run: uv run --locked --python 3.12 python tests/e2e/verify_api.py --binary target/debug/local-ai --verify-tls
       - name: Verify coordinated CPU training and rank recovery
         run: uv run --locked --python 3.12 python tests/e2e/verify_distributed.py --binary target/debug/local-ai
+      - name: Install native PostgreSQL tools for independent fault tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql
+      - name: Independently verify upload and scheduler fault recovery
+        run: |
+          uv run --locked --python 3.12 python tests/e2e/verify_remediation.py \
+            --binary target/debug/local-ai --python .venv/bin/python \
+            --postgres-bin "$(pg_config --bindir)" | tee "$RUNNER_TEMP/runtime-remediation.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: runtime-remediation-${{ matrix.runner }}
+          path: ${{ runner.temp }}/runtime-remediation.log
+          if-no-files-found: warn
 
   worker:
     strategy:
@@ -88,7 +103,24 @@ jobs:
       - name: Verify CPU PyTorch and run tests
         run: |
           uv run --locked python -c 'import torch; assert torch.version.cuda is None and torch.version.hip is None'
-          uv run --locked pytest
+          uv run --locked pytest --junitxml="$RUNNER_TEMP/worker-results.xml"
+      - name: Build the Rust CLI for the independent ML regression workflow
+        run: |
+          rustup toolchain install --profile minimal
+          cargo build --locked --workspace
+      - name: Verify model comparisons and original GGUF CPU regression
+        run: |
+          uv run --locked python tests/e2e/verify_ml_remediation.py \
+            --binary target/debug/local-ai --llama-server "$LOCAL_AI_LLAMA_SERVER" \
+            | tee "$RUNNER_TEMP/ml-remediation.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: worker-remediation-${{ matrix.runner }}
+          path: |
+            ${{ runner.temp }}/worker-results.xml
+            ${{ runner.temp }}/ml-remediation.log
+          if-no-files-found: warn
 
   rust-dependencies:
     runs-on: ubuntu-24.04
