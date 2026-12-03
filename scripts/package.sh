@@ -43,6 +43,11 @@ while IFS= read -r -d '' entry; do
             printf 'Credential or model artifact cannot be released: %s\n' "$path" >&2
             exit 1 ;;
     esac
+    case "$path" in
+        RELEASE|SOURCE_MANIFEST.sha256)
+            printf 'Reserved release metadata path is tracked: %s\n' "$path" >&2
+            exit 1 ;;
+    esac
 done < <(git -C "$root" ls-tree -r -z "$revision")
 mkdir -p -- "$output_dir"
 output_dir=$(realpath -e -- "$output_dir")
@@ -51,6 +56,21 @@ trap 'rm -rf -- "$stage"' EXIT
 
 git -C "$root" -c tar.umask=000 archive --prefix="$package/" "$revision" -- \
     ':(exclude)audit' ':(exclude)remediation' | tar -x -C "$stage"
+# Local Git attributes can omit or substitute files even with a clean checkout.
+# Check every source blob before describing the export as a complete release.
+while IFS= read -r -d '' entry; do
+    path=${entry#*$'\t'}
+    case "$path" in
+        audit/*|remediation/*) continue ;;
+    esac
+    metadata=${entry%%$'\t'*}
+    expected=${metadata##* }
+    if [[ ! -f $stage/$package/$path || -L $stage/$package/$path ]] ||
+        [[ $(git -C "$root" hash-object --no-filters -- "$stage/$package/$path") != "$expected" ]]; then
+        printf 'Git archive omitted or changed a source file: %s\n' "$path" >&2
+        exit 1
+    fi
+done < <(git -C "$root" ls-tree -r -z "$revision")
 printf '%s\n' "$revision" > "$stage/$package/RELEASE"
 (
     cd -- "$stage/$package"

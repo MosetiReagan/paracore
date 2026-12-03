@@ -32,6 +32,12 @@ git -C "$repo" config tar.umask 0177
 printf '%s\n' '/audit -export-ignore' '/remediation -export-ignore' > "$repo/.git/info/attributes"
 (umask 077; TAR_OPTIONS=--mode=000 GZIP=-9 "$repo/scripts/package.sh" "$scratch/configured")
 cmp -- "$scratch/022/$package.tar.gz" "$scratch/configured/$package.tar.gz"
+printf '%s\n' 'Cargo.lock export-ignore' >> "$repo/.git/info/attributes"
+if "$repo/scripts/package.sh" "$scratch/incomplete"; then
+    printf '%s\n' 'An archive omitting required source was released.' >&2
+    exit 1
+fi
+printf '%s\n' '/audit -export-ignore' '/remediation -export-ignore' > "$repo/.git/info/attributes"
 mkdir -- "$scratch/extracted"
 (umask 077; tar --same-permissions -xzf "$scratch/022/$package.tar.gz" -C "$scratch/extracted")
 extracted="$scratch/extracted/$package"
