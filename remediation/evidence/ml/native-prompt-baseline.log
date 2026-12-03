@@ -1,0 +1,4 @@
+{'prompt': '<bos>', 'audited_native_tokens': [72], 'literal_content_tokens': [202], 'different': True}
+{'prompt': 'hello <eos>', 'audited_native_tokens': [16], 'literal_content_tokens': [81], 'different': True}
+{'prompt': 'literal <pad> world', 'audited_native_tokens': [196], 'literal_content_tokens': [218], 'different': True}
+{'prompt': '<unk> 世界', 'audited_native_tokens': [72], 'literal_content_tokens': [27], 'different': True}

@@ -4,6 +4,7 @@ import json
 import os
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
 from urllib.error import URLError
@@ -14,11 +15,12 @@ import numpy as np
 import pytest
 import torch
 from local_ai_worker.gguf_export import write_gguf
+from local_ai_worker.gguf_runtime import cpu_policy, server_command
 from local_ai_worker.model import Decoder, ModelConfig
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
 
 
-def export_fixture(tmp_path, vocab_size=300, *, prefix_space=False):
+def export_fixture(tmp_path, vocab_size=300, *, prefix_space=False, d_model=48):
     tokenizer = Tokenizer(models.BPE(unk_token="<unk>"))
     tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=prefix_space)
     tokenizer.decoder = decoders.ByteLevel()
@@ -41,10 +43,10 @@ def export_fixture(tmp_path, vocab_size=300, *, prefix_space=False):
         ModelConfig(
             vocab_size=tokenizer.get_vocab_size(),
             block_size=32,
-            d_model=48,
+            d_model=d_model,
             n_heads=4,
             n_layers=2,
-            d_ff=96,
+            d_ff=d_model * 2,
         )
     ).eval()
     # The server defers probabilities for pieces that start an incomplete
@@ -212,3 +214,149 @@ def test_llama_server_tokenization_and_next_token_probabilities(tmp_path, vocab_
         except subprocess.TimeoutExpired:
             server.kill()
             server.wait(timeout=5)
+
+
+def test_cpu_runtime_preflights_original_head_dimension_and_artifact(tmp_path):
+    model, _, tokenizer_path = export_fixture(tmp_path, d_model=24)
+    output = tmp_path / "model.gguf"
+    write_gguf(model, tokenizer_path, output)
+    command, policy = server_command(output, sys.executable)
+    assert policy["head_dimension"] == 6
+    assert policy["q_row_stride_bytes"] == 24
+    assert command[command.index("--flash-attn") + 1] == "off"
+    assert command[command.index("--ctx-size") + 1] == "32"
+    assert model.config.d_model == 24 and model.config.n_heads == 4
+    with pytest.raises(ValueError, match="head dimension 6.*stride 24"):
+        server_command(output, sys.executable, flash_attention="on")
+    with pytest.raises(ValueError, match="loopback"):
+        server_command(output, sys.executable, host="0.0.0.0")
+    with output.open("ab") as stream:
+        stream.write(b"corrupt")
+    with pytest.raises(ValueError, match="integrity"):
+        server_command(output, sys.executable)
+
+
+def test_cpu_runtime_rejects_stale_metadata_and_checks_alignment(tmp_path):
+    assert cpu_policy(48, 4, "on")["flash_attention"] == "on"
+    assert cpu_policy(48, 4)["flash_attention"] == "auto"
+    assert cpu_policy(24, 4, "off")["flash_attention"] == "off"
+    model, _, tokenizer_path = export_fixture(tmp_path)
+    output = tmp_path / "model.gguf"
+    write_gguf(model, tokenizer_path, output)
+    sidecar = tmp_path / "model.runtime.json"
+    manifest = json.loads(sidecar.read_text())
+    manifest["context_length"] = 64
+    sidecar.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="does not match metadata"):
+        server_command(output, sys.executable)
+
+
+@pytest.mark.parametrize(
+    ("d_model", "flash_attention", "selected"),
+    [
+        (24, "auto", "off"),
+        (24, "off", "off"),
+        (48, "auto", "auto"),
+        (48, "on", "on"),
+        (48, "off", "off"),
+    ],
+)
+def test_documented_cpu_launcher_generates_with_probability_parity(
+    tmp_path, d_model, flash_attention, selected
+):
+    if not (executable := os.getenv("LOCAL_AI_LLAMA_SERVER")):
+        pytest.skip("set LOCAL_AI_LLAMA_SERVER to a llama-server binary")
+    torch.set_num_threads(1)
+    model, tokenizer, tokenizer_path = export_fixture(tmp_path, d_model=d_model)
+    output = tmp_path / "model.gguf"
+    write_gguf(model, tokenizer_path, output)
+    with socket.socket(socket.AF_INET) as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    log_path = tmp_path / "cpu-launcher.log"
+    # Exercise the documented, installed entrypoint in another real process,
+    # including its preflight, safe default and exec into the pinned runtime.
+    command = [
+        sys.executable,
+        "-m",
+        "local_ai_worker.gguf_runtime",
+        "--model",
+        str(output),
+        "--server",
+        executable,
+        "--port",
+        str(port),
+    ]
+    if flash_attention != "auto":
+        command.extend(("--flash-attention", flash_attention))
+    with log_path.open("wb") as output_log:
+        server = subprocess.Popen(command, stdout=output_log, stderr=subprocess.STDOUT)
+    try:
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and server.poll() is None:
+            try:
+                with urlopen(f"{url}/health", timeout=1) as response:
+                    if json.load(response)["status"] == "ok":
+                        break
+            except (URLError, TimeoutError):
+                time.sleep(0.05)
+        else:
+            pytest.fail(f"CPU launcher did not become healthy:\n{log_path.read_text()}")
+        assert f'"flash_attention": "{selected}"' in log_path.read_text()
+        for prompt in (" hello there!", "naïve café ☃", "<eos> 世界 ok"):
+            tokens = tokenizer.encode(prompt, add_special_tokens=False).ids
+            assert (
+                post_json(
+                    f"{url}/tokenize",
+                    {"content": prompt, "add_special": False, "parse_special": False},
+                )["tokens"]
+                == tokens
+            )
+            expected_steps = []
+            expected_ids = []
+            context = list(tokens)
+            with torch.inference_mode():
+                for _ in range(3):
+                    expected = model(torch.tensor([context]))[0, -1].log_softmax(dim=-1)
+                    expected_steps.append(expected)
+                    expected_ids.append(int(expected.argmax()))
+                    context.append(expected_ids[-1])
+            result = post_json(
+                f"{url}/completion",
+                {
+                    "prompt": tokens,
+                    "n_predict": 3,
+                    "n_probs": model.config.vocab_size,
+                    "temperature": -1.0,
+                    "cache_prompt": False,
+                    "return_tokens": True,
+                },
+            )
+            assert result["tokens"] == expected_ids
+            steps = result["completion_probabilities"]
+            assert len(steps) == len(expected_steps)
+            for step, expected in zip(steps, expected_steps, strict=True):
+                probabilities = [
+                    entry["logprob"]
+                    for entry in sorted(step["top_logprobs"], key=lambda entry: entry["id"])
+                ]
+                np.testing.assert_allclose(probabilities, expected.numpy(), atol=2e-4, rtol=0)
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait(timeout=5)
+
+
+def test_gguf_rejects_non_finite_weights_before_publishing(tmp_path):
+    model, _, tokenizer_path = export_fixture(tmp_path)
+    with torch.no_grad():
+        model.lm_head.weight[0, 0] = torch.nan
+    output = tmp_path / "model.gguf"
+    with pytest.raises(ValueError, match="non-finite tensor"):
+        write_gguf(model, tokenizer_path, output)
+    assert not output.exists()
+    assert not output.with_suffix(".runtime.json").exists()

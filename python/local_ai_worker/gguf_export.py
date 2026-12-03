@@ -11,6 +11,7 @@ import torch
 from tokenizers import Tokenizer, pre_tokenizers
 from torch import Tensor
 
+from .gguf_runtime import write_runtime_manifest
 from .model import Decoder
 
 _SPECIAL_TOKENS = ("<pad>", "<bos>", "<eos>", "<unk>")
@@ -171,6 +172,7 @@ def write_gguf(model: Decoder, tokenizer_path: Path, output_file: Path) -> None:
     writer = _GGUFWriter(output_file, arch="gpt2")
     config = model.config
     writer.add_name("Local AI Transformer")
+    writer.add_uint32("local_ai.export.version", 1)
     writer.add_file_type(gguf.LlamaFileType.ALL_F32)
     writer.add_vocab_size(config.vocab_size)
     writer.add_context_length(config.block_size)
@@ -196,6 +198,8 @@ def write_gguf(model: Decoder, tokenizer_path: Path, output_file: Path) -> None:
     parameters = _tensor_map(model)
     dtype = np.dtype(np.float32)
     for name, tensor in parameters:
+        if not bool(torch.isfinite(tensor).all()):
+            raise ValueError(f"GGUF export cannot serialize non-finite tensor: {name}")
         writer.add_tensor_info(name, tensor.shape, dtype, tensor.numel() * dtype.itemsize)
     try:
         writer.write_header_to_file()
@@ -208,3 +212,4 @@ def write_gguf(model: Decoder, tokenizer_path: Path, output_file: Path) -> None:
             )
     finally:
         writer.close()
+    write_runtime_manifest(output_file, config.d_model, config.n_heads, config.block_size)

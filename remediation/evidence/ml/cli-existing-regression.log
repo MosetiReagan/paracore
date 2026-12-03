@@ -1,0 +1,8 @@
+PASS runtime
+PASS datasets
+PASS model initialization and reload
+PASS CPU training, parameter changes and causal loss
+PASS interruption, integrity, and deterministic recovery
+PASS continued pretraining, full fine-tuning and LoRA merge
+PASS llama.cpp CPU load and generation
+PASS evaluation, inference, quantization and export

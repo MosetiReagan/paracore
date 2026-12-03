@@ -1,0 +1,50 @@
+...................F.....................................                [100%]
+=================================== FAILURES ===================================
+____________ test_distributed_updates_match_global_token_weighting _____________
+
+tmp_path = PosixPath('/tmp/pytest-of-boxd/pytest-41/test_distributed_updates_match0')
+
+    @pytest.mark.skipif(not torch.distributed.is_gloo_available(), reason="PyTorch lacks Gloo")
+    def test_distributed_updates_match_global_token_weighting(tmp_path):
+        torch.set_num_threads(1)
+        dataset(tmp_path)
+        follower = tmp_path / "worker2"
+        follower.mkdir()
+        shutil.copytree(tmp_path / "packed", follower / "packed")
+        spec = {
+            "dataset": "packed",
+            "output": "distributed",
+            "config": _config(),
+            "steps": 3,
+            "batch_size": 7,
+            "grad_accum": 3,
+            "seed": 91,
+            "checkpoint_every": 2,
+        }
+        with _ranks([tmp_path, follower], spec) as workers:
+>           main, other = (_receive(worker) for worker in workers)
+            ^^^^^^^^^^^
+
+tests/test_distributed.py:89: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_distributed.py:89: in <genexpr>
+    main, other = (_receive(worker) for worker in workers)
+                   ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+worker = <Popen: returncode: -6 args: ['/home/boxd/local_ai-remediation-ml/.venv/bin/...>
+succeeded = True
+
+    def _receive(worker, *, succeeded=True):
+        stdout, stderr = worker.communicate(timeout=35)
+        events = [json.loads(line) for line in stdout.splitlines()]
+>       assert (worker.returncode == 0) == succeeded, (stderr, events)
+E       AssertionError: ('terminate called without an active exception
+E         ', [{'version': 1, 'type': 'result', 'data': {'step': 3, 'examples': 126, 'tokens': 756, 'loss': 4.1566186935182605, ...}}])
+E       assert (-6 == 0) == True
+E        +  where -6 = <Popen: returncode: -6 args: ['/home/boxd/local_ai-remediation-ml/.venv/bin/...>.returncode
+
+tests/test_distributed.py:62: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_distributed.py::test_distributed_updates_match_global_token_weighting
+1 failed, 56 passed in 31.21s

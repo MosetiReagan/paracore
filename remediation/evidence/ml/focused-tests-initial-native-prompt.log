@@ -1,0 +1,47 @@
+.......F...............                                                  [100%]
+=================================== FAILURES ===================================
+____ test_reserved_token_text_is_content_and_matches_independent_generation ____
+
+tmp_path = PosixPath('/tmp/pytest-of-boxd/pytest-37/test_reserved_token_text_is_co0')
+
+    def test_reserved_token_text_is_content_and_matches_independent_generation(tmp_path):
+        torch.set_num_threads(1)
+        model, _, tokenizer_path = export_fixture(tmp_path, d_model=24)
+        with atomic_directory(tmp_path / "model") as stage:
+            save_model(model, stage, tokenizer=tokenizer_path)
+        tokenizer = Tokenizer.from_file(str(tokenizer_path))
+        bos, pad = tokenizer.token_to_id("<bos>"), tokenizer.token_to_id("<pad>")
+    
+        def greedy(ids):
+            with torch.inference_mode():
+                scores = model(torch.tensor([[bos, *ids][-model.config.block_size :]]))[0, -1]
+            scores[[bos, pad]] = -torch.inf
+            return int(scores.argmax())
+    
+        # Choose a deterministic prompt where treating a literal reserved-token
+        # string as an injected control token changes the model's next token. The
+        # old inference implementation therefore fails this regression assertion.
+        control = Tokenizer.from_file(str(tokenizer_path))
+        tokenizer.encode_special_tokens = True
+        for prompt in ("<bos>", "hello <eos>", "literal <pad> world", "<unk> 世界"):
+            literal_ids = tokenizer.encode(prompt, add_special_tokens=False).ids
+            control_ids = control.encode(prompt, add_special_tokens=False).ids
+>           if literal_ids != control_ids and greedy(literal_ids) != greedy(control_ids):
+                                              ^^^^^^^^^^^^^^^^^^^
+
+tests/test_inference.py:37: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ids = [31, 69, 82, 86, 33]
+
+    def greedy(ids):
+        with torch.inference_mode():
+            scores = model(torch.tensor([[bos, *ids][-model.config.block_size :]]))[0, -1]
+>       scores[[bos, pad]] = -torch.inf
+        ^^^^^^^^^^^^^^^^^^
+E       RuntimeError: Inplace update to inference tensor outside InferenceMode is not allowed.You can make a clone to get a normal tensor before doing inplace update.See https://github.com/pytorch/rfcs/pull/17 for more details.
+
+tests/test_inference.py:26: RuntimeError
+=========================== short test summary info ============================
+FAILED tests/test_inference.py::test_reserved_token_text_is_content_and_matches_independent_generation
+1 failed, 22 passed in 4.61s

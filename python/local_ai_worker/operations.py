@@ -1,10 +1,14 @@
 """Validation, portable model exports and local autoregressive inference."""
 
+import hashlib
+import json
 import math
+import platform
 import resource
 import shutil
 import time
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 
 import torch
@@ -12,7 +16,7 @@ from safetensors.torch import load_file, save_file
 from tokenizers import Tokenizer
 from torch.nn import functional as F
 
-from .batches import open_dataset
+from .batches import PackedDataset, open_dataset
 from .config import fields, integer, number
 from .model import Decoder, ModelConfig, admit_model, load_model_with_manifest, save_model
 from .paths import (
@@ -92,20 +96,29 @@ def _open_model(path: Path) -> tuple[Decoder, dict]:
     return model.eval(), files
 
 
-@torch.inference_mode()
-def evaluate(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
-    fields(spec, {"model", "dataset", "batch_size", "max_batches"})
-    batch_size = integer(spec, "batch_size", 1, 4096, 1)
-    maximum = integer(spec, "max_batches", 1, 10_000_000) if "max_batches" in spec else None
-    model_path = workspace_path(workspace, spec.get("model"))
-    dataset = open_dataset(workspace, spec.get("dataset"))
+def _identity(value: dict) -> str:
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _score_model(
+    workspace: Path,
+    relative: str,
+    dataset: PackedDataset,
+    configuration: dict,
+    role: str,
+    progress: Callable[[dict], None],
+) -> dict:
+    model_path = workspace_path(workspace, relative)
     model, files = _open_model(model_path)
     if (
         model.config.vocab_size != dataset.vocab_size
         or model.config.block_size < dataset.block_size
     ):
-        raise ValueError("model vocabulary or context does not match dataset")
-    _verified_tokenizer(model_path, files, dataset.path)
+        raise ValueError(f"{role} model vocabulary or context does not match dataset")
+    tokenizer = _verified_tokenizer(model_path, files, dataset.path)
+    batch_size = configuration["batch_size"]
+    maximum = configuration["max_batches"]
     admit_model(
         model.config,
         multiplier=1,
@@ -131,7 +144,14 @@ def evaluate(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> d
             tokens += used
         batches += 1
         if batches == 1 or batches % 25 == 0:
-            progress({"batches": batches, "tokens": tokens, "loss": loss_sum / max(tokens, 1)})
+            progress(
+                {
+                    "evaluation_role": role,
+                    "batches": batches,
+                    "tokens": tokens,
+                    "loss": loss_sum / max(tokens, 1),
+                }
+            )
         if maximum is not None and batches >= maximum:
             break
     if not tokens:
@@ -140,6 +160,36 @@ def evaluate(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> d
     loss = loss_sum / tokens
     if not math.isfinite(loss) or loss > 700:
         raise ValueError("validation loss is outside the finite perplexity range")
+    # An operator may replace artifact files while an evaluation is running.
+    # Do not attest the original version if the files changed after loading.
+    for name, expected in files.items():
+        if sha256_file(file_path(model_path, name)) != expected:
+            raise ValueError(f"model artifact changed during evaluation: {name}")
+    model_version = {
+        "format": "int8-rowwise" if _QUANTIZED_FILE in files else "safetensors",
+        "config": asdict(model.config),
+        "files": files,
+    }
+    provenance = {
+        "version": 1,
+        "model": {"path": relative, "id": _identity(model_version), **model_version},
+        "dataset": {
+            "path": dataset.path.relative_to(workspace).as_posix(),
+            "id": dataset.manifest["id"],
+            "manifest_sha256": sha256_file(file_path(dataset.path, "manifest.json")),
+            "files": dataset.manifest["files"],
+        },
+        "tokenizer_sha256": sha256_file(tokenizer),
+        "configuration": configuration,
+        "configuration_id": _identity(configuration),
+        "environment": {
+            "torch_version": str(torch.__version__),
+            "python_version": platform.python_version(),
+            "machine": platform.machine(),
+            "threads": torch.get_num_threads(),
+            "interop_threads": torch.get_num_interop_threads(),
+        },
+    }
     return {
         "loss": loss,
         "perplexity": math.exp(loss),
@@ -148,7 +198,62 @@ def evaluate(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> d
         "tokens_per_second": tokens / elapsed,
         "elapsed_seconds": elapsed,
         "peak_rss_bytes": _peak_rss(),
+        "provenance": provenance,
     }
+
+
+@torch.inference_mode()
+def evaluate(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+    fields(spec, {"model", "dataset", "batch_size", "max_batches", "baseline", "max_loss_increase"})
+    batch_size = integer(spec, "batch_size", 1, 4096, 1)
+    maximum = integer(spec, "max_batches", 1, 10_000_000) if "max_batches" in spec else None
+    baseline = spec.get("baseline")
+    if "max_loss_increase" in spec and baseline is None:
+        raise ValueError("max_loss_increase requires a baseline model")
+    threshold = number(spec, "max_loss_increase", 0, 700, 0)
+    # Resolve both paths before doing any numerical work. Loading each model in
+    # turn avoids retaining two model allocations during comparative evaluation.
+    model_path = workspace_path(workspace, spec.get("model"))
+    baseline_path = workspace_path(workspace, baseline) if baseline is not None else None
+    dataset = open_dataset(workspace, spec.get("dataset"))
+    configuration = {
+        "metric": "token-weighted-causal-cross-entropy-v1",
+        "split": "validation",
+        "batch_size": batch_size,
+        "max_batches": maximum,
+        "block_size": dataset.block_size,
+        "pad_token_id": dataset.pad_token_id,
+        "dtype": "float32",
+    }
+    result = _score_model(
+        workspace,
+        model_path.relative_to(workspace).as_posix(),
+        dataset,
+        configuration,
+        "candidate",
+        progress,
+    )
+    if baseline_path is not None:
+        reference = _score_model(
+            workspace,
+            baseline_path.relative_to(workspace).as_posix(),
+            dataset,
+            configuration,
+            "baseline",
+            progress,
+        )
+        if (result["tokens"], result["batches"]) != (reference["tokens"], reference["batches"]):
+            raise ValueError("candidate and baseline evaluated different validation targets")
+        delta = result["loss"] - reference["loss"]
+        result["comparison"] = {
+            "baseline": reference,
+            "loss_delta": delta,
+            "max_loss_increase": threshold,
+            "passed": delta <= threshold,
+        }
+    if open_dataset(workspace, spec.get("dataset")).manifest != dataset.manifest:
+        raise ValueError("dataset changed during evaluation")
+    return result
 
 
 def _write_int8(model: Decoder, path: Path, model_path: Path, tokenizer: Path | None) -> None:
@@ -215,6 +320,8 @@ def export(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dic
     }
     if kind == "gguf":
         result["file"] = f"{relative}/model.gguf"
+        result["runtime_manifest"] = f"{relative}/model.runtime.json"
+        result["cpu_runtime"] = read_json(destination / "model.runtime.json")["cpu_policy"]
     return result
 
 
@@ -235,6 +342,11 @@ def infer(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
     if tokenizer_path is None:
         raise ValueError("inference requires a model tokenizer or a prepared dataset")
     tokenizer = Tokenizer.from_file(str(tokenizer_path))
+    if tokenizer.truncation is not None or tokenizer.padding is not None:
+        raise ValueError("inference requires a tokenizer without embedded truncation or padding")
+    # Match preparation and GGUF parse_special=false: reserved-token strings
+    # in user text are literal content; the BOS below is inserted explicitly.
+    tokenizer.encode_special_tokens = True
     if tokenizer.get_vocab_size() != model.config.vocab_size:
         raise ValueError("tokenizer vocabulary does not match model")
     ids = tokenizer.encode(prompt, add_special_tokens=False).ids
