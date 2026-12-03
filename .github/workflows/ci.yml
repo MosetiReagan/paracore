@@ -74,6 +74,17 @@ jobs:
           uv run --locked ruff format --check .
       - name: Audit locked Python dependencies
         run: uv audit --locked --preview-features audit-command
+      - name: Build pinned llama.cpp CPU runtime for export regression tests
+        run: |
+          llama_source="$RUNNER_TEMP/llama.cpp"
+          git init "$llama_source"
+          git -C "$llama_source" fetch --depth 1 https://github.com/ggml-org/llama.cpp.git f727eab9afb29fbf6a8a0f1aed30c369a1949bbc
+          git -C "$llama_source" checkout --detach FETCH_HEAD
+          test "$(git -C "$llama_source" rev-parse HEAD)" = f727eab9afb29fbf6a8a0f1aed30c369a1949bbc
+          cmake -S "$llama_source" -B "$llama_source/build" \
+            -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF
+          cmake --build "$llama_source/build" --target llama-server --parallel 2
+          echo "LOCAL_AI_LLAMA_SERVER=$llama_source/build/bin/llama-server" >> "$GITHUB_ENV"
       - name: Verify CPU PyTorch and run tests
         run: |
           uv run --locked python -c 'import torch; assert torch.version.cuda is None and torch.version.hip is None'

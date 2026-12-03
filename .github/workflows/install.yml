@@ -26,8 +26,9 @@ jobs:
           persist-credentials: false
       - name: Build and compare source packages
         run: |
+          scripts/test-package.sh "$GITHUB_WORKSPACE"
           scripts/package.sh "$RUNNER_TEMP/first"
-          scripts/package.sh "$RUNNER_TEMP/second"
+          (umask 077; scripts/package.sh "$RUNNER_TEMP/second")
           diff -r "$RUNNER_TEMP/first" "$RUNNER_TEMP/second"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -75,5 +76,6 @@ jobs:
           sha256sum -c ./*.sha256
           tar -xzf ./*.tar.gz
           source_dir=$(find . -maxdepth 1 -type d -name 'local-ai-*' -print -quit)
-          shellcheck "$source_dir"/scripts/{install,local-ai-launch,package,test-install}.sh
+          (cd "$source_dir" && sha256sum --check --strict SOURCE_MANIFEST.sha256)
+          shellcheck "$source_dir"/scripts/*.sh
           "$source_dir/scripts/test-install.sh" "$source_dir"

@@ -1,0 +1,19 @@
+start_utc=2026-12-03T19:02:47Z
+Baseline reproduction: original package.sh, same audited commit, umask 022 and 077
+/home/boxd/.cache/local-ai-package-baseline.NJ7FnO/022/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
+/home/boxd/.cache/local-ai-package-baseline.NJ7FnO/077/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
+854e39c478b557c59d5a16fe4d66bd4b78ab5a965d858cc6d1ced5bd9095ad90  /home/boxd/.cache/local-ai-package-baseline.NJ7FnO/022/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
+0e84a552f1c1b397fb2661f280204e2a92fb1741b5fd01b64d7871a8970bac7e  /home/boxd/.cache/local-ai-package-baseline.NJ7FnO/077/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
+/home/boxd/.cache/local-ai-package-baseline.NJ7FnO/022/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz /home/boxd/.cache/local-ai-package-baseline.NJ7FnO/077/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz differ: byte 76, line 1
+REPRODUCED P06: same commit, different archive bytes
+drwxr-xr-x 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/
+drwxr-xr-x 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/
+drwxr-xr-x 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/
+-rw-r--r-- 0/0            3840 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/ci.yml
+-rw-r--r-- 0/0            2652 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/install.yml
+drwx------ 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/
+drwx------ 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/
+drwx------ 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/
+-rw------- 0/0            3840 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/ci.yml
+-rw------- 0/0            2652 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/install.yml
+end_utc=2026-12-03T19:02:47Z

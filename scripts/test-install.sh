@@ -43,6 +43,12 @@ JSON
 [[ -f $workspace/models/test/model.safetensors ]]
 printf '%s\n' 'keep this project' > "$workspace/project.txt"
 
+# Exercise numerical work using only the installed worker, including corruption
+# rejection and checkpoint replay. This runs natively on every matrix runner.
+env -u LOCAL_AI_PYTHON "$old_release/venv/bin/python" \
+    "$source/tests/e2e/verify_cli.py" --binary "$command" \
+    --python "$old_release/venv/bin/python"
+
 broken="$stage/broken-release"
 cp -a -- "$source" "$broken"
 printf '%s\n' 'Invalid Cargo lock' > "$broken/Cargo.lock"
@@ -63,3 +69,4 @@ env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" uninstall
 [[ ! -e $command && ! -L $command && ! -e $manager && ! -L $manager ]]
 [[ ! -e $old_release && ! -e $new_release ]]
 [[ $(<"$workspace/project.txt") == 'keep this project' && -f $workspace/models/test/model.safetensors ]]
+printf '%s\n' 'PASS native installed CPU workflows, failed upgrade, rollback and data-preserving uninstall'

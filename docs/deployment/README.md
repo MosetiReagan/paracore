@@ -23,13 +23,18 @@ Verify the SHA-256 manifest against a copy obtained from a trusted release chann
 sha256sum --check local-ai-*.tar.gz.sha256
 tar -xzf local-ai-*.tar.gz
 cd local-ai-*/
+sha256sum --check --strict SOURCE_MANIFEST.sha256
 ./scripts/install.sh
 export PATH="$HOME/.local/bin:$PATH"
 local-ai hardware
 local-ai-manage doctor
 ```
 
-You can run the same installer in a clean Git checkout. To create a source package from that checkout, run `./scripts/package.sh`. The output directory is `dist/` by default. Identical commits produce identical source archives.
+You can run the same installer in a clean Git checkout. To create a source package from that checkout, run `./scripts/package.sh`. The output directory is `dist/` by default. Identical commits produce identical source archives under normal and restrictive umasks: file modes are normalized to 644 or 755 using Git's executable bits, directory modes to 755, ownership to 0:0, timestamps to the commit time, and gzip timestamps are omitted. This is source archive reproducibility; it does not assert bitwise equality of native binaries built with different compilers or systems.
+
+Archives contain the Git source inventory, `RELEASE` with the exact commit, and a per-file `SOURCE_MANIFEST.sha256`. Historical `audit/` and `remediation/` records are retained in Git and excluded from source archives by `.gitattributes`. Generated files and operator workspaces are excluded; packaging rejects accidentally tracked credentials, model weights, managed-data directories, symlinks and submodules. Checksums detect changed bytes; obtain the archive checksum through a trusted release channel to establish authenticity. The installer verifies the per-file manifest when present, while continuing to accept older packages without one.
+
+For independent verification in a clean checkout, run `scripts/test-package.sh "$PWD"`. It clones the committed revision, compares archive bytes under umasks 022, 077 and 000, checks the exact inventory, file modes, checksums and rejection of tampered or unsafe inputs. To verify a build from an extracted archive, run `scripts/test-install.sh "$PWD"` after the manifest check. This uses temporary installation paths, runs the installed CPU training, deterministic checkpoint recovery, evaluation, exports and inference, then tests upgrade failure, activation, rollback and data-preserving uninstall. It needs the documented build dependencies and network access for locked dependencies.
 
 The default install root is `${XDG_DATA_HOME:-$HOME/.local/share}/local-ai`. Launchers go in `$HOME/.local/bin`. Set `LOCAL_AI_INSTALL_ROOT` or `LOCAL_AI_BIN_DIR` before installation to use other locations. Use a dedicated install root and store project data and credentials outside it. For a CPU CLI and worker installation without Node.js, use `./scripts/install.sh install --without-dashboard`.
 

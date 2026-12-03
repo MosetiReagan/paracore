@@ -228,6 +228,12 @@ stage_source() {
     else
         [[ -f $source_root/RELEASE ]] || fail "source requires Git metadata or a RELEASE file"
         revision=$(<"$source_root/RELEASE")
+        if [[ -e $source_root/SOURCE_MANIFEST.sha256 ]]; then
+            [[ -f $source_root/SOURCE_MANIFEST.sha256 && ! -L $source_root/SOURCE_MANIFEST.sha256 ]] ||
+                fail "invalid source integrity manifest"
+            (cd -- "$source_root" && sha256sum --check --strict --quiet SOURCE_MANIFEST.sha256) ||
+                fail "source integrity verification failed"
+        fi
         mkdir -- "$stage/source"
         local item
         for item in Cargo.toml Cargo.lock rust-toolchain.toml README.md pyproject.toml uv.lock crates python scripts; do

@@ -1,0 +1,3 @@
+# Historical test artifacts are retained in Git, separately from the source release.
+/audit export-ignore
+/remediation export-ignore

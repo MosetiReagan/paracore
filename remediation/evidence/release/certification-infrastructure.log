@@ -1,0 +1,100 @@
+start_utc=2026-12-03T19:02:47Z
+Linux localai 6.18.0+ #1 SMP PREEMPT_DYNAMIC Fri Oct 16 14:27:07 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.5 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=noble
+LOGO=ubuntu-logo
+Create a machine — from scratch, a fork, or a snapshot
+
+Usage: boxd machine new [OPTIONS] [NAME]
+
+Arguments:
+  [NAME]
+          Machine name (auto-generated if omitted)
+
+Options:
+      --image <IMAGE>
+          Container image
+
+      --json
+          Output as JSON
+
+      --fork <FORK>
+          Copy an existing machine instead of starting fresh
+
+      --from-snapshot <FROM_SNAPSHOT>
+          Create from a snapshot (name or id) — restores saved memory + disk. `NAME@VERSION` (`base@4`) creates from one of the versions it keeps (`snapshots versions NAME`) instead of the current one
+
+      --region <REGION>
+          The region for machine and snapshot commands: this machine's only
+          
+          Default: BOXD_REGION. boxd inside a machine acts in its machine's region only: another region is refused. Use the laptop CLI or an SDK for other regions.
+
+      --auto-suspend-timeout <AUTO_SUSPEND_TIMEOUT>
+          Idle network seconds before auto-suspend. 0 disables. Omit for the default
+
+      --auto-hibernate-timeout <AUTO_HIBERNATE_TIMEOUT>
+          Idle network seconds before cold auto-hibernate. 0 disables. Omit for the default
+
+      --idle-ignore-outbound[=<on|off>]
+          Only connections opened TO the machine keep it awake: its own outbound traffic (API polling, syncs) doesn't reset the idle clock behind auto-suspend and auto-hibernate. Bare (or `=on`) turns it on, `=off` keeps it off. Omit it to take your org's default; a fork or snapshot restore then keeps the source's setting
+
+      --delete-after <DURATION|CRON>
+          Destroy the machine this long from now (wall-clock), whatever state it is in: `3600`, `90m`, `2h`, `1h30m`, `7d` — or at the next match of a cron expression, UTC (`"0 18 * * *"`). Irreversible
+
+      --networks <NETWORKS>
+          Networks the machine joins (comma-separated). Omit to join your org's default network
+
+      --isolated
+          Sandbox the machine — reachable only via a shared network. Set at creation. Works with --fork and --from-snapshot too, where it can only add isolation the source/snapshot didn't have
+
+      --vcpu <VCPU>
+          vCPU count: 1, 2, 4, or 8 (sizes are 1 vCPU/4G, 2/8G, 4/16G, 8/32G; naming one dimension picks its size). Omit for your org's default. Fresh machines only - forks and snapshot restores keep their source's size
+
+      --memory <MEMORY>
+          Memory size: 4G, 8G, 16G, or 32G (sizes are 1 vCPU/4G, 2/8G, 4/16G, 8/32G). Omit for your org's default. Fresh machines only
+
+      --label <KEY=VALUE>
+          Label the machine: `key=value` (`key=` for an empty value). Repeatable. Keys are lowercase a-z, 0-9, `.`, `_`, `/`, `-`. A fork or snapshot restore inherits the source's labels; these are merged over them
+
+      --os <OS>
+          The guest OS: `linux` (the default) or `windows`, which boots the cluster's Windows image with a license that has Windows guests. A Windows machine has no `boxd connect`, exec or cp yet
+          
+          [possible values: linux, windows]
+
+  -h, --help
+          Print help (see a summary with '-h')
+{
+  "balance_micro": 27634603,
+  "balance_micro_eur": 27634603,
+  "billing_mode": "credits",
+  "ceiling_memory_bytes": 34359738368,
+  "ceiling_vcpu": 8,
+  "comped": false,
+  "currency": "usd",
+  "machine_memory_bytes": 17179869184,
+  "machine_vcpu": 4,
+  "max_vms": 100,
+  "memory_bytes": 8589934592,
+  "org": "Reagan's default org",
+  "past_due_since": 0,
+  "status": "active",
+  "vcpu": 2
+}
+linux/amd64
+ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb amd64
+ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 amd64
+debian@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75 amd64
+debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 amd64
+No toolkits enabled for this team yet.
+Browse with `run list`, connect with `run auth <toolkit>`.
+end_utc=2026-12-03T19:02:47Z
