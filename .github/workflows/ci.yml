@@ -14,6 +14,19 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: local_ai
+          POSTGRES_PASSWORD: local_ai_test
+          POSTGRES_DB: local_ai_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U local_ai -d local_ai_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -33,6 +46,10 @@ jobs:
           version: "0.13.7"
       - name: Verify the CPU workflow through the installed worker interface
         run: uv run --locked --python 3.12 python tests/e2e/verify_cli.py --binary target/debug/local-ai
+      - name: Verify the HTTP service with PostgreSQL
+        env:
+          DATABASE_URL: postgresql://local_ai:local_ai_test@127.0.0.1:5432/local_ai_test
+        run: uv run --locked --python 3.12 python tests/e2e/verify_api.py --binary target/debug/local-ai
 
   worker:
     strategy:

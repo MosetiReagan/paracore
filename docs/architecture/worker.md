@@ -11,3 +11,7 @@ Request example:
 Events have `version: 1`, `type` and `data`. Types are `progress`, `result` and `error`. A result or error ends the stream. Progress data uses operation-specific fields, and errors include a `message` string. Successful operations exit zero. Operations must keep paths inside the project workspace, reject unsafe inputs, and avoid loading executable artifacts. Rust must independently check framing, operation names, worker exit status and resource admission.
 
 Operations and payload keys are documented as each implementation lands. The shared training input is a prepared directory containing a manifest, a tokenizer, and packed train/validation token blocks.
+
+The normal operations are `prepare_dataset`, `verify_dataset`, `create_model`, `train`, `merge_adapter`, `evaluate`, `export_model` and `infer`. See the [dataset manifest](datasets.md), [training](../implementation/ml.md) and [model operations](../implementation/operations.md) documentation for specifications.
+
+Both request and event lines are limited to 1 MiB. The Rust runtime uses the worker stdout only for protocol events, bounds stderr buffering, and clears inherited application credentials. The local subprocess inherits the operating-system identity of the CLI or API process. The internal `train_distributed_rank` operation is reserved for the coordinator.
