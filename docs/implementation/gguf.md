@@ -17,7 +17,7 @@ python -m local_ai_worker.gguf_runtime \
   --server /path/to/llama-server --port 8081 --threads 1
 ```
 
-Run the Python command with the installed worker's interpreter or `uv run --locked python` from the source tree. `llama-server` can be on `PATH`, in which case omit `--server`. The launcher verifies the GGUF digest against `model.runtime.json` and checks that its metadata matches the recorded architecture, dimensions and learned context. Copy both files when transferring an export. Legacy exports require re-export to obtain the integrity-bound runtime manifest. The launcher binds to loopback and uses one CPU slot, F32 K/V caches and the learned context size. Place remote serving behind an authenticated TLS proxy.
+Run the Python command with the installed worker's interpreter or `uv run --locked python` from the source tree. `llama-server` can be on `PATH`, in which case omit `--server`. The launcher verifies the GGUF digest against `model.runtime.json` and checks that its metadata matches the recorded architecture, dimensions and learned context. Copy both files when transferring an export. Legacy exports require re-export to obtain the integrity-bound runtime manifest. The launcher binds to loopback and uses one CPU slot, F32 K/V caches and the learned context size. The separately launched llama-server endpoint does not inherit the Rust API bearer authentication; its loopback clients must be trusted. Place remote serving behind an authenticated TLS proxy.
 
 The compatibility target is CPU llama.cpp commit `f727eab9afb29fbf6a8a0f1aed30c369a1949bbc`. Its automatic flash-attention graph construction asserts on GPT-2 FP32 Q row strides that are not divisible by 16, before backend fallback can occur. This is a graph-stride requirement: changing GGUF tensor file alignment does not fix it. A head dimension of six has a 24-byte Q row stride.
 
@@ -25,7 +25,7 @@ The launcher's default `--flash-attention auto` selects unfused attention (`off`
 
 | Verified model shape | Head dimension | Launcher default | Explicit on | Explicit off |
 | --- | ---: | --- | --- | --- |
-| width 24, four heads, two layers | 6 | Generates; selects off | Rejected before process start | Generates |
+| width 24, four heads, one or two layers | 6 | Generates; selects off | Rejected before process start | Generates |
 | width 48, four heads, two layers | 12 | Generates with auto | Generates | Generates |
 
 Real-server tests compare token IDs, greedy output and every next-token log probability against the original PyTorch model on ASCII, Unicode and literal reserved-token text. The absolute probability-log tolerance is `2e-4`, with F32 K/V caches. These measurements certify the listed shapes and pinned CPU runtime; they do not establish parity for arbitrary external runtime revisions or quantized kernels.
