@@ -80,7 +80,13 @@ def test_stream_formats_split_pack_and_reproduce(tmp_path):
     first = tmp_path / initial["dataset"]
     second = tmp_path / result["dataset"]
     assert sorted(file.name for file in first.iterdir()) == sorted(
-        ["manifest.json", "tokenizer.json", "train.parquet", "validation.parquet"]
+        [
+            "manifest.json",
+            "tokenizer.json",
+            "train.parquet",
+            "validation.parquet",
+            "provenance.parquet",
+        ]
     )
     for file in first.iterdir():
         assert file.read_bytes() == (second / file.name).read_bytes()
