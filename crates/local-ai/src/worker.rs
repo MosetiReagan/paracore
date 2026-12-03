@@ -11,7 +11,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader},
-    process::{Child, Command},
+    process::{Child, ChildStdin, Command},
     time::timeout,
 };
 pub use tokio_util::sync::CancellationToken;
@@ -20,6 +20,7 @@ use tokio_util::task::AbortOnDropHandle;
 pub const VERSION: u32 = 1;
 pub const MAX_MESSAGE_BYTES: usize = 1024 * 1024;
 const MAX_DIAGNOSTIC_BYTES: usize = 16 * 1024;
+const TERMINAL_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
@@ -34,6 +35,8 @@ pub enum Operation {
     MergeAdapter,
     ExportModel,
     Infer,
+    #[value(skip)]
+    TrainDistributedRank,
 }
 
 impl Operation {
@@ -47,6 +50,7 @@ impl Operation {
             Self::MergeAdapter => "merge_adapter",
             Self::ExportModel => "export_model",
             Self::Infer => "infer",
+            Self::TrainDistributedRank => "train_distributed_rank",
         }
     }
 }
@@ -276,7 +280,15 @@ async fn exchange(
         .await
         .context("send worker request")?;
     drop(stdin);
+    receive(child, None, on_progress).await
+}
 
+/// A remote worker keeps the lease open until it supplies a terminal event.
+pub(crate) async fn receive(
+    child: &mut Child,
+    lease: Option<ChildStdin>,
+    on_progress: &mut impl FnMut(Value),
+) -> Result<Value> {
     let mut stdout = BufReader::new(child.stdout.take().context("worker stdout unavailable")?);
     let mut buffer = Vec::new();
     let terminal = loop {
@@ -295,7 +307,8 @@ async fn exchange(
         }
     };
 
-    let status = timeout(SHUTDOWN_TIMEOUT, async {
+    drop(lease);
+    let status = timeout(TERMINAL_TIMEOUT, async {
         ensure!(
             next_event(&mut stdout, &mut buffer).await?.is_none(),
             "worker sent an event after its terminal event"
@@ -376,7 +389,7 @@ fn signal_group(child: &Child) {
     }
 }
 
-async fn drain_diagnostics(mut input: impl AsyncRead + Unpin) -> String {
+pub(crate) async fn drain_diagnostics(mut input: impl AsyncRead + Unpin) -> String {
     let mut tail = Vec::with_capacity(MAX_DIAGNOSTIC_BYTES);
     let mut buffer = [0_u8; 4096];
     while let Ok(size) = input.read(&mut buffer).await {

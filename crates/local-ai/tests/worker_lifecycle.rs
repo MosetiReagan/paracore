@@ -1,8 +1,9 @@
 use anyhow::{Context, Result};
 use local_ai::worker::{self, CancellationToken, Operation, Request, WorkerConfig};
 use serde_json::{Value, json};
-use std::{fs, os::unix::fs::PermissionsExt, process::Stdio, time::Duration};
+use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Stdio, time::Duration};
 use tempfile::TempDir;
+use tokio::io::AsyncWriteExt;
 
 struct Fixture {
     workspace: TempDir,
@@ -147,8 +148,18 @@ sleep 60
         let cancellation = cancellation.clone();
         async move { worker::run(&config, request, cancellation, |_| {}).await }
     });
-    let pid_file = fixture.workspace.path().join("pid");
-    let pid = tokio::time::timeout(Duration::from_secs(5), async {
+    let pid = wait_for_worker_pid(fixture.workspace.path()).await?;
+
+    cancellation.cancel();
+    let result = tokio::time::timeout(Duration::from_secs(5), task).await??;
+    assert!(result.unwrap_err().is::<worker::Cancelled>());
+    assert!(!Path::new(&format!("/proc/{pid}")).exists());
+    Ok(())
+}
+
+async fn wait_for_worker_pid(workspace: &Path) -> Result<u32> {
+    let pid_file = workspace.join("pid");
+    tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             if let Ok(contents) = fs::read_to_string(&pid_file)
                 && let Ok(pid) = contents.trim().parse::<u32>()
@@ -159,13 +170,7 @@ sleep 60
         }
     })
     .await
-    .context("worker never started")?;
-
-    cancellation.cancel();
-    let result = tokio::time::timeout(Duration::from_secs(5), task).await??;
-    assert!(result.unwrap_err().is::<worker::Cancelled>());
-    assert!(!std::path::Path::new(&format!("/proc/{pid}")).exists());
-    Ok(())
+    .context("worker never started")
 }
 
 #[tokio::test]
@@ -206,19 +211,7 @@ exec sleep 60
         .stdout(Stdio::null())
         .kill_on_drop(true)
         .spawn()?;
-    let pid_file = fixture.workspace.path().join("pid");
-    let pid = tokio::time::timeout(Duration::from_secs(10), async {
-        loop {
-            if let Ok(contents) = fs::read_to_string(&pid_file)
-                && let Ok(pid) = contents.trim().parse::<u32>()
-            {
-                break pid;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .context("worker never started")?;
+    let pid = wait_for_worker_pid(fixture.workspace.path()).await?;
 
     cli.kill().await?;
     let stat = format!("/proc/{pid}/stat");
@@ -241,5 +234,45 @@ exec sleep 60
     })
     .await
     .context("worker stayed alive after its parent was killed")??;
+    Ok(())
+}
+
+#[tokio::test]
+async fn ssh_lease_eof_revokes_and_reaps_a_worker() -> Result<()> {
+    let fixture = Fixture::new(
+        r#"
+cat >/dev/null
+printf '%s\n' "$$" > pid
+exec sleep 60
+"#,
+    )?;
+    let lease = json!({
+        "version": 1,
+        "workspace": fixture.workspace.path(),
+        "python": fixture.config.python,
+        "threads": 1,
+        "memory_limit_bytes": null,
+        "spec": {}
+    });
+    let mut remote = tokio::process::Command::new(env!("CARGO_BIN_EXE_local-ai"))
+        .arg("distributed-worker")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()?;
+    let mut lease_channel = remote.stdin.take().context("lease pipe not opened")?;
+    lease_channel
+        .write_all(format!("{lease}\n").as_bytes())
+        .await?;
+    let pid = wait_for_worker_pid(fixture.workspace.path()).await?;
+    drop(lease_channel);
+
+    let output = tokio::time::timeout(Duration::from_secs(5), remote.wait_with_output()).await??;
+    assert!(!output.status.success());
+    let terminal: Value = serde_json::from_slice(&output.stdout)?;
+    assert_eq!(terminal["type"], "error");
+    assert_eq!(terminal["data"]["message"], "worker operation cancelled");
+    assert!(!Path::new(&format!("/proc/{pid}")).exists());
     Ok(())
 }

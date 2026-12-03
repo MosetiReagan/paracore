@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
 use local_ai::{
-    api, hardware,
+    api, distributed, hardware,
     worker::{self, CancellationToken, Operation, Request, WorkerConfig},
 };
 use serde_json::json;
@@ -24,6 +24,13 @@ enum Command {
     Hardware,
     /// Start the authenticated PostgreSQL-backed API and optional dashboard.
     Serve(api::ServeArgs),
+    /// Run a CPU training job across registered local and SSH workers.
+    Distributed {
+        #[command(subcommand)]
+        command: DistributedCommand,
+    },
+    #[command(hide = true)]
+    DistributedWorker,
     /// Execute one CPU worker operation in a local workspace.
     Run {
         /// Worker operation to run.
@@ -43,12 +50,44 @@ enum Command {
     },
 }
 
+#[derive(Subcommand)]
+enum DistributedCommand {
+    /// Start a Gloo training job using a versioned static inventory.
+    Run {
+        #[arg(long)]
+        config: PathBuf,
+    },
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Serve(args) => api::serve(args).await?,
         Command::Hardware => {
             println!("{}", serde_json::to_string_pretty(&hardware::profile()?)?);
+        }
+        Command::Distributed {
+            command: DistributedCommand::Run { config },
+        } => {
+            let config = distributed::Config::load(&config)?;
+            let cancellation = CancellationToken::new();
+            let signal_task = listen_for_signals(cancellation.clone())?;
+            let result = distributed::run(config, cancellation, |rank, progress| {
+                eprintln!(
+                    "{}",
+                    json!({"version": worker::VERSION, "type": "progress", "rank": rank, "data": progress})
+                );
+            })
+            .await;
+            signal_task.abort();
+            println!("{}", serde_json::to_string(&result?)?);
+        }
+        Command::DistributedWorker => {
+            let cancellation = CancellationToken::new();
+            let signal_task = listen_for_signals(cancellation.clone())?;
+            let result = distributed::serve_lease(cancellation).await;
+            signal_task.abort();
+            result?;
         }
         Command::Run {
             operation,
