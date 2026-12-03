@@ -47,6 +47,15 @@ def export_fixture(tmp_path, vocab_size=300, *, prefix_space=False):
             d_ff=96,
         )
     ).eval()
+    # The server defers probabilities for pieces that start an incomplete
+    # UTF-8 sequence. Keep standalone invalid bytes out of greedy selection.
+    incomplete = [
+        token_id
+        for token_id in range(tokenizer.get_vocab_size())
+        if not (piece := tokenizer.decode([token_id])) or "\ufffd" in piece
+    ]
+    with torch.no_grad():
+        model.lm_head.weight[incomplete] = 0
     return model, tokenizer, tokenizer_path
 
 
@@ -168,7 +177,7 @@ def test_llama_server_tokenization_and_next_token_probabilities(tmp_path, vocab_
             " hello there!",
             "we'll see naïve café ☃",
             " one\n two  three ",
-            "<eos> 世界",
+            "<eos> 世界 ok",
         ):
             tokens = tokenizer.encode(prompt, add_special_tokens=False).ids
             assert (
