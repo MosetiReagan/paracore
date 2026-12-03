@@ -33,9 +33,11 @@ class Browser:
             input=expression,
             capture_output=True,
             text=True,
-            check=True,
+            check=False,
             timeout=25,
         )
+        if result.returncode:
+            raise AssertionError(result.stdout or result.stderr)
         value = json.loads(result.stdout)
         if not value["success"]:
             raise AssertionError(value.get("error"))
@@ -91,6 +93,17 @@ class Browser:
               f.requestSubmit();
               return true;
             })()""".replace("TITLE", json.dumps(title)).replace("FIELDS", json.dumps(fields or {}))
+        )
+
+    def choice(self, title: str, value: str):
+        self.js(
+            """(() => {
+              const panel=[...document.querySelectorAll('h2')].find(n=>n.textContent.trim()===TITLE).closest('section');
+              const select=[...panel.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===VALUE));
+              if(!select)throw Error('Missing option '+VALUE);
+              Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,VALUE);
+              select.dispatchEvent(new Event('change',{bubbles:true}));
+            })()""".replace("TITLE", json.dumps(title)).replace("VALUE", json.dumps(value))
         )
 
     def status(self, label: str, expected: str = "succeeded", timeout: int = 120):
@@ -261,12 +274,12 @@ def main() -> None:
         browser.command("screenshot", str(args.evidence / "regression-failed.png"))
     browser.navigate("Export & deploy")
     for fmt in ("safetensors", "int8", "gguf"):
+        browser.choice("Export artifacts", fmt)
         browser.form(
             "Export artifacts",
             {
                 "model": "runs/browser/model",
                 "output": "exports/" + fmt,
-                "format": fmt,
             },
         )
         browser.status("export " + fmt)
@@ -299,6 +312,22 @@ def main() -> None:
     download = args.evidence / "browser-export.gguf"
     browser.command("download", '[aria-label="Download exports/gguf/model.gguf"]', str(download))
     assert download.read_bytes()[:4] == b"GGUF"
+    if not args.existing_workflows_only:
+        manifest_path = args.evidence / "browser-runtime.json"
+        browser.command(
+            "download",
+            '[aria-label="Download exports/gguf/model.runtime.json"]',
+            str(manifest_path),
+        )
+        manifest = json.loads(manifest_path.read_text())
+        assert manifest["files"]["model.gguf"] == hashlib.sha256(download.read_bytes()).hexdigest()
+        assert manifest["cpu_policy"]["head_dimension"] == 6
+        print(
+            "PASS downloaded runtime integrity and original model dimensions",
+            manifest["cpu_policy"],
+            flush=True,
+        )
+        manifest_path.unlink()
     print(
         "PASS actual browser download",
         download.stat().st_size,
@@ -315,7 +344,9 @@ def main() -> None:
     assert dimensions["width"] <= dimensions["viewport"], dimensions
     print("PASS mobile layout", dimensions, flush=True)
     browser.command("screenshot", str(args.evidence / "mobile.png"))
-    print("BROWSER ERRORS", browser.command("errors"), flush=True)
+    errors = browser.command("errors")
+    print("BROWSER ERRORS", errors, flush=True)
+    assert not errors.get("errors"), errors
     print("BROWSER CONSOLE", browser.command("console"), flush=True)
     print(
         "PASS scope",

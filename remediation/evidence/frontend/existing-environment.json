@@ -1,0 +1,17 @@
+{
+  "recorded_utc": "2026-12-03T19:09:05.726400+00:00",
+  "host": "Linux-6.18.0+-x86_64-with-glibc2.39",
+  "architecture": "x86_64",
+  "node": "v24.22.2",
+  "npm": "11.19.1",
+  "agent_browser": "agent-browser 0.34.0",
+  "postgres": "postgres (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "backend_binary_sha256": "aadcea7b9c8348f46536ed7dd3af159c7a958769444d4ffc773e4ee70c772ac0",
+  "backend_scope": "Pre-integration runtime binary. Installed Python worker from lead worktree; full integrated candidate must be rerun.",
+  "frontend_implementation_commit": "9c82e33757ba12d9d58e260ced479e97deae3d8a",
+  "corpus": "NLTK Gutenberg austen-emma.txt preserved by original audit",
+  "corpus_sha256": "71b0923d75fcf2f1faa897b22da8de8e2476d7478a2b22388eb58a3420e00215",
+  "command": "python3 tests/e2e/verify_dashboard_remediation.py --url http://127.0.0.1:8057 --token-file <ephemeral owner-only token> --corpus <original Emma corpus> --evidence remediation/evidence/frontend/existing --existing-workflows-only",
+  "result": "PASS existing workflows; new backend contracts not exercised in this scope",
+  "first_attempt": "Harness selected unnamed format control by name and failed after evaluation; fixed selector, reran full workflow against fresh database. Original failed log preserved."
+}

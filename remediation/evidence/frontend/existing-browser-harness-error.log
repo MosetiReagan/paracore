@@ -1,0 +1,382 @@
+$ agent-browser --headed open http://127.0.0.1:8057
+PASS Connect to Local AI True
+PASS The server rejected this access token. True
+PASS authenticated project view True
+PASS project selected True
+PASS navigate Hardware True
+PASS live hardware True
+PASS navigate Settings True
+PASS postgresql True
+PASS navigate Datasets True
+$ agent-browser upload input[type=file] /home/boxd/.cache/local-ai-independent-audit/data/austen-emma.txt
+PASS Source uploaded. True
+PASS sources/austen-emma.txt True
+CORPUS SHA256 71b0923d75fcf2f1faa897b22da8de8e2476d7478a2b22388eb58a3420e00215
+PASS Select at least one uploaded source. True
+PASS prepare dataset True
+RECORDED JOB Prepare dataset
+Succeeded
+Job ID
+ee7701f7-6133-4022-b740-6b01ebc6c08a
+Started
+Dec 3, 2026, 7:05 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:05 PM
+Latest progress
+documents
+1,417
+phase
+pack
+rows
+3,666
+split
+validation
+target tokens
+58,649
+Result
+{
+  "dataset": "datasets/browser",
+  "manifest": {
+    "block_size": 16,
+    "bos_token_id": 1,
+    "counts": {
+      "duplicates": 40,
+      "filtered": 2609,
+      "retained": 14174,
+      "seen": 16823
+    },
+    "eos_token_id": 2,
+    "files": {
+      "tokenizer.json": {
+        "bytes": 9236,
+        "sha256": "2454d2a5b3825a632162174fab0b6e7c3e11fce4538734e94f92b59783b0bd7b"
+      },
+      "train.parquet": {
+        "bytes": 659279,
+        "sha256": "1d1b4e186658a42c22a6bfedbfb5283872e02cde5f8ba84472e28564e9c441b6"
+      },
+      "validation.parquet": {
+        "bytes": 74901,
+        "sha256": "c3e55860cfe5a525ea8b7d8b1e13edb81d2ce255670a22421920f1dc17459b19"
+      }
+    },
+    "id": "8e78d00428a4807508d0bc7439d4020eb42061bda100fef40e67759e7dc7d854",
+    "min_chars": 10,
+    "pad_token_id": 0,
+    "requested_vocab_size": 320,
+    "seed": 17,
+    "source_tokenizer": null,
+    "sources": [
+      {
+        "bytes": 887071,
+        "path": "sources/austen-emma.txt",
+        "records": 16823,
+        "sha256": "71b0923d75fcf2f1faa897b22da8de8e2476d7478a2b22388eb58a3420e00215"
+      }
+    ],
+    "splits": {
+      "train": {
+        "documents": 12757,
+        "rows": 33115,
+        "target_tokens": 529828
+      },
+      "validation": {
+        "documents": 1417,
+        "rows": 3666,
+        "target_tokens": 58649
+      }
+    },
+    "text_column": "text",
+    "unk_token_id": 3,
+    "validation_fraction": 0.1,
+    "version": 1,
+    "vocab_size": 320
+  }
+}
+Recent job events
+Submitted configuration
+PASS navigate Datasets True
+PASS datasets/browser True
+PASS verify dataset True
+RECORDED JOB Verify dataset
+Succeeded
+Job ID
+668a34f8-3c49-43f3-921e-01912eb46234
+Started
+Dec 3, 2026, 7:05 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:05 PM
+Latest progress
+documents
+1,417
+phase
+verify
+rows
+3,666
+split
+validation
+target tokens
+58,649
+Result
+{
+  "dataset": "datasets/browser",
+  "manifest": {
+    "block_size": 16,
+    "bos_token_id": 1,
+    "counts": {
+      "duplicates": 40,
+      "filtered": 2609,
+      "retained": 14174,
+      "seen": 16823
+    },
+    "eos_token_id": 2,
+    "files": {
+      "tokenizer.json": {
+        "bytes": 9236,
+        "sha256": "2454d2a5b3825a632162174fab0b6e7c3e11fce4538734e94f92b59783b0bd7b"
+      },
+      "train.parquet": {
+        "bytes": 659279,
+        "sha256": "1d1b4e186658a42c22a6bfedbfb5283872e02cde5f8ba84472e28564e9c441b6"
+      },
+      "validation.parquet": {
+        "bytes": 74901,
+        "sha256": "c3e55860cfe5a525ea8b7d8b1e13edb81d2ce255670a22421920f1dc17459b19"
+      }
+    },
+    "id": "8e78d00428a4807508d0bc7439d4020eb42061bda100fef40e67759e7dc7d854",
+    "min_chars": 10,
+    "pad_token_id": 0,
+    "requested_vocab_size": 320,
+    "seed": 17,
+    "source_tokenizer": null,
+    "sources": [
+      {
+        "bytes": 887071,
+        "path": "sources/austen-emma.txt",
+        "records": 16823,
+        "sha256": "71b0923d75fcf2f1faa897b22da8de8e2476d7478a2b22388eb58a3420e00215"
+      }
+    ],
+    "splits": {
+      "train": {
+        "documents": 12757,
+        "rows": 33115,
+        "target_tokens": 529828
+      },
+      "validation": {
+        "documents": 1417,
+        "rows": 3666,
+        "target_tokens": 58649
+      }
+    },
+    "text_column": "text",
+    "unk_token_id": 3,
+    "validation_fraction": 0.1,
+    "version": 1,
+    "vocab_size": 320
+  }
+}
+Recent job events
+Submitted configuration
+PASS navigate Models True
+PASS model factory True
+RECORDED JOB Create model
+Succeeded
+Job ID
+819578b5-1b1b-4c09-9665-a0e03b1dcda8
+Started
+Dec 3, 2026, 7:05 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:05 PM
+Result
+{
+  "config": {
+    "block_size": 16,
+    "d_ff": 48,
+    "d_model": 24,
+    "dropout": 0,
+    "n_heads": 4,
+    "n_layers": 1,
+    "vocab_size": 320
+  },
+  "model": "models/browser",
+  "parameters": 20664
+}
+Submitted configuration
+PASS navigate Training True
+PASS fine-tuning model input True
+PASS live training chart after checkpoint True
+PASS training canceled True
+RECORDED JOB Train model
+Canceled
+Job ID
+d821b918-1f9a-4964-be5f-7e078fe38415
+Started
+Dec 3, 2026, 7:05 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:05 PM
+
+Cancellation requested.
+
+Training loss
+Chart metric
+Loss
+Throughput
+
+Latest recorded point · step 379 · 4.067
+
+Latest progress
+average rss bytes
+463,248,868.731
+cpu seconds
+0.779
+examples
+758
+loss
+4.067
+peak rss bytes
+463,376,384
+rss byte seconds
+439,565,661.089
+seconds
+0.949
+step
+379
+steps
+1,000
+steps per second
+399.42
+tokens
+12,128
+tokens per second
+12,781.44
+Recent job events
+Submitted configuration
+PASS checkpoint recovery available True
+PASS training recovered True
+RECORDED JOB Train model
+Succeeded
+Job ID
+d821b918-1f9a-4964-be5f-7e078fe38415
+Started
+Dec 3, 2026, 7:05 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:05 PM
+
+Run queued for recovery.
+
+Training loss
+Chart metric
+Loss
+Throughput
+
+Latest recorded point · step 1000 · 3.536
+
+Latest progress
+average rss bytes
+463,418,428.691
+checkpoint
+runs/browser/checkpoints/step-00001000
+checkpoint seconds
+0.005
+cpu seconds
+1.98
+examples
+2,000
+loss
+3.536
+peak rss bytes
+463,699,968
+rss byte seconds
+1,122,250,372.442
+seconds
+2.422
+step
+1,000
+steps
+1,000
+steps per second
+412.937
+tokens
+32,000
+tokens per second
+13,213.976
+Result
+{
+  "average_rss_bytes": 463418428.6913827,
+  "checkpoint": "runs/browser/checkpoints/step-00001000",
+  "cpu_seconds": 1.9798989190000025,
+  "examples": 2000,
+  "loss": 3.5356075763702393,
+  "model": "runs/browser/model",
+  "peak_rss_bytes": 463699968,
+  "rss_byte_seconds": 1122250372.442495,
+  "seconds": 2.4216783428564668,
+  "step": 1000,
+  "steps": 1000,
+  "steps_per_second": 412.9367564234232,
+  "tokens": 32000,
+  "tokens_per_second": 13213.976205549545,
+  "trainable_parameters": 20664
+}
+Recent job events
+Submitted configuration
+$ agent-browser screenshot remediation/evidence/frontend/existing/recovered-training.png
+PASS navigate Checkpoints True
+PASS step-00001000 True
+PASS navigate Evaluation True
+PASS ordinary evaluation True
+RECORDED JOB Evaluate model
+Succeeded
+Job ID
+042bc015-2b9c-4ea8-9617-88b44b208e87
+Started
+Dec 3, 2026, 7:05 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:05 PM
+Latest progress
+batches
+1
+loss
+3.871
+tokens
+32
+Result
+{
+  "batches": 3,
+  "elapsed_seconds": 0.004352645017206669,
+  "loss": 3.6167995929718018,
+  "peak_rss_bytes": 380588032,
+  "perplexity": 37.218263420734665,
+  "tokens": 96,
+  "tokens_per_second": 22055.55463873056
+}
+Recent job events
+Submitted configuration
+PASS navigate Export & deploy True
+Traceback (most recent call last):
+  File "/home/boxd/local_ai-remediation-frontend/tests/e2e/verify_dashboard_remediation.py", line 329, in <module>
+    main()
+  File "/home/boxd/local_ai-remediation-frontend/tests/e2e/verify_dashboard_remediation.py", line 264, in main
+    browser.form(
+  File "/home/boxd/local_ai-remediation-frontend/tests/e2e/verify_dashboard_remediation.py", line 76, in form
+    self.js(
+  File "/home/boxd/local_ai-remediation-frontend/tests/e2e/verify_dashboard_remediation.py", line 31, in js
+    result = subprocess.run(
+             ^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['agent-browser', '--session', 'local-ai-remediation-frontend', '--json', 'eval', '--stdin']' returned non-zero exit status 1.

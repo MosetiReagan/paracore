@@ -445,6 +445,10 @@ function ExportFiles({ props }: { props: WorkflowProps }) {
   }
 
   return <Panel title="Exported files">
+    {files.some(({ path }) => path.endsWith('/model.gguf')) && <p className="muted">
+      For GGUF CPU inference, download both <code>model.gguf</code> and <code>model.runtime.json</code> into the same directory.
+      Start the supported CPU runner with <code>python -m local_ai_worker.gguf_runtime --model model.gguf --server /path/to/llama-server</code>.
+    </p>}
     <ArtifactList artifacts={files} empty="Exported model artifacts will appear here." action={(artifact) =>
       artifact.bytes !== null && artifact.bytes <= browserDownloadLimit
         ? <button type="button" className="button compact" disabled={!!busy} aria-label={`Download ${artifact.path}`} onClick={() => void download(artifact)}>

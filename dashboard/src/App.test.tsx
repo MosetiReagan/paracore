@@ -167,6 +167,19 @@ describe('Remediation workflows', () => {
     expect(within(panel).getByRole('button', { name: 'Resume from checkpoint' })).toBeTruthy();
   });
 
+  it('offers both GGUF runtime files with the supported CPU launch command', async () => {
+    server({ artifacts: [
+      { path: 'exports/cpu/model.gguf', kind: 'file', bytes: 89792 },
+      { path: 'exports/cpu/model.runtime.json', kind: 'file', bytes: 500 },
+    ] });
+    const user = await connect();
+    await screen.findByRole('heading', { name: 'Overview' });
+    await user.click(screen.getByRole('button', { name: 'Export & deploy' }));
+    await screen.findByRole('button', { name: 'Download exports/cpu/model.gguf' });
+    expect(screen.getByRole('button', { name: 'Download exports/cpu/model.runtime.json' })).toBeTruthy();
+    expect(screen.getByText('python -m local_ai_worker.gguf_runtime --model model.gguf --server /path/to/llama-server')).toBeTruthy();
+  });
+
   it('reflects an already-running duplicate resume response without claiming it is queued', async () => {
     server({ jobs: [{ ...stopped }], artifacts: [checkpoint], respond: (url) => url.endsWith('/resume')
       ? Response.json({ ...stopped, state: 'running', updated_at: '2026-12-03T16:01:00.000Z' }) : undefined });

@@ -1,0 +1,473 @@
+$ agent-browser --headed open http://127.0.0.1:8057
+PASS Connect to Local AI True
+PASS The server rejected this access token. True
+PASS authenticated project view True
+PASS project selected True
+PASS navigate Hardware True
+PASS live hardware True
+PASS navigate Settings True
+PASS postgresql True
+PASS navigate Datasets True
+$ agent-browser upload input[type=file] /home/boxd/.cache/local-ai-independent-audit/data/austen-emma.txt
+PASS Source uploaded. True
+PASS sources/austen-emma.txt True
+CORPUS SHA256 71b0923d75fcf2f1faa897b22da8de8e2476d7478a2b22388eb58a3420e00215
+PASS Select at least one uploaded source. True
+PASS prepare dataset True
+RECORDED JOB Prepare dataset
+Succeeded
+Job ID
+bfbc3e38-6344-43ed-8c0b-b9d7372c75c1
+Started
+Dec 3, 2026, 7:06 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:06 PM
+Latest progress
+documents
+1,417
+phase
+pack
+rows
+3,666
+split
+validation
+target tokens
+58,649
+Result
+{
+  "dataset": "datasets/browser",
+  "manifest": {
+    "block_size": 16,
+    "bos_token_id": 1,
+    "counts": {
+      "duplicates": 40,
+      "filtered": 2609,
+      "retained": 14174,
+      "seen": 16823
+    },
+    "eos_token_id": 2,
+    "files": {
+      "tokenizer.json": {
+        "bytes": 9236,
+        "sha256": "2454d2a5b3825a632162174fab0b6e7c3e11fce4538734e94f92b59783b0bd7b"
+      },
+      "train.parquet": {
+        "bytes": 659279,
+        "sha256": "1d1b4e186658a42c22a6bfedbfb5283872e02cde5f8ba84472e28564e9c441b6"
+      },
+      "validation.parquet": {
+        "bytes": 74901,
+        "sha256": "c3e55860cfe5a525ea8b7d8b1e13edb81d2ce255670a22421920f1dc17459b19"
+      }
+    },
+    "id": "8e78d00428a4807508d0bc7439d4020eb42061bda100fef40e67759e7dc7d854",
+    "min_chars": 10,
+    "pad_token_id": 0,
+    "requested_vocab_size": 320,
+    "seed": 17,
+    "source_tokenizer": null,
+    "sources": [
+      {
+        "bytes": 887071,
+        "path": "sources/austen-emma.txt",
+        "records": 16823,
+        "sha256": "71b0923d75fcf2f1faa897b22da8de8e2476d7478a2b22388eb58a3420e00215"
+      }
+    ],
+    "splits": {
+      "train": {
+        "documents": 12757,
+        "rows": 33115,
+        "target_tokens": 529828
+      },
+      "validation": {
+        "documents": 1417,
+        "rows": 3666,
+        "target_tokens": 58649
+      }
+    },
+    "text_column": "text",
+    "unk_token_id": 3,
+    "validation_fraction": 0.1,
+    "version": 1,
+    "vocab_size": 320
+  }
+}
+Recent job events
+Submitted configuration
+PASS navigate Datasets True
+PASS datasets/browser True
+PASS verify dataset True
+RECORDED JOB Verify dataset
+Succeeded
+Job ID
+3ddba60b-54f0-44b1-9410-22e62addfdf4
+Started
+Dec 3, 2026, 7:06 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:06 PM
+Latest progress
+documents
+1,417
+phase
+verify
+rows
+3,666
+split
+validation
+target tokens
+58,649
+Result
+{
+  "dataset": "datasets/browser",
+  "manifest": {
+    "block_size": 16,
+    "bos_token_id": 1,
+    "counts": {
+      "duplicates": 40,
+      "filtered": 2609,
+      "retained": 14174,
+      "seen": 16823
+    },
+    "eos_token_id": 2,
+    "files": {
+      "tokenizer.json": {
+        "bytes": 9236,
+        "sha256": "2454d2a5b3825a632162174fab0b6e7c3e11fce4538734e94f92b59783b0bd7b"
+      },
+      "train.parquet": {
+        "bytes": 659279,
+        "sha256": "1d1b4e186658a42c22a6bfedbfb5283872e02cde5f8ba84472e28564e9c441b6"
+      },
+      "validation.parquet": {
+        "bytes": 74901,
+        "sha256": "c3e55860cfe5a525ea8b7d8b1e13edb81d2ce255670a22421920f1dc17459b19"
+      }
+    },
+    "id": "8e78d00428a4807508d0bc7439d4020eb42061bda100fef40e67759e7dc7d854",
+    "min_chars": 10,
+    "pad_token_id": 0,
+    "requested_vocab_size": 320,
+    "seed": 17,
+    "source_tokenizer": null,
+    "sources": [
+      {
+        "bytes": 887071,
+        "path": "sources/austen-emma.txt",
+        "records": 16823,
+        "sha256": "71b0923d75fcf2f1faa897b22da8de8e2476d7478a2b22388eb58a3420e00215"
+      }
+    ],
+    "splits": {
+      "train": {
+        "documents": 12757,
+        "rows": 33115,
+        "target_tokens": 529828
+      },
+      "validation": {
+        "documents": 1417,
+        "rows": 3666,
+        "target_tokens": 58649
+      }
+    },
+    "text_column": "text",
+    "unk_token_id": 3,
+    "validation_fraction": 0.1,
+    "version": 1,
+    "vocab_size": 320
+  }
+}
+Recent job events
+Submitted configuration
+PASS navigate Models True
+PASS model factory True
+RECORDED JOB Create model
+Succeeded
+Job ID
+9e72054c-1675-4a2e-903a-693aa2670763
+Started
+Dec 3, 2026, 7:06 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:06 PM
+Result
+{
+  "config": {
+    "block_size": 16,
+    "d_ff": 48,
+    "d_model": 24,
+    "dropout": 0,
+    "n_heads": 4,
+    "n_layers": 1,
+    "vocab_size": 320
+  },
+  "model": "models/browser",
+  "parameters": 20664
+}
+Submitted configuration
+PASS navigate Training True
+PASS fine-tuning model input True
+PASS live training chart after checkpoint True
+PASS training canceled True
+RECORDED JOB Train model
+Canceled
+Job ID
+bce7c8a5-5fe3-43b6-8aee-d6ee326c847a
+Started
+Dec 3, 2026, 7:06 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:06 PM
+
+Cancellation requested.
+
+Training loss
+Chart metric
+Loss
+Throughput
+
+Latest recorded point · step 285 · 4.222
+
+Latest progress
+average rss bytes
+463,113,182.935
+cpu seconds
+0.549
+examples
+570
+loss
+4.222
+peak rss bytes
+463,204,352
+rss byte seconds
+270,773,572.334
+seconds
+0.585
+step
+285
+steps
+1,000
+steps per second
+487.445
+tokens
+9,120
+tokens per second
+15,598.244
+Recent job events
+Submitted configuration
+PASS checkpoint recovery available True
+PASS training recovered True
+RECORDED JOB Train model
+Succeeded
+Job ID
+bce7c8a5-5fe3-43b6-8aee-d6ee326c847a
+Started
+Dec 3, 2026, 7:06 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:07 PM
+
+Run queued for recovery.
+
+Training loss
+Chart metric
+Loss
+Throughput
+
+Latest recorded point · step 1000 · 3.536
+
+Latest progress
+average rss bytes
+463,500,042.069
+checkpoint
+runs/browser/checkpoints/step-00001000
+checkpoint seconds
+0.006
+cpu seconds
+2.389
+examples
+2,000
+loss
+3.536
+peak rss bytes
+463,745,024
+rss byte seconds
+1,127,465,435.096
+seconds
+2.433
+step
+1,000
+steps
+1,000
+steps per second
+411.099
+tokens
+32,000
+tokens per second
+13,155.172
+Result
+{
+  "average_rss_bytes": 463500042.0693117,
+  "checkpoint": "runs/browser/checkpoints/step-00001000",
+  "cpu_seconds": 2.389223262,
+  "examples": 2000,
+  "loss": 3.5356075763702393,
+  "model": "runs/browser/model",
+  "peak_rss_bytes": 463745024,
+  "rss_byte_seconds": 1127465435.0963154,
+  "seconds": 2.4325034148059785,
+  "step": 1000,
+  "steps": 1000,
+  "steps_per_second": 411.0991145637352,
+  "tokens": 32000,
+  "tokens_per_second": 13155.171666039523,
+  "trainable_parameters": 20664
+}
+Recent job events
+Submitted configuration
+$ agent-browser screenshot remediation/evidence/frontend/existing/recovered-training.png
+PASS navigate Checkpoints True
+PASS step-00001000 True
+PASS navigate Evaluation True
+PASS ordinary evaluation True
+RECORDED JOB Evaluate model
+Succeeded
+Job ID
+24794607-95de-4e0a-bc77-4d987e9c3d9a
+Started
+Dec 3, 2026, 7:07 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:07 PM
+Latest progress
+batches
+1
+loss
+3.871
+tokens
+32
+Result
+{
+  "batches": 3,
+  "elapsed_seconds": 0.003769118804484606,
+  "loss": 3.6167995929718018,
+  "peak_rss_bytes": 380555264,
+  "perplexity": 37.218263420734665,
+  "tokens": 96,
+  "tokens_per_second": 25470.14434402451
+}
+Recent job events
+Submitted configuration
+PASS navigate Export & deploy True
+PASS export safetensors True
+RECORDED JOB Export model
+Succeeded
+Job ID
+26cbe9ec-15cd-42c4-8f41-0bc539aedc61
+Started
+Dec 3, 2026, 7:07 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:07 PM
+Result
+{
+  "artifact": "exports/safetensors",
+  "bytes": 93689,
+  "format": "safetensors"
+}
+Submitted configuration
+PASS navigate Export & deploy True
+PASS export int8 True
+RECORDED JOB Export model
+Succeeded
+Job ID
+ec69107c-403b-4e8d-b6d4-302321d60e5c
+Started
+Dec 3, 2026, 7:07 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:07 PM
+Result
+{
+  "artifact": "exports/int8",
+  "bytes": 36550,
+  "format": "int8"
+}
+Submitted configuration
+PASS navigate Export & deploy True
+PASS export gguf True
+RECORDED JOB Export model
+Succeeded
+Job ID
+dd4f786e-d2e7-4e0f-a7e9-590fdaf47dba
+Started
+Dec 3, 2026, 7:07 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:07 PM
+Result
+{
+  "artifact": "exports/gguf",
+  "bytes": 89792,
+  "file": "exports/gguf/model.gguf",
+  "format": "gguf"
+}
+Submitted configuration
+PASS navigate Export & deploy True
+PASS deployment registered True
+PASS deployment disabled True
+PASS deployment enabled True
+PASS deployed inference True
+RECORDED JOB Generate text
+Succeeded
+Job ID
+f56d645e-7ed2-4b8a-95c3-eba84e27b976
+Started
+Dec 3, 2026, 7:07 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 7:07 PM
+Result
+{
+  "elapsed_seconds": 0.0023068576119840145,
+  "peak_rss_bytes": 363479040,
+  "stop_reason": "limit",
+  "text": "tiriri",
+  "token_ids": [
+    87,
+    76,
+    85,
+    76,
+    85,
+    76
+  ],
+  "tokens": 6,
+  "tokens_per_second": 2600.9407641071075
+}
+Submitted configuration
+PASS navigate Export & deploy True
+$ agent-browser download [aria-label="Download exports/gguf/model.gguf"] remediation/evidence/frontend/existing/browser-export.gguf
+PASS actual browser download 89792 434ae835506a6efa98f32e474edb593c78b64bb1bea0dd92e20a547925517a86
+$ agent-browser screenshot remediation/evidence/frontend/existing/deployment.png
+$ agent-browser set viewport 390 844
+PASS navigate Hardware True
+PASS mobile layout {'viewport': 390, 'width': 375}
+$ agent-browser screenshot remediation/evidence/frontend/existing/mobile.png
+$ agent-browser errors
+BROWSER ERRORS {'errors': [], 'lifecycle': {'effectiveLaunch': {'browserLaunched': True, 'engine': 'chrome', 'launchHash': 5342194392370577587}, 'launched': False, 'relaunchedBrowser': False, 'restartedBackground': False, 'restoreStatus': 'not_configured', 'reused': True, 'saveStatus': 'not_attempted'}}
+$ agent-browser console
+BROWSER CONSOLE {'lifecycle': {'effectiveLaunch': {'browserLaunched': True, 'engine': 'chrome', 'launchHash': 5342194392370577587}, 'launched': False, 'relaunchedBrowser': False, 'restartedBackground': False, 'restoreStatus': 'not_configured', 'reused': True, 'saveStatus': 'not_attempted'}, 'messages': []}
+PASS scope existing workflows only
+$ agent-browser close

@@ -27,6 +27,14 @@ For development, start the Rust server on loopback, then run `npm run dev --pref
 6. Evaluate a compatible model on the validation split. Set an optional baseline model and maximum allowed loss increase to compare both models on the same validation data and settings. Results show the measured pass/fail decision, both metrics and provenance. A completed evaluation can still fail the regression check. Export and generate text from Export & deploy. Register a deployment to retain its model and tokenizer configuration. Enable or disable it from the deployment list. Choose a prepared dataset if the model lacks an embedded tokenizer.
 7. Download exported files up to 32 MiB from the dashboard. Use the authenticated artifact API or the project workspace for larger files.
 
+For GGUF inference, download `model.gguf` and `model.runtime.json` together. Keep them in the same directory and use the supported CPU runner:
+
+```sh
+python -m local_ai_worker.gguf_runtime --model model.gguf --server /path/to/llama-server
+```
+
+The runner checks artifact integrity and selects compatible CPU attention settings before launching llama.cpp. See [GGUF compatibility](../docs/implementation/gguf.md) for the pinned runtime and supported configurations.
+
 Artifact paths are relative to the current project. The API validates job submissions, worker inputs and requests. Runtime settings are displayed from the server configuration.
 
 Rejected submissions and resume requests retain the server's explanation. Upload confirmation appears only after the server acknowledges the source; the selected file remains available for retry when an upload fails. Changing a form clears its previous success message. Check Experiments for the recorded status and error after cancellation or recovery.
