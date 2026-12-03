@@ -1,0 +1,21 @@
+2026-12-03T19:49:33Z
+d98b4b5dbeed6c4fd765b5c9112337c0c78aefd7
+Resolved 37 packages in 1ms
+Checked 37 packages in 0.44ms
+All checks passed!
+78 files already formatted
+........................................................................ [ 64%]
+........................................                                 [100%]
+112 passed in 36.48s
+PASS runtime
+PASS datasets
+PASS model initialization and reload
+PASS CPU training, parameter changes and causal loss
+PASS interruption, integrity, and deterministic recovery
+PASS continued pretraining, full fine-tuning and LoRA merge
+PASS llama.cpp CPU load and generation
+PASS evaluation, inference, quantization and export
+{"loopback_comparison": {"steps": 12, "tokens": 1536, "single_cli_wall_seconds": 2.9094551410526037, "two_rank_cli_wall_seconds": 2.9945072159171104, "wall_speedup": 0.9715973050883238, "wall_scaling_efficiency": 0.4857986525441619, "single_update_tokens_per_second": 16661.74169275737, "two_rank_update_tokens_per_second": 7084.730331538741, "update_scaling_efficiency": 0.21260473431233112}}
+PASS distributed gradient updates match an equivalent global batch
+PASS coordinator stops on worker loss and resumes bit-exactly
+PASS ranks reject incompatible artifact fingerprints
