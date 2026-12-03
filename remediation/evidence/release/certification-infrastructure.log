@@ -74,21 +74,10 @@ Options:
   -h, --help
           Print help (see a summary with '-h')
 {
-  "balance_micro": 27634603,
-  "balance_micro_eur": 27634603,
-  "billing_mode": "credits",
-  "ceiling_memory_bytes": 34359738368,
   "ceiling_vcpu": 8,
-  "comped": false,
-  "currency": "usd",
-  "machine_memory_bytes": 17179869184,
+  "ceiling_memory_bytes": 34359738368,
   "machine_vcpu": 4,
-  "max_vms": 100,
-  "memory_bytes": 8589934592,
-  "org": "Reagan's default org",
-  "past_due_since": 0,
-  "status": "active",
-  "vcpu": 2
+  "machine_memory_bytes": 17179869184
 }
 linux/amd64
 ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb amd64

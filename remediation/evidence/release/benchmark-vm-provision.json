@@ -1,0 +1,11 @@
+{
+  "boot_time_ms": 26,
+  "delete_after_cron": "",
+  "delete_at_ms": 1796339020788,
+  "image": "europe-docker.pkg.dev/azin-console-prod/boxd/computer:0.1.56",
+  "name": "local-ai-remediation-bench8",
+  "paused_automations": 0,
+  "status": "running",
+  "url": "local-ai-remediation-bench8.nyc.boxd.sh",
+  "vm_id": "7c5f9841-e933-4b1f-b063-f487e46549fb"
+}
