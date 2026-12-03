@@ -320,7 +320,7 @@ def spool_regressions(cli):
                 os.kill(worker, signal.SIGSTOP)
                 try:
                     report = cli.execute("cleanup_dataset_spools", {})
-                    check(report["active"] >= 1, "cleanup observes active spool ownership")
+                    check(report["active"]["count"] >= 1, "cleanup observes active spool ownership")
                     check(
                         bool(list((cli.workspace / "spools").glob(f".{mode}-*"))),
                         "cleanup preserves the active training-input spool",
@@ -345,7 +345,10 @@ def spool_regressions(cli):
             )
             if mode == "supervisor-kill":
                 report = cli.execute("cleanup_dataset_spools", {})
-                check(report["removed"] >= 1, "post-crash cleanup removes abandoned raw-text spool")
+                check(
+                    report["removed"]["count"] >= 1,
+                    "post-crash cleanup removes abandoned raw-text spool",
+                )
             check(
                 not list((cli.workspace / "spools").glob(f".{mode}-*")),
                 f"{mode} leaves no raw text or SQLite journal after recovery",

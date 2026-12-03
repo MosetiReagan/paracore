@@ -1,0 +1,14 @@
+{
+  "utc": "2026-12-03T19:15:08.688695+00:00",
+  "revision": "5ffe40048ebea31af060c931a669a17d92fb3816",
+  "files": {
+    "python/local_ai_worker/data.py": "c8405aaa8eb0e07991ae4e3cae3cf7b5a0cca293be989a9301dfcee8aed77a8e",
+    "python/local_ai_worker/operations.py": "e3f37d0f06ca03e2aaea1af4cc1092b6ad18ec6339831c16a30d64b5c600c08e",
+    "python/local_ai_worker/gguf_export.py": "4b61b2a8e9a78a68f6d29adf2fc0cfe17fba4ada3c63e2d19443736a589aa846",
+    "python/local_ai_worker/gguf_runtime.py": "425787e31b976e225157f8d79f42f9cfc2dfb5090d489ca817fb461d6cf06ed3",
+    "python/local_ai_worker/training.py": "e7eed5a1dac9c397e5ee1c9d5c4789d2f71403058d871df1ad6a776d87f82e6e",
+    "python/local_ai_worker/resources.py": "c8ac5fe47b724d686d48e3c8e1c6a083914ff2b966c9619aa5049bb84b80328d",
+    "crates/local-ai/src/worker.rs": "9664f4c2e6d47f5f85dc922677fff1e4f9a047a291ef51e7c69a9f7be40778a6",
+    "scripts/package.sh": "d3d6ad6998f37eaaace9ed0e5233a09bffd6d919deb3456b4e2898931ef1aaa4"
+  }
+}

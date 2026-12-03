@@ -1,0 +1,41 @@
+{"binary_sha256": "aadcea7b9c8348f46536ed7dd3af159c7a958769444d4ffc773e4ee70c772ac0", "python": "/home/boxd/local_ai/.venv/bin/python", "utc": "2026-12-03T19:14:01Z"}
+{"operation": "prepare_dataset", "spec": {"sources": ["records.jsonl", "catalog.csv", "notes.txt", "archive.parquet"], "output": "sets/reference", "text_column": "body", "seed": 139, "min_chars": 2, "block_size": 9, "vocab_size": 384, "validation_fraction": 0.34}, "exit": 0}
+PASS original mixed-source cleaning and source counts remain exact
+PASS original failing document independently encodes to 95 tokens
+{"operation": "prepare_dataset", "spec": {"sources": ["reuse.txt"], "output": "sets/full", "validation_fraction": 0.0, "tokenizer": "sets/reference/tokenizer.json", "block_size": 8, "vocab_size": 16}, "exit": 0}
+PASS 95 content tokens survive every sequence boundary without truncation
+PASS compatible reuse preserves exact tokenizer bytes
+{"operation": "verify_dataset", "spec": {"dataset": "sets/full"}, "exit": 0}
+PASS dataset reload independently revalidates the full-content artifact
+{"operation": "prepare_dataset", "spec": {"sources": ["reuse.txt"], "output": "sets/trimmed", "validation_fraction": 0.0, "tokenizer": "truncated.json", "block_size": 8, "vocab_size": 16}, "exit": 1}
+PASS prepare_dataset rejects incompatible input
+PASS embedded truncation is rejected explicitly before publication
+{"operation": "prepare_dataset", "spec": {"sources": ["reuse.txt"], "output": "sets/padded", "validation_fraction": 0.0, "tokenizer": "padded.json", "block_size": 8, "vocab_size": 16}, "exit": 1}
+PASS prepare_dataset rejects incompatible input
+PASS embedded padding cannot silently change the document stream
+{"operation": "prepare_dataset", "spec": {"sources": ["boundaries.txt"], "output": "sets/boundaries", "validation_fraction": 0.4, "tokenizer": "sets/reference/tokenizer.json", "block_size": 8, "vocab_size": 16}, "exit": 0}
+PASS short, long, special-token and Unicode content is conserved across both splits
+PASS empty and duplicate documents have explicit accounting
+{"operation": "prepare_dataset", "spec": {"sources": ["boundaries.txt"], "output": "sets/reprocessed", "validation_fraction": 0.4, "tokenizer": "sets/reference/tokenizer.json", "block_size": 8, "vocab_size": 16}, "exit": 0}
+PASS dataset reprocessing preserves tokenizer identity and manifest fingerprint
+{"operation": "verify_dataset", "spec": {"dataset": "sets/forged"}, "exit": 1}
+PASS verify_dataset rejects incompatible input
+PASS fresh fingerprints cannot conceal inconsistent derivable document counts
+PASS cancel reports actual interrupted preparation
+PASS cancel never publishes incomplete dataset
+PASS cancel leaves no raw text or SQLite journal after recovery
+PASS worker-kill reports actual interrupted preparation
+PASS worker-kill never publishes incomplete dataset
+PASS worker-kill leaves no raw text or SQLite journal after recovery
+PASS supervisor-kill reports actual interrupted preparation
+PASS supervisor-kill never publishes incomplete dataset
+{"operation": "cleanup_dataset_spools", "spec": {}, "exit": 0}
+PASS post-crash cleanup removes abandoned raw-text spool
+PASS supervisor-kill leaves no raw text or SQLite journal after recovery
+{"operation": "cleanup_dataset_spools", "spec": {}, "exit": 0}
+PASS cleanup observes active spool ownership
+PASS cleanup preserves the active training-input spool
+PASS active-cleanup reports actual interrupted preparation
+PASS active-cleanup never publishes incomplete dataset
+PASS active-cleanup leaves no raw text or SQLite journal after recovery
+PASS independent remediation acceptance checks
