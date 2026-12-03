@@ -1,0 +1,16 @@
+go: downloading github.com/rhysd/actionlint v1.7.7
+go: downloading github.com/bmatcuk/doublestar/v4 v4.8.0
+go: downloading github.com/fatih/color v1.18.0
+go: downloading github.com/mattn/go-colorable v0.1.14
+go: downloading github.com/mattn/go-runewidth v0.0.16
+go: downloading github.com/mattn/go-shellwords v1.0.12
+go: downloading github.com/robfig/cron/v3 v3.0.1
+go: downloading golang.org/x/sync v0.10.0
+go: downloading golang.org/x/sys v0.29.0
+go: downloading gopkg.in/yaml.v3 v3.0.1
+go: downloading github.com/mattn/go-isatty v0.0.20
+go: downloading github.com/rivo/uniseg v0.4.7
+
+command=go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ci.yml .github/workflows/install.yml
+exit_code=0
+scope=GitHub workflow static/semantic analysis; no hosted execution

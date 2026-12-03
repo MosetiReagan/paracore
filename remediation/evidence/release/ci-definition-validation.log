@@ -1,0 +1,3 @@
+PASS YAML syntax parse .github/workflows/ci.yml
+PASS YAML syntax parse .github/workflows/install.yml
+Scope: syntax parsing and source review only; no hosted execution was available.
