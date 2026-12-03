@@ -1,6 +1,7 @@
 """Measure a reproducible generated corpus and CPU training workload through local-ai."""
 
 import argparse
+import hashlib
 import json
 import platform
 import resource
@@ -123,6 +124,8 @@ def benchmark(cli, args):
     if any(not 1 <= count <= hardware["effective_threads"] for count in thread_counts):
         raise ValueError(f"thread counts must be within 1–{hardware['effective_threads']}")
     bytes_in = create_corpus(cli.workspace, args.documents)
+    with (cli.workspace / "corpus.jsonl").open("rb") as corpus:
+        corpus_sha256 = hashlib.file_digest(corpus, "sha256").hexdigest()
     samples = []
     for repetition, threads in product(range(1, args.repeats + 1), thread_counts):
         name = f"r{repetition}-t{threads}"
@@ -146,6 +149,8 @@ def benchmark(cli, args):
             input_bytes=bytes_in,
             documents_per_second=documents / preparation["wall_seconds"],
             input_bytes_per_second=bytes_in / preparation["wall_seconds"],
+            dataset_fingerprint=dataset["manifest"]["id"],
+            tokenizer_sha256=dataset["manifest"]["files"]["tokenizer.json"]["sha256"],
         )
         result, progress, training = measure(
             cli,
@@ -204,6 +209,30 @@ def benchmark(cli, args):
                 tokens_per_second=evaluated["tokens"] / evaluation["wall_seconds"],
             )
             sample["evaluation"] = evaluation
+        if args.with_inference:
+            generated, _, inference = measure(
+                cli,
+                "infer",
+                {
+                    "model": result["model"],
+                    "dataset": dataset["dataset"],
+                    "prompt": "Manual entry",
+                    "max_new_tokens": 32,
+                    "temperature": 0,
+                    "seed": 41,
+                },
+                threads,
+                args.timeout,
+            )
+            inference.update(
+                tokens=generated["tokens"],
+                tokens_per_second=generated["tokens"] / inference["wall_seconds"],
+                generation_tokens_per_second=generated["tokens_per_second"],
+                generation_seconds=generated["elapsed_seconds"],
+                stop_reason=generated["stop_reason"],
+                token_ids=generated["token_ids"],
+            )
+            sample["inference"] = inference
         samples.append(sample)
     return {
         "schema_version": 1,
@@ -222,6 +251,14 @@ def benchmark(cli, args):
             "checkpoint_every": args.checkpoint_every,
             "rss_sample_seconds": _SAMPLE_SECONDS,
             "repetitions": args.repeats,
+            "corpus_sha256": corpus_sha256,
+            "inference": {
+                "enabled": args.with_inference,
+                "prompt": "Manual entry",
+                "max_new_tokens": 32,
+                "temperature": 0,
+                "seed": 41,
+            },
         },
         "samples": samples,
     }
@@ -243,6 +280,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--with-evaluation", action="store_true")
+    parser.add_argument("--with-inference", action="store_true")
     args = parser.parse_args()
     if args.repeats < 1 or args.timeout < 1:
         parser.error("--repeats and --timeout must be positive")
