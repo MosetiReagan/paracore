@@ -65,57 +65,59 @@ class Cli:
         assert result.returncode == 0, f"{operation} failed: {result.stderr}"
         return json.loads(result.stdout)
 
-    def interrupt_training(self, spec):
-        with (
-            subprocess.Popen(
-                self.command("train", spec),
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-            ) as process,
-            selectors.DefaultSelector() as selector,
-        ):
-            assert process.stderr is not None
-            selector.register(process.stderr, selectors.EVENT_READ)
-            output = b""
-            diagnostics = []
-            deadline = time.monotonic() + TIMEOUT
-            checkpoint = None
-            try:
-                while checkpoint is None:
-                    if not selector.select(max(0, deadline - time.monotonic())):
-                        raise AssertionError(f"checkpoint wait timed out: {diagnostics}")
-                    chunk = os.read(process.stderr.fileno(), 8192)
-                    if not chunk:
-                        raise AssertionError(
-                            f"training exited before a durable checkpoint: {diagnostics}"
-                        )
-                    output += chunk
-                    while b"\n" in output:
-                        line, output = output.split(b"\n", 1)
-                        try:
-                            event = json.loads(line)
-                        except ValueError:
-                            diagnostics.append(line.decode(errors="replace"))
-                            continue
-                        if event["type"] != "progress":
-                            diagnostics.append(event)
-                            continue
-                        checkpoint = event["data"].get("checkpoint")
-                        if checkpoint:
-                            assert event["data"]["step"] < spec["steps"]
-                            assert (self.workspace / checkpoint).is_dir()
-                            break
-                process.send_signal(signal.SIGTERM)
-                assert process.wait(timeout=10) != 0, "interrupted training reported success"
-            finally:
-                if process.poll() is None:
-                    process.terminate()
+
+def interrupt_after_checkpoint(command, workspace, steps, interrupt):
+    with (
+        subprocess.Popen(
+            command,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        ) as process,
+        selectors.DefaultSelector() as selector,
+    ):
+        assert process.stderr is not None
+        selector.register(process.stderr, selectors.EVENT_READ)
+        output = b""
+        diagnostics = []
+        deadline = time.monotonic() + TIMEOUT
+        checkpoint = None
+        try:
+            while checkpoint is None:
+                if not selector.select(max(0, deadline - time.monotonic())):
+                    raise AssertionError(f"checkpoint wait timed out: {diagnostics}")
+                chunk = os.read(process.stderr.fileno(), 8192)
+                if not chunk:
+                    raise AssertionError(
+                        f"training exited before a durable checkpoint: {diagnostics}"
+                    )
+                output += chunk
+                while b"\n" in output:
+                    line, output = output.split(b"\n", 1)
                     try:
-                        process.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        process.kill()
-                        process.wait(timeout=10)
-        return checkpoint
+                        event = json.loads(line)
+                    except ValueError:
+                        diagnostics.append(line.decode(errors="replace"))
+                        continue
+                    if event["type"] != "progress":
+                        diagnostics.append(event)
+                        continue
+                    checkpoint = event["data"].get("checkpoint")
+                    if checkpoint:
+                        assert event["data"]["step"] < steps
+                        assert (workspace / checkpoint).is_dir()
+                        break
+            interrupt(process)
+            _, remaining = process.communicate(timeout=30)
+            assert process.returncode != 0, "interrupted training reported success"
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=10)
+    return checkpoint, b"\n".join([output, remaining]).decode(errors="replace")
 
 
 def create_corpus(workspace):
@@ -388,7 +390,12 @@ def verify_recovery(cli, model):
     assert cli.workspace / uninterrupted["checkpoint"] == published[-1]
 
     spec["output"] = "runs/interrupted"
-    checkpoint = cli.interrupt_training(spec)
+    checkpoint, _ = interrupt_after_checkpoint(
+        cli.command("train", spec),
+        cli.workspace,
+        spec["steps"],
+        lambda process: process.send_signal(signal.SIGTERM),
+    )
     assert not (cli.workspace / spec["output"] / "model").exists()
     candidates = sorted((cli.workspace / checkpoint).parent.glob("step-*/*.safetensors"))
     assert candidates, "checkpoint lacks a weights artifact"
