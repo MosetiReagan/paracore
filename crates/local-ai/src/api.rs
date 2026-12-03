@@ -4,6 +4,7 @@ mod uploads;
 
 use std::{
     collections::{HashMap, HashSet},
+    future::Future,
     io,
     net::SocketAddr,
     path::{Path, PathBuf},
@@ -40,6 +41,7 @@ use crate::{
 
 const LOCK_KEY: i64 = 0x4c4f_4341_4c41_4931;
 const EVENT_CAPACITY: usize = 256;
+const SHUTDOWN_DATABASE_TIMEOUT: Duration = Duration::from_secs(5);
 const JOB_COLUMNS: &str = "id, project_id, operation, threads, spec, state, progress, result, error, created_at, updated_at";
 
 #[derive(Args, Clone)]
@@ -72,6 +74,8 @@ pub struct ServeArgs {
     pub upload_timeout_seconds: u64,
     #[arg(long, default_value_t = 2)]
     pub max_concurrent_uploads: usize,
+    #[arg(long, default_value_t = 10)]
+    pub database_timeout_seconds: u64,
     #[arg(long)]
     pub max_threads_per_job: Option<usize>,
     #[arg(long)]
@@ -97,6 +101,7 @@ struct Settings {
     worker_memory_reservation_bytes: u64,
     upload_timeout_seconds: u64,
     max_concurrent_uploads: usize,
+    database_timeout_seconds: u64,
     max_threads_per_job: usize,
     max_upload_bytes: usize,
     remote_access: bool,
@@ -115,6 +120,19 @@ struct App {
     upload_slots: tokio::sync::Semaphore,
     resources: Arc<Mutex<ResourceUsage>>,
     shutdown: CancellationToken,
+}
+
+impl App {
+    async fn database_deadline<T>(
+        &self,
+        operation: impl Future<Output = T>,
+    ) -> std::result::Result<T, tokio::time::error::Elapsed> {
+        tokio::time::timeout(
+            Duration::from_secs(self.settings.database_timeout_seconds),
+            operation,
+        )
+        .await
+    }
 }
 
 #[derive(Default)]
@@ -202,6 +220,15 @@ impl ApiError {
 impl From<sqlx::Error> for ApiError {
     fn from(error: sqlx::Error) -> Self {
         Self::internal(error)
+    }
+}
+
+impl From<tokio::time::error::Elapsed> for ApiError {
+    fn from(_: tokio::time::error::Elapsed) -> Self {
+        Self::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Database operation timed out; inspect persisted state before retrying",
+        )
     }
 }
 
@@ -345,7 +372,8 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
             args.worker_startup_timeout_seconds,
             args.worker_idle_timeout_seconds,
             args.worker_timeout_seconds,
-            args.upload_timeout_seconds
+            args.upload_timeout_seconds,
+            args.database_timeout_seconds
         ]
         .iter()
         .all(|value| *value > 0 && *value <= 31_536_000),
@@ -396,38 +424,45 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     ensure_private_directory(&project_root)?;
 
     let database_url = std::env::var("DATABASE_URL").context("DATABASE_URL is required")?;
-    let db = PgPoolOptions::new()
-        .max_connections(10)
-        .acquire_timeout(Duration::from_secs(3))
-        .after_connect(|connection, _| {
-            Box::pin(async move {
-                sqlx::query("SET statement_timeout = '5s'")
-                    .execute(connection)
+    let (db, mut owner) =
+        tokio::time::timeout(Duration::from_secs(args.database_timeout_seconds), async {
+            let db = PgPoolOptions::new()
+                .max_connections(10)
+                .acquire_timeout(Duration::from_secs(3))
+                .after_connect(|connection, _| {
+                    Box::pin(async move {
+                        sqlx::query("SET statement_timeout = '5s'")
+                            .execute(connection)
+                            .await?;
+                        Ok(())
+                    })
+                })
+                .connect(&database_url)
+                .await
+                .context("connect to PostgreSQL")?;
+            let mut owner = db.acquire().await?;
+            let acquired = sqlx::query_scalar::<_, bool>("SELECT pg_try_advisory_lock($1)")
+                .bind(LOCK_KEY)
+                .fetch_one(&mut *owner)
+                .await?;
+            ensure!(acquired, "A Local AI service already owns this database");
+            sqlx::migrations().run(&mut *owner).await?;
+            sqlx::query("INSERT INTO instance_workspace (path) VALUES ($1) ON CONFLICT DO NOTHING")
+                .bind(workspace_path)
+                .execute(&mut *owner)
+                .await?;
+            let bound_workspace =
+                sqlx::query_scalar::<_, String>("SELECT path FROM instance_workspace")
+                    .fetch_one(&mut *owner)
                     .await?;
-                Ok(())
-            })
+            ensure!(
+                bound_workspace == workspace_path,
+                "Database is bound to a different workspace"
+            );
+            Ok::<_, anyhow::Error>((db, owner))
         })
-        .connect(&database_url)
         .await
-        .context("connect to PostgreSQL")?;
-    let mut owner = db.acquire().await?;
-    let acquired = sqlx::query_scalar::<_, bool>("SELECT pg_try_advisory_lock($1)")
-        .bind(LOCK_KEY)
-        .fetch_one(&mut *owner)
-        .await?;
-    ensure!(acquired, "A Local AI service already owns this database");
-    sqlx::migrations().run(&mut *owner).await?;
-    sqlx::query("INSERT INTO instance_workspace (path) VALUES ($1) ON CONFLICT DO NOTHING")
-        .bind(workspace_path)
-        .execute(&mut *owner)
-        .await?;
-    let bound_workspace = sqlx::query_scalar::<_, String>("SELECT path FROM instance_workspace")
-        .fetch_one(&mut *owner)
-        .await?;
-    ensure!(
-        bound_workspace == workspace_path,
-        "Database is bound to a different workspace"
-    );
+        .context("Database initialization exceeded the application deadline")??;
     let stop = CancellationToken::new();
     let app = Arc::new(App {
         db,
@@ -441,6 +476,7 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
             worker_memory_reservation_bytes: memory_reservation,
             upload_timeout_seconds: args.upload_timeout_seconds,
             max_concurrent_uploads: args.max_concurrent_uploads,
+            database_timeout_seconds: args.database_timeout_seconds,
             max_threads_per_job: max_threads,
             max_upload_bytes: args.max_upload_bytes,
             remote_access: args.allow_remote,
@@ -464,21 +500,26 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     uploads::recover(&app, true)
         .await
         .context("reconcile source uploads")?;
-    for project in sqlx::query_scalar::<_, Uuid>("SELECT id FROM projects")
-        .fetch_all(&app.db)
-        .await?
+    for project in app
+        .database_deadline(
+            sqlx::query_scalar::<_, Uuid>("SELECT id FROM projects").fetch_all(&app.db),
+        )
+        .await
+        .context("Database spool recovery lookup exceeded the application deadline")??
     {
         let root = app.workspace.join(project.to_string());
         ensure_private_directory(&root).context("Project directory is unavailable or unsafe")?;
         match worker::cleanup_dataset_spools(&app.worker, &root).await {
             Ok(report) => {
-                sqlx::query("INSERT INTO audit_log(action,project_id,details) VALUES('dataset.spool.cleanup',$1,$2)")
-                    .bind(project).bind(report).execute(&app.db).await?;
+                app.database_deadline(sqlx::query("INSERT INTO audit_log(action,project_id,details) VALUES('dataset.spool.cleanup',$1,$2)")
+                    .bind(project).bind(report).execute(&app.db)).await
+                    .context("Database spool cleanup audit exceeded the application deadline")??;
             }
             Err(error) => {
                 eprintln!("Dataset spool recovery failed for project {project}: {error}");
-                sqlx::query("INSERT INTO audit_log(action,project_id) VALUES('dataset.spool.cleanup_failed',$1)")
-                    .bind(project).execute(&app.db).await?;
+                app.database_deadline(sqlx::query("INSERT INTO audit_log(action,project_id) VALUES('dataset.spool.cleanup_failed',$1)")
+                    .bind(project).execute(&app.db)).await
+                    .context("Database spool cleanup audit exceeded the application deadline")??;
             }
         }
     }
@@ -578,7 +619,6 @@ fn router(app: Arc<App>, dashboard: Option<PathBuf>) -> Router {
         .route("/queue", get(get_queue))
         .route("/projects", get(list_projects).post(create_project))
         .route("/projects/{id}/artifacts", get(list_artifacts))
-        .route("/projects/{id}/sources/{filename}", put(uploads::upload))
         .route("/projects/{id}/uploads", get(uploads::list))
         .route("/projects/{id}/jobs", get(list_jobs).post(create_job))
         .route("/projects/{id}/artifacts/{*path}", get(download_artifact))
@@ -597,6 +637,13 @@ fn router(app: Arc<App>, dashboard: Option<PathBuf>) -> Router {
         .route("/jobs/{id}/resume", post(resume_job))
         .fallback(|| async { ApiError::missing() })
         .layer(DefaultBodyLimit::max(64 * 1024))
+        .layer(middleware::from_fn_with_state(
+            app.clone(),
+            request_deadline,
+        ))
+        // Upload streaming and numerical validation retain their independent
+        // 300-second policy. Only their database phases use the DB deadline.
+        .merge(Router::new().route("/projects/{id}/sources/{filename}", put(uploads::upload)))
         .layer(middleware::from_fn_with_state(app.clone(), authenticate));
     let router = Router::new()
         .route("/healthz", get(health))
@@ -607,6 +654,16 @@ fn router(app: Arc<App>, dashboard: Option<PathBuf>) -> Router {
         router.fallback_service(ServeDir::new(directory).not_found_service(ServeFile::new(index)))
     } else {
         router
+    }
+}
+
+async fn request_deadline(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
+    match app.database_deadline(next.run(request)).await {
+        Ok(response) => response,
+        Err(_) => ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "API request timed out; inspect persisted state and database availability before retrying",
+        ).into_response(),
     }
 }
 
@@ -625,11 +682,14 @@ async fn authenticate(State(app): State<Arc<App>>, request: Request, next: Next)
     if !valid {
         // Deliberately persist only the fixed action, never headers, tokens,
         // query strings, request bodies or credential-derived fingerprints.
-        if sqlx::query("INSERT INTO audit_log (action) VALUES ('auth.failure')")
-            .execute(&app.db)
-            .await
-            .is_err()
-        {
+        if !matches!(
+            app.database_deadline(
+                sqlx::query("INSERT INTO audit_log (action) VALUES ('auth.failure')")
+                    .execute(&app.db)
+            )
+            .await,
+            Ok(Ok(_))
+        ) {
             eprintln!("Security audit persistence unavailable: auth.failure");
         }
         let mut response =
@@ -735,11 +795,13 @@ fn ensure_private_directory(path: &Path) -> Result<()> {
 }
 
 async fn project_dir(app: &App, id: Uuid) -> HttpResult<PathBuf> {
-    let exists =
-        sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")
-            .bind(id)
-            .fetch_one(&app.db)
-            .await?;
+    let exists = app
+        .database_deadline(
+            sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")
+                .bind(id)
+                .fetch_one(&app.db),
+        )
+        .await??;
     if !exists {
         return Err(ApiError::missing());
     }
@@ -1198,7 +1260,7 @@ struct Finished {
     result: Result<Value>,
 }
 
-async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationToken) -> Result<()> {
+async fn recover_jobs(app: &App) -> Result<()> {
     let mut tx = app.db.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
         .bind(LOCK_KEY + 1)
@@ -1248,30 +1310,49 @@ async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationTok
         audit(&mut tx, action, Some(project), Some(id)).await?;
     }
     tx.commit().await?;
-    reconcile_queued(&app).await?;
+    reconcile_queued(app).await?;
+    Ok(())
+}
+
+async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationToken) -> Result<()> {
+    tokio::select! {
+        biased;
+        _ = stop.cancelled() => return Ok(()),
+        result = app.database_deadline(recover_jobs(&app)) => {
+            result.context("Database job recovery exceeded the application deadline")??;
+        }
+    }
 
     let (send, mut events) = mpsc::channel::<(Uuid, Value)>(EVENT_CAPACITY);
     let mut running: HashMap<Uuid, Running> = HashMap::new();
     let mut children = JoinSet::new();
+    let mut finished_jobs = Vec::with_capacity(app.settings.max_jobs);
     let mut tick = tokio::time::interval(Duration::from_millis(300));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut upload_recovery = tokio::time::Instant::now();
-    let outcome: Result<()> = async {
+    // Observe shutdown even while an awaited database call is blocked. A
+    // server-side statement_timeout cannot run inside a stopped PG backend.
+    let outcome: Result<()> = tokio::select! {
+    biased;
+    _ = stop.cancelled() => Ok(()),
+    result = async {
     loop {
         tokio::select! {
             biased;
             _ = stop.cancelled() => break Ok(()),
             _ = tick.tick() => {
-                tokio::time::timeout(Duration::from_secs(10), sqlx::query("SELECT 1").execute(&mut *lease))
+                app.database_deadline(sqlx::query("SELECT 1").execute(&mut *lease))
                     .await.context("scheduler database lease check timed out")?.context("lost scheduler database lease")?;
-                reconcile_queued(&app).await?;
+                app.database_deadline(reconcile_queued(&app)).await
+                    .context("Database queue reconciliation exceeded the application deadline")??;
                 if upload_recovery.elapsed() >= Duration::from_secs(5) {
                     uploads::recover(&app, false).await?;
                     upload_recovery = tokio::time::Instant::now();
                 }
-                let cancellations = sqlx::query_scalar::<_, Uuid>(
+                let cancellations = app.database_deadline(sqlx::query_scalar::<_, Uuid>(
                     "SELECT id FROM jobs WHERE state = 'running' AND cancel_requested",
-                ).fetch_all(&app.db).await?;
+                ).fetch_all(&app.db)).await
+                    .context("Database cancellation lookup exceeded the application deadline")??;
                 for id in cancellations {
                     if let Some(active) = running.get(&id) {
                         active.stop.cancel();
@@ -1286,7 +1367,8 @@ async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationTok
                     if hardware::profile()?.memory_available_bytes < app.settings.worker_memory_reservation_bytes {
                         break;
                     }
-                    let Some((job, permit)) = claim_job(&app, capacity, app.settings.max_threads_per_job).await? else {
+                    let Some((job, permit)) = app.database_deadline(claim_job(&app, capacity, app.settings.max_threads_per_job))
+                        .await.context("Database job admission exceeded the application deadline")?? else {
                         break;
                     };
                     let id = job.id;
@@ -1306,23 +1388,33 @@ async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationTok
                 }
             }
             Some((id, progress)) = events.recv() => {
-                record_progress(&app.db, id, &progress).await?;
+                app.database_deadline(record_progress(&app.db, id, &progress)).await
+                    .context("Database progress persistence exceeded the application deadline")??;
             }
             Some(value) = children.join_next(), if !children.is_empty() => {
                 let finished = value.context("worker supervisor failed")?;
+                let id = finished.id;
+                // Keep a completed publication outside the cancelable loop
+                // future until its final-state transaction is acknowledged.
+                finished_jobs.push(finished);
                 while let Ok((id, progress)) = events.try_recv() {
-                    record_progress(&app.db, id, &progress).await?;
+                    app.database_deadline(record_progress(&app.db, id, &progress)).await
+                        .context("Database progress persistence exceeded the application deadline")??;
                 }
-                running.remove(&finished.id);
-                finish_job(&app.db, finished, false).await?;
+                running.remove(&id);
+                app.database_deadline(finish_job(&app.db, finished_jobs.last().expect("finished job retained"), false)).await
+                    .context("Database job completion exceeded the application deadline")??;
+                finished_jobs.pop();
             }
         }
     }
-    }.await;
+    } => result,
+    };
 
     // Losing the DB lease is fail-stop: terminate and reap every managed worker
     // before releasing the workspace lock. A restart reconciles persisted
     // running rows, including an uncertain final database write.
+    stop.cancel();
     for active in running.values() {
         active.stop.cancel();
     }
@@ -1334,14 +1426,28 @@ async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationTok
                 continue;
             }
         };
+        finished_jobs.push(finished);
+    }
+    // Reap every worker before attempting further database I/O, then give the
+    // whole final-state flush one budget rather than a timeout per buffered
+    // frame. Uncertain commits are reconciled from durable state at restart.
+    let flush = async {
         while let Ok((id, progress)) = events.try_recv() {
-            if let Err(error) = record_progress(&app.db, id, &progress).await {
-                eprintln!("Progress persistence deferred until recovery for {id}: {error}");
-            }
+            record_progress(&app.db, id, &progress).await?;
         }
-        if let Err(error) = finish_job(&app.db, finished, true).await {
-            eprintln!("Final job persistence deferred until recovery: {error}");
+        for finished in &finished_jobs {
+            finish_job(&app.db, finished, true).await?;
         }
+        Ok::<_, anyhow::Error>(())
+    };
+    let budget =
+        SHUTDOWN_DATABASE_TIMEOUT.min(Duration::from_secs(app.settings.database_timeout_seconds));
+    match tokio::time::timeout(budget, flush).await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => eprintln!("Final job persistence deferred until recovery: {error}"),
+        Err(_) => eprintln!(
+            "Final job persistence deadline exceeded; restart will reconcile durable state"
+        ),
     }
     outcome
 }
@@ -1454,9 +1560,12 @@ async fn run_job(
     let operation: Operation = serde_json::from_value(Value::String(job.operation))
         .context("Stored job operation is invalid")?;
     if operation == Operation::PrepareDataset {
-        validate_managed_sources(app, job.project_id, &job.spec)
-            .await
-            .map_err(|error| anyhow::anyhow!(error.message))?;
+        tokio::select! {
+        biased;
+        _ = cancellation.cancelled() => anyhow::bail!("Canceled before worker dispatch"),
+        result = validate_managed_sources(app, job.project_id, &job.spec) => result
+            .map_err(|error| anyhow::anyhow!(error.message))?,
+        }
     }
     let workspace = app.workspace.join(job.project_id.to_string());
     ensure!(
@@ -1500,9 +1609,9 @@ async fn record_progress(db: &PgPool, id: Uuid, data: &Value) -> Result<()> {
     Ok(())
 }
 
-async fn finish_job(db: &PgPool, finished: Finished, stopping: bool) -> Result<()> {
-    let (state, result, error) = match finished.result {
-        Ok(result) => ("succeeded", Some(result), None),
+async fn finish_job(db: &PgPool, finished: &Finished, stopping: bool) -> Result<()> {
+    let (state, result, error) = match &finished.result {
+        Ok(result) => ("succeeded", Some(result.clone()), None),
         Err(_error) if stopping => ("interrupted", None, Some("Service stopped".to_owned())),
         Err(error) => (
             "failed",
@@ -1511,7 +1620,7 @@ async fn finish_job(db: &PgPool, finished: Finished, stopping: bool) -> Result<(
         ),
     };
     let mut tx = db.begin().await?;
-    let (project, state) = sqlx::query_as::<_, (Uuid, String)>(
+    let changed = sqlx::query_as::<_, (Uuid, String)>(
         "UPDATE jobs SET
          state = CASE WHEN cancel_requested AND $2 <> 'succeeded' THEN 'canceled' ELSE $2 END,
          result = $3,
@@ -1522,8 +1631,13 @@ async fn finish_job(db: &PgPool, finished: Finished, stopping: bool) -> Result<(
     .bind(state)
     .bind(result)
     .bind(error)
-    .fetch_one(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await?;
+    let Some((project, state)) = changed else {
+        // A deadline can hide a successful COMMIT acknowledgement. A retry
+        // must not overwrite the durable terminal state or duplicate its audit.
+        return Ok(());
+    };
     audit(
         &mut tx,
         &format!("job.{state}"),

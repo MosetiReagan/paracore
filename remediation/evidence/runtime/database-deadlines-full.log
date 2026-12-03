@@ -1,0 +1,13 @@
+2026-12-03T20:15:10+00:00
+f8ece896ec78a6e7980c3f3fbbe311fad5ed9f238daa9ebc9612cc28e5032a9c  /home/boxd/.cache/local-ai-runtime-db-stall.efsY0PCL/local-ai-after
+25167fcd0606e1501f7ba3ab6215147365e118bb562bcec4d2bb64dac8e4b364  tests/e2e/verify_database_deadlines.py
+PASS paused progress backend + SIGTERM reaps and exits in 5.080s
+PASS paused progress backend automatically fail-stops in 3.976s and reaps
+PASS paused ordinary HTTP SELECT returns actionable503 and recovers
+PASS paused denial-audit backend still returns401 without logging credentials
+PASS valid upload exceeding DB deadline retains independent300s stream/validation policy
+PASS paused upload registration returns503 without publication and permits a clean retry
+PASS paused final audit stays hidden, then reconciles exact bytes with one success event
+PASS paused admission fail-stops; restart executes accepted work exactly once
+PASS healthy graceful shutdown persists interrupted state and reaps normally
+PASS paused startup recovery is bounded; restored database resumes real checkpoint

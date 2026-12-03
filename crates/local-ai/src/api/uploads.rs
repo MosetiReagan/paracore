@@ -100,13 +100,13 @@ pub(super) async fn visible(app: &App, project: Uuid, relative: &str) -> HttpRes
     if !valid_source_name(filename) {
         return Ok(false);
     }
-    let expected = sqlx::query_scalar::<_, i64>(
+    let expected = app.database_deadline(sqlx::query_scalar::<_, i64>(
         "SELECT bytes FROM source_uploads WHERE project_id=$1 AND filename=$2 AND state='ready'",
     )
     .bind(project)
     .bind(filename)
-    .fetch_optional(&app.db)
-    .await?;
+    .fetch_optional(&app.db))
+    .await??;
     let Some(bytes) = expected else {
         return Ok(false);
     };
@@ -127,9 +127,9 @@ pub(super) async fn verify_contents(app: &App, project: Uuid, relative: &str) ->
     if !valid_source_name(filename) {
         return Err(ApiError::missing());
     }
-    let expected=sqlx::query_as::<_,(i64,String)>(
+    let expected=app.database_deadline(sqlx::query_as::<_,(i64,String)>(
         "SELECT bytes,sha256 FROM source_uploads WHERE project_id=$1 AND filename=$2 AND state='ready'"
-    ).bind(project).bind(filename).fetch_optional(&app.db).await?.ok_or_else(ApiError::missing)?;
+    ).bind(project).bind(filename).fetch_optional(&app.db)).await??.ok_or_else(ApiError::missing)?;
     let path = app
         .workspace
         .join(project.to_string())
@@ -194,6 +194,7 @@ pub(super) async fn upload(
         .to_owned();
     let id = Uuid::new_v4();
     let active = ActiveUpload::new(app.clone(), id);
+    let (upload, fresh, original_active) = app.database_deadline(async {
     let mut tx = app.db.begin().await?;
     let upload = sqlx::query_as::<_, Upload>(&format!(
         "INSERT INTO source_uploads (id,project_id,filename,staging_name,state,idempotency_digest)
@@ -240,6 +241,8 @@ pub(super) async fn upload(
     // Protect the original staged row as well while a retry is streamed.
     let original_active = ActiveUpload::new(app.clone(), upload.id);
     tx.commit().await?;
+    Ok::<_, ApiError>((upload, fresh, original_active))
+    }).await??;
     let mut file = tokio::fs::File::from_std(temporary.reopen().map_err(ApiError::internal)?);
     let receive = async {
         let mut stream = body.into_data_stream();
@@ -345,6 +348,7 @@ pub(super) async fn upload(
         let staged_path = temporary.into_temp_path();
         staged_path.keep().map_err(ApiError::internal)?;
         sync_directory(&sources).map_err(ApiError::internal)?;
+        app.database_deadline(async {
         let mut tx = app.db.begin().await?;
         sqlx::query("UPDATE source_uploads SET state='staged',bytes=$2,sha256=$3,updated_at=now() WHERE id=$1 AND state='receiving'")
             .bind(upload.id).bind(size as i64).bind(&sha256).execute(&mut *tx).await?;
@@ -358,6 +362,8 @@ pub(super) async fn upload(
         )
         .await?;
         tx.commit().await?;
+        Ok::<_, ApiError>(())
+        }).await??;
         let staged = Upload {
             bytes: Some(size as i64),
             sha256: Some(sha256),
@@ -453,33 +459,38 @@ async fn finalize(app: &App, upload: &Upload) -> HttpResult<()> {
         }
     }
     sync_directory(&sources).map_err(ApiError::internal)?;
-    let mut tx = app.db.begin().await?;
-    let state =
-        sqlx::query_scalar::<_, String>("SELECT state FROM source_uploads WHERE id=$1 FOR UPDATE")
-            .bind(upload.id)
-            .fetch_one(&mut *tx)
-            .await?;
-    if state != "ready" {
-        if state != "staged" {
-            return Err(ApiError::conflict("Upload state changed; retry the upload"));
-        }
-        audit_upload(
-            &mut tx,
-            "source.upload",
-            upload,
-            "ready",
-            upload.bytes,
-            upload.sha256.as_deref(),
-        )
-        .await?;
-        sqlx::query(
-            "UPDATE source_uploads SET state='ready',error=NULL,updated_at=now() WHERE id=$1",
+    app.database_deadline(async {
+        let mut tx = app.db.begin().await?;
+        let state = sqlx::query_scalar::<_, String>(
+            "SELECT state FROM source_uploads WHERE id=$1 FOR UPDATE",
         )
         .bind(upload.id)
-        .execute(&mut *tx)
+        .fetch_one(&mut *tx)
         .await?;
-    }
-    tx.commit().await?;
+        if state != "ready" {
+            if state != "staged" {
+                return Err(ApiError::conflict("Upload state changed; retry the upload"));
+            }
+            audit_upload(
+                &mut tx,
+                "source.upload",
+                upload,
+                "ready",
+                upload.bytes,
+                upload.sha256.as_deref(),
+            )
+            .await?;
+            sqlx::query(
+                "UPDATE source_uploads SET state='ready',error=NULL,updated_at=now() WHERE id=$1",
+            )
+            .bind(upload.id)
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok::<_, ApiError>(())
+    })
+    .await??;
     match tokio::fs::remove_file(&staged).await {
         Ok(()) => {
             sync_directory(&sources).map_err(ApiError::internal)?;
@@ -491,6 +502,7 @@ async fn finalize(app: &App, upload: &Upload) -> HttpResult<()> {
 }
 
 async fn fail(app: &App, upload: &Upload, reason: &str) -> HttpResult<()> {
+    app.database_deadline(async {
     let mut tx = app.db.begin().await?;
     let changed = sqlx::query("UPDATE source_uploads SET state='failed',error=$2,updated_at=now() WHERE id=$1 AND state='receiving'")
         .bind(upload.id).bind(reason).execute(&mut *tx).await?;
@@ -507,19 +519,24 @@ async fn fail(app: &App, upload: &Upload, reason: &str) -> HttpResult<()> {
     }
     tx.commit().await?;
     Ok(())
+    }).await?
 }
 
 pub(super) async fn recover(app: &App, import_legacy: bool) -> Result<()> {
-    let uploads = sqlx::query_as::<_, Upload>(&format!(
-        "SELECT {COLUMNS} FROM source_uploads {} ORDER BY created_at",
-        if import_legacy {
-            ""
-        } else {
-            "WHERE state IN ('receiving','staged')"
-        }
-    ))
-    .fetch_all(&app.db)
-    .await?;
+    let uploads = app
+        .database_deadline(
+            sqlx::query_as::<_, Upload>(&format!(
+                "SELECT {COLUMNS} FROM source_uploads {} ORDER BY created_at",
+                if import_legacy {
+                    ""
+                } else {
+                    "WHERE state IN ('receiving','staged')"
+                }
+            ))
+            .fetch_all(&app.db),
+        )
+        .await
+        .context("Database upload recovery lookup exceeded the application deadline")??;
     let active = app
         .active_uploads
         .lock()
@@ -542,9 +559,9 @@ pub(super) async fn recover(app: &App, import_legacy: bool) -> Result<()> {
         }
         if upload.state == "staged" {
             if let Err(error) = finalize(app, upload).await {
-                sqlx::query("UPDATE source_uploads SET error=$2 WHERE id=$1 AND state='staged'")
+                app.database_deadline(sqlx::query("UPDATE source_uploads SET error=$2 WHERE id=$1 AND state='staged'")
                     .bind(upload.id).bind("Finalization is pending; restore database/storage availability or original bytes, then retry")
-                    .execute(&app.db).await?;
+                    .execute(&app.db)).await.context("Database upload recovery exceeded the application deadline")??;
                 eprintln!(
                     "Upload {} awaits reconciliation: {}",
                     upload.id, error.message
@@ -575,9 +592,12 @@ pub(super) async fn recover(app: &App, import_legacy: bool) -> Result<()> {
     if !import_legacy {
         return Ok(());
     }
-    let projects = sqlx::query_scalar::<_, Uuid>("SELECT id FROM projects")
-        .fetch_all(&app.db)
-        .await?;
+    let projects = app
+        .database_deadline(
+            sqlx::query_scalar::<_, Uuid>("SELECT id FROM projects").fetch_all(&app.db),
+        )
+        .await
+        .context("Database source import lookup exceeded the application deadline")??;
     for project in projects {
         let sources = app.workspace.join(project.to_string()).join("sources");
         if !sources.exists() {
@@ -596,21 +616,21 @@ pub(super) async fn recover(app: &App, import_legacy: bool) -> Result<()> {
                     .any(|upload| upload.project == project && upload.staging == filename)
                 {
                     tokio::fs::remove_file(entry.path()).await?;
-                    sqlx::query("INSERT INTO audit_log(action,project_id) VALUES('source.upload.orphan_cleanup',$1)")
-                        .bind(project).execute(&app.db).await?;
+                    app.database_deadline(sqlx::query("INSERT INTO audit_log(action,project_id) VALUES('source.upload.orphan_cleanup',$1)")
+                        .bind(project).execute(&app.db)).await.context("Database orphan cleanup audit exceeded the application deadline")??;
                 }
                 continue;
             }
             if !valid_source_name(&filename) {
                 continue;
             }
-            let registered = sqlx::query_scalar::<_, bool>(
+            let registered = app.database_deadline(sqlx::query_scalar::<_, bool>(
                 "SELECT EXISTS(SELECT 1 FROM source_uploads WHERE project_id=$1 AND filename=$2)",
             )
             .bind(project)
             .bind(&filename)
-            .fetch_one(&app.db)
-            .await?;
+            .fetch_one(&app.db))
+            .await.context("Database source import lookup exceeded the application deadline")??;
             if registered {
                 continue;
             }
@@ -631,12 +651,15 @@ pub(super) async fn recover(app: &App, import_legacy: bool) -> Result<()> {
                 );
                 continue;
             }
+            app.database_deadline(async {
             let mut tx = app.db.begin().await?;
             sqlx::query("INSERT INTO source_uploads(id,project_id,filename,staging_name,state,bytes,sha256) VALUES($1,$2,$3,$4,'ready',$5,$6)")
                 .bind(Uuid::new_v4()).bind(project).bind(&filename).bind(format!(".upload-legacy-{}",Uuid::new_v4()))
                 .bind(bytes).bind(sha256).execute(&mut *tx).await?;
             audit(&mut tx, "source.import", Some(project), None).await?;
             tx.commit().await?;
+            Ok::<_, sqlx::Error>(())
+            }).await.context("Database source import exceeded the application deadline")??;
         }
     }
     Ok(())

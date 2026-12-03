@@ -1,0 +1,14 @@
+2026-12-03T20:12:12+00:00
+f8ece896ec78a6e7980c3f3fbbe311fad5ed9f238daa9ebc9612cc28e5032a9c  /home/boxd/.cache/local-ai-runtime-db-stall.efsY0PCL/local-ai-after
+7e2ca1b5b752f9d84a204e472024bcc848ae997b6b0f3319a82420ce6944a5ce  crates/local-ai/src/api.rs
+22ee85187c3ddbbeecad1de7fc6769e346dee85bbc932b929eebbc0bb0fa299d  crates/local-ai/src/api/uploads.rs
+293bc10f9087cb0ee705848fca1f91a0847ab7551d3fe0056538dc804ae02e93  tests/e2e/verify_database_deadlines.py
+Traceback (most recent call last):
+  File "/home/boxd/local_ai-remediation-runtime/tests/e2e/verify_database_deadlines.py", line 443, in <module>
+    main()
+  File "/home/boxd/local_ai-remediation-runtime/tests/e2e/verify_database_deadlines.py", line 433, in main
+    execute(args, root, db)
+  File "/home/boxd/local_ai-remediation-runtime/tests/e2e/verify_database_deadlines.py", line 156, in execute
+    assert "persistence deadline" in service.log.read_text()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

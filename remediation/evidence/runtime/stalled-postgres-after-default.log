@@ -1,0 +1,8 @@
+2026-12-03T20:04:17+00:00
+Base production source: d98b4b5dbeed6c4fd765b5c9112337c0c78aefd7 plus recorded API deadline patch
+723ec36c3f570dcc45e746ece6b83cabde453ec064107d56f7a076d19c1d0dce  /home/boxd/.cache/local-ai-runtime-db-stall.efsY0PCL/local-ai-after
+4ee5b68e343e1a3fa25879dd34ac089be227f92bb4f7e5a41a5839add44a7e04  /home/boxd/.cache/local-ai-runtime-db-stall.efsY0PCL/api-after.rs
+22ee85187c3ddbbeecad1de7fc6769e346dee85bbc932b929eebbc0bb0fa299d  /home/boxd/.cache/local-ai-runtime-db-stall.efsY0PCL/uploads-after.rs
+978c377545dc2ec8cada3470980b50b25cc028528e2fd38b975d65d2a6aab2e1  /home/boxd/.cache/local-ai-runtime-db-stall.efsY0PCL/verify_stalled_postgres.py
+Stopped real PG progress backend; service_pid=290129; backend_pid=290136; worker_pid=290148; checkpoint_published=true
+PASS stopped-backend shutdown/reaping within 5.029s; exit=0
