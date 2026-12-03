@@ -9,7 +9,6 @@ description = "CPU-first language model development runtime"
 anyhow = "1"
 axum = "0.8"
 axum-server = { version = "0.8", features = ["tls-rustls-no-provider"] }
-chrono = { version = "0.4", features = ["serde"] }
 futures-util = "0.3"
 clap = { version = "4", features = ["derive", "env"] }
 libc = "0.2"
@@ -17,9 +16,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 sha2 = "0.10"
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "postgres", "chrono", "uuid", "json", "macros", "migrate"] }
+sqlx-core = { version = "0.8.6", default-features = false, features = ["_rt-tokio", "_tls-rustls-ring-webpki", "migrate"] }
+sqlx-postgres = { version = "0.8.6", default-features = false, features = ["migrate", "time", "uuid", "json"] }
 subtle = "2"
 tempfile = "3"
+time = { version = "0.3", features = ["serde-well-known"] }
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["rt", "io"] }
 

@@ -1,3 +1,4 @@
+mod db;
 mod deployments;
 
 use std::{
@@ -19,17 +20,18 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
-use chrono::{DateTime, Utc};
 use clap::Args;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use sqlx::{FromRow, PgConnection, PgPool, postgres::PgPoolOptions};
 use subtle::ConstantTimeEq;
+use time::OffsetDateTime;
 use tokio::{io::AsyncWriteExt, sync::mpsc, task::JoinSet};
 use tower_http::services::{ServeDir, ServeFile};
 use uuid::Uuid;
+
+use self::db::{self as sqlx, FromRow, PgConnection, PgPool, PgPoolOptions, PgRow, Row};
 
 use crate::{
     hardware,
@@ -132,11 +134,22 @@ impl IntoResponse for ApiError {
     }
 }
 
-#[derive(Debug, Serialize, FromRow)]
+#[derive(Debug, Serialize)]
 struct Project {
     id: Uuid,
     name: String,
-    created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+}
+
+impl FromRow<'_, PgRow> for Project {
+    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get("id")?,
+            name: row.try_get("name")?,
+            created_at: row.try_get("created_at")?,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -145,7 +158,7 @@ struct NewProject {
     name: String,
 }
 
-#[derive(Debug, Serialize, FromRow)]
+#[derive(Debug, Serialize)]
 struct Job {
     id: Uuid,
     project_id: Uuid,
@@ -156,8 +169,28 @@ struct Job {
     progress: Option<Value>,
     result: Option<Value>,
     error: Option<String>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    updated_at: OffsetDateTime,
+}
+
+impl FromRow<'_, PgRow> for Job {
+    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get("id")?,
+            project_id: row.try_get("project_id")?,
+            operation: row.try_get("operation")?,
+            threads: row.try_get("threads")?,
+            spec: row.try_get("spec")?,
+            state: row.try_get("state")?,
+            progress: row.try_get("progress")?,
+            result: row.try_get("result")?,
+            error: row.try_get("error")?,
+            created_at: row.try_get("created_at")?,
+            updated_at: row.try_get("updated_at")?,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -168,11 +201,22 @@ struct NewJob {
     spec: Value,
 }
 
-#[derive(Debug, Serialize, FromRow)]
+#[derive(Debug, Serialize)]
 struct JobEvent {
     id: i64,
     data: Value,
-    created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+}
+
+impl FromRow<'_, PgRow> for JobEvent {
+    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get("id")?,
+            data: row.try_get("data")?,
+            created_at: row.try_get("created_at")?,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -248,7 +292,7 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         .fetch_one(&mut *owner)
         .await?;
     ensure!(acquired, "A Local AI service already owns this database");
-    sqlx::migrate!().run(&mut *owner).await?;
+    sqlx::migrations().run(&mut *owner).await?;
     sqlx::query("INSERT INTO instance_workspace (path) VALUES ($1) ON CONFLICT DO NOTHING")
         .bind(workspace_path)
         .execute(&mut *owner)

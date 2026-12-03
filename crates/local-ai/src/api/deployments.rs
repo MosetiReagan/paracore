@@ -2,7 +2,7 @@ use super::*;
 
 const COLUMNS: &str = "id, project_id, name, model, dataset, enabled, created_at";
 
-#[derive(Serialize, FromRow)]
+#[derive(Serialize)]
 pub(super) struct Deployment {
     id: Uuid,
     project_id: Uuid,
@@ -10,7 +10,22 @@ pub(super) struct Deployment {
     model: String,
     dataset: Option<String>,
     enabled: bool,
-    created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    created_at: OffsetDateTime,
+}
+
+impl FromRow<'_, PgRow> for Deployment {
+    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get("id")?,
+            project_id: row.try_get("project_id")?,
+            name: row.try_get("name")?,
+            model: row.try_get("model")?,
+            dataset: row.try_get("dataset")?,
+            enabled: row.try_get("enabled")?,
+            created_at: row.try_get("created_at")?,
+        })
+    }
 }
 
 #[derive(Deserialize)]
