@@ -39,5 +39,10 @@ def available_memory() -> int | None:
     return min(candidates, default=None)
 
 
+def rss_bytes() -> int:
+    with Path("/proc/self/statm").open(encoding="utf-8") as stream:
+        return int(stream.readline().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+
+
 def peak_rss_bytes() -> int:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
