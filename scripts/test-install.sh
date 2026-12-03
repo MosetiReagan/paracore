@@ -42,6 +42,24 @@ env -u LOCAL_AI_PYTHON "$command" run create_model --workspace "$workspace" --sp
 JSON
 [[ -f $workspace/models/test/model.safetensors ]]
 printf '%s\n' 'keep this project' > "$workspace/project.txt"
+for index in {1..24}; do
+    printf 'Retained operator dataset record %02d. Preserve every checkpoint and source document.\n' "$index"
+done > "$workspace/retained.txt"
+env -u LOCAL_AI_PYTHON "$command" run prepare_dataset --workspace "$workspace" --spec - <<'JSON'
+{"sources":["retained.txt"],"output":"datasets/retained","vocab_size":260,"block_size":16,"validation_fraction":0.25,"seed":17}
+JSON
+env -u LOCAL_AI_PYTHON "$command" run train --workspace "$workspace" --spec - <<'JSON'
+{"dataset":"datasets/retained","model":"models/test","output":"runs/retained","mode":"full","steps":4,"batch_size":2,"checkpoint_every":2,"seed":17}
+JSON
+[[ -f $workspace/runs/retained/model/model.safetensors ]]
+[[ -f $workspace/runs/retained/checkpoints/step-00000004/manifest.json ]]
+(
+    cd -- "$workspace"
+    find . -type f -print0 | sort -z | xargs -0 sha256sum > "$stage/user-data.sha256"
+)
+verify_user_data() {
+    (cd -- "$workspace"; sha256sum --check --strict --quiet "$stage/user-data.sha256")
+}
 
 # Exercise numerical work using only the installed worker, including corruption
 # rejection and checkpoint replay. This runs natively on every matrix runner.
@@ -57,16 +75,20 @@ if "$broken/scripts/install.sh" install; then
     exit 1
 fi
 [[ $(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current") == "$old_release" ]]
+verify_user_data
 [[ -z $(find "$LOCAL_AI_INSTALL_ROOT/releases" -mindepth 1 -maxdepth 1 ! -samefile "$old_release" -print -quit) ]]
 "$installer" install
 new_release=$(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current")
 [[ $new_release != "$old_release" && -f $new_release/dashboard/index.html ]]
+verify_user_data
 "$manager" doctor
 env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" rollback
 [[ $(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current") == "$old_release" ]]
+verify_user_data
 "$command" hardware >/dev/null
 env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" uninstall
 [[ ! -e $command && ! -L $command && ! -e $manager && ! -L $manager ]]
 [[ ! -e $old_release && ! -e $new_release ]]
 [[ $(<"$workspace/project.txt") == 'keep this project' && -f $workspace/models/test/model.safetensors ]]
+verify_user_data
 printf '%s\n' 'PASS native installed CPU workflows, failed upgrade, rollback and data-preserving uninstall'
