@@ -1,11 +1,14 @@
 """Token-weighted causal language model optimization on CPU."""
 
+from __future__ import annotations
+
 import math
 import shutil
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import torch
 from safetensors.torch import load_file
@@ -34,6 +37,9 @@ from .paths import (
 )
 from .resources import peak_rss_bytes, rss_bytes
 
+if TYPE_CHECKING:
+    from .distributed import GlooRank
+
 
 @dataclass(frozen=True)
 class TrainingConfig:
@@ -49,7 +55,7 @@ class TrainingConfig:
     keep_checkpoints: int
 
     @classmethod
-    def parse(cls, spec: dict) -> "TrainingConfig":
+    def parse(cls, spec: dict) -> TrainingConfig:
         steps = integer(spec, "steps", 1, 99_999_999)
         return cls(
             steps=steps,
@@ -77,12 +83,19 @@ class TrainingState:
     peak_rss_bytes: int = 0
 
     @classmethod
-    def parse(cls, raw: object, step: int, dataset: PackedDataset, config: TrainingConfig):
+    def parse(
+        cls,
+        raw: object,
+        step: int,
+        dataset: PackedDataset,
+        config: TrainingConfig,
+        world_size: int = 1,
+    ) -> TrainingState:
         state = fields(raw, cls.__dataclass_fields__.keys())
         if state.keys() != cls.__dataclass_fields__.keys():
             raise ValueError("incomplete training state")
         integer(state, "step", step, min(step, config.steps))
-        maximum_examples = step * config.batch_size * config.grad_accum
+        maximum_examples = step * config.batch_size * config.grad_accum * world_size
         examples = integer(state, "examples", step * config.grad_accum, maximum_examples)
         integer(state, "tokens", step, examples * dataset.block_size)
         integer(state, "peak_rss_bytes", 1, 2**63 - 1)
@@ -108,7 +121,11 @@ def _compatible(config: ModelConfig, dataset: PackedDataset) -> None:
 
 
 def _admit_training(
-    model: ModelConfig, dataset: PackedDataset, config: TrainingConfig, lora: LoRAConfig | None
+    model: ModelConfig,
+    dataset: PackedDataset,
+    config: TrainingConfig,
+    lora: LoRAConfig | None,
+    world_size: int,
 ) -> None:
     tokens = config.batch_size * dataset.block_size
     layers = 1 if config.activation_checkpointing else model.n_layers
@@ -120,7 +137,11 @@ def _admit_training(
     admit_model(
         model,
         multiplier=multiplier,
-        extra_bytes=logits_and_loss + activations + attention + adapter_bytes,
+        extra_bytes=logits_and_loss
+        + activations
+        + attention
+        + adapter_bytes
+        + tokens * 16 * world_size,
     )
 
 
@@ -142,6 +163,7 @@ def _update(
     config: TrainingConfig,
     state: TrainingState,
     pad: int,
+    collective: GlooRank | None = None,
 ) -> None:
     started = time.monotonic()
     cpu_started = time.process_time()
@@ -149,9 +171,11 @@ def _update(
     optimizer.zero_grad(set_to_none=True)
     for _ in range(config.grad_accum):
         batch = next(batches)
+        state.examples += len(batch)
+        if collective is not None:
+            batch = collective.batch(batch, config.batch_size)
         labels = batch[:, 1:].reshape(-1)
         non_padding = int(labels.ne(pad).sum().item())
-        state.examples += len(batch)
         if not non_padding:
             continue
         logits = model(batch[:, :-1])
@@ -164,6 +188,8 @@ def _update(
         loss.backward()
         loss_sum += float(loss.detach())
         target_count += non_padding
+    if collective is not None:
+        loss_sum, target_count = collective.reduce(model, loss_sum, target_count)
     if not target_count or not math.isfinite(loss_sum):
         raise ValueError("training update has no non-padding targets or has non-finite loss")
     for parameter in model.parameters():
@@ -194,6 +220,16 @@ def _metrics(state: TrainingState, steps: int) -> dict:
 
 
 def train(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+    return _train(workspace, spec, progress)
+
+
+def _train(
+    workspace: Path,
+    spec: dict,
+    progress: Callable[[dict], None],
+    *,
+    collective: GlooRank | None = None,
+) -> dict:
     fields(
         spec,
         TrainingConfig.__dataclass_fields__.keys()
@@ -228,7 +264,8 @@ def train(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
     ):
         raise ValueError("model tokenizer differs from the prepared dataset tokenizer")
     lora = LoRAConfig.parse(spec, model_config.d_model) if mode == "lora" else None
-    _admit_training(model_config, dataset, config, lora)
+    world_size = collective.world_size if collective is not None else 1
+    _admit_training(model_config, dataset, config, lora, world_size)
     model = load_model(model_path) if model_path is not None else Decoder(model_config)
     if lora is not None:
         add_adapters(model, lora)
@@ -256,13 +293,8 @@ def train(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
         "threads": torch.get_num_threads(),
         "torch_version": str(torch.__version__),
     }
-    if not resume:
-        with atomic_directory(output) as staged:
-            write_json(staged / "run.json", run_metadata)
-            (staged / "checkpoints").mkdir()
-    with checkpoints.lock_run(output):
-        if read_json(file_path(output, "run.json")) != run_metadata:
-            raise ValueError("resume request differs from the recorded training run")
+
+    def execute() -> dict:
         return _run_training(
             workspace,
             output,
@@ -274,7 +306,25 @@ def train(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
             resume,
             progress,
             lambda: _publish_result(workspace, output, model, dataset, lora, base, model_path),
+            collective,
         )
+
+    if collective is not None:
+        run_metadata["world_size"] = world_size
+        # A resume/fresh disagreement would change the collective ordering.
+        collective.validate_run(run_metadata | {"resume": resume})
+        collective.broadcast_model(model)
+        if not collective.leader:
+            torch.manual_seed((config.seed + collective.rank) % (2**63))
+            return execute()
+    if not resume:
+        with atomic_directory(output) as staged:
+            write_json(staged / "run.json", run_metadata)
+            (staged / "checkpoints").mkdir()
+    with checkpoints.lock_run(output):
+        if read_json(file_path(output, "run.json")) != run_metadata:
+            raise ValueError("resume request differs from the recorded training run")
+        return execute()
 
 
 def _run_training(
@@ -288,61 +338,101 @@ def _run_training(
     resume: bool,
     progress: Callable[[dict], None],
     publish: Callable[[], dict],
+    collective: GlooRank | None,
 ) -> dict:
     def relative(path: Path) -> str:
         return path.relative_to(workspace).as_posix()
 
+    leader = collective is None or collective.leader
+    world_size = collective.world_size if collective is not None else 1
     state = TrainingState()
-    run_fingerprint = sha256_file(file_path(output, "run.json"))
-    directory = workspace_path(output, "checkpoints")
+    if leader or resume:
+        run_fingerprint = sha256_file(file_path(output, "run.json"))
+        directory = workspace_path(output, "checkpoints")
     current = None
     if resume:
-        current, restored = checkpoints.restore(
-            directory,
-            model,
-            optimizer,
-            scheduler,
-            run_fingerprint=run_fingerprint,
-            validate_state=lambda data, step: TrainingState.parse(data, step, dataset, config),
-            on_invalid=lambda path, reason: progress(
-                {"checkpoint_rejected": relative(path), "checkpoint_error": reason}
-            ),
-        )
-        if restored is not None:
-            state = TrainingState(**restored)
-            progress(
-                {
-                    **_metrics(state, config.steps),
-                    "checkpoint": relative(current),
-                    "resumed": True,
-                }
-            )
-    batches = dataset.batches("train", config.batch_size, cycle=True, start=state.examples)
-    for _ in range(state.step, config.steps):
-        _update(model, optimizer, scheduler, batches, config, state, dataset.pad_token_id)
-        metrics = _metrics(state, config.steps)
-        if state.step % config.checkpoint_every == 0 or state.step == config.steps:
-            started = time.monotonic()
-            current = checkpoints.save(
+
+        def restore(selected_step: int | None = None) -> tuple[Path | None, dict | None]:
+            return checkpoints.restore(
                 directory,
                 model,
                 optimizer,
                 scheduler,
-                asdict(state),
-                config.keep_checkpoints,
-                run_fingerprint,
+                run_fingerprint=run_fingerprint,
+                validate_state=lambda data, step: TrainingState.parse(
+                    data,
+                    step,
+                    dataset,
+                    config,
+                    world_size,
+                ),
+                on_invalid=lambda path, reason: progress(
+                    {"checkpoint_rejected": relative(path), "checkpoint_error": reason}
+                ),
+                world_size=world_size,
+                rank=collective.rank if collective is not None else 0,
+                selected_step=selected_step,
             )
-            metrics["checkpoint"] = relative(current)
-            metrics["checkpoint_seconds"] = time.monotonic() - started
-        progress(metrics)
-    if current is None:
-        raise RuntimeError("training ended without a committed checkpoint")
-    return {
-        **_metrics(state, config.steps),
-        "checkpoint": relative(current),
-        "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
-        **publish(),
-    }
+
+        restored = None
+        if leader:
+            current, restored = restore()
+        if collective is not None:
+            selected_step = collective.broadcast_step(restored["step"] if restored else 0)
+            if not leader and selected_step:
+                current, restored = restore(selected_step)
+        if restored is not None:
+            state = TrainingState(**restored)
+            if leader:
+                progress(
+                    {
+                        **_metrics(state, config.steps),
+                        "checkpoint": relative(current),
+                        "resumed": True,
+                    }
+                )
+    batches = dataset.batches(
+        "train",
+        config.batch_size * world_size,
+        cycle=True,
+        start=state.examples,
+    )
+    for _ in range(state.step, config.steps):
+        _update(
+            model, optimizer, scheduler, batches, config, state, dataset.pad_token_id, collective
+        )
+        metrics = _metrics(state, config.steps)
+        if state.step % config.checkpoint_every == 0 or state.step == config.steps:
+            started = time.monotonic()
+            rng_states = collective.rng_states() if collective is not None else None
+            if leader:
+                current = checkpoints.save(
+                    directory,
+                    model,
+                    optimizer,
+                    scheduler,
+                    asdict(state),
+                    config.keep_checkpoints,
+                    run_fingerprint,
+                    rng_states,
+                )
+                metrics["checkpoint"] = relative(current)
+                metrics["checkpoint_seconds"] = time.monotonic() - started
+        if leader:
+            progress(metrics)
+    result = _metrics(state, config.steps)
+    if leader:
+        if current is None:
+            raise RuntimeError("training ended without a committed checkpoint")
+        result.update(
+            checkpoint=relative(current),
+            trainable_parameters=sum(p.numel() for p in model.parameters() if p.requires_grad),
+            **publish(),
+        )
+    if collective is not None:
+        collective.barrier()
+        result.update(rank=collective.rank, world_size=world_size)
+    return result
 
 
 def _publish_result(

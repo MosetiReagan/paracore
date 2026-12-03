@@ -1,0 +1,114 @@
+"""CPU Gloo rank transport for trusted training workers."""
+
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import socket
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import timedelta
+from pathlib import Path
+
+import torch
+from torch import Tensor, distributed, nn
+
+from .config import integer
+
+_RANK_FIELDS = {"rank", "world_size", "master_addr", "master_port", "timeout_seconds", "interface"}
+_DNS_LABEL = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\Z")
+_INTERFACE = re.compile(r"[a-zA-Z0-9_.:-]{1,15}\Z")
+
+
+def _tcp_endpoint(value: object, port: int) -> str:
+    if not isinstance(value, str) or not value or len(value) > 253:
+        raise ValueError("master_addr must be an IP address or DNS hostname")
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        if not all(_DNS_LABEL.fullmatch(label) for label in value.rstrip(".").split(".")):
+            raise ValueError("master_addr must be an IP address or DNS hostname") from None
+        host = value
+    else:
+        host = f"[{address}]" if address.version == 6 else str(address)
+    return f"tcp://{host}:{port}"
+
+
+@dataclass(frozen=True)
+class GlooRank:
+    rank: int
+    world_size: int
+
+    @property
+    def leader(self) -> bool:
+        return self.rank == 0
+
+    def validate_run(self, metadata: dict) -> None:
+        payload = json.dumps(metadata, sort_keys=True, allow_nan=False).encode("utf-8")
+        digest = torch.tensor(list(hashlib.sha256(payload).digest()), dtype=torch.uint8)
+        peers = [torch.empty_like(digest) for _ in range(self.world_size)]
+        distributed.all_gather(peers, digest)
+        if any(not torch.equal(peer, digest) for peer in peers):
+            raise ValueError("Gloo ranks disagree on the dataset, base model or run configuration")
+
+    def broadcast_model(self, model: nn.Module) -> None:
+        with torch.no_grad():
+            for parameter in model.parameters():
+                distributed.broadcast(parameter, src=0)
+
+    def broadcast_step(self, step: int) -> int:
+        value = torch.tensor([step], dtype=torch.int64)
+        distributed.broadcast(value, src=0)
+        return int(value.item())
+
+    def batch(self, tokens: Tensor, batch_size: int) -> Tensor:
+        start = self.rank * batch_size
+        return tokens[start : start + batch_size]
+
+    def reduce(self, model: nn.Module, loss_sum: float, target_count: int) -> tuple[float, int]:
+        totals = torch.tensor([loss_sum, target_count], dtype=torch.float64)
+        distributed.all_reduce(totals, op=distributed.ReduceOp.SUM)
+        for parameter in model.parameters():
+            if not parameter.requires_grad:
+                continue
+            if parameter.grad is None:
+                parameter.grad = torch.zeros_like(parameter)
+            distributed.all_reduce(parameter.grad, op=distributed.ReduceOp.SUM)
+        return float(totals[0].item()), int(totals[1].item())
+
+    def rng_states(self) -> tuple[Tensor, ...]:
+        state = torch.get_rng_state()
+        states = [torch.empty_like(state) for _ in range(self.world_size)]
+        distributed.all_gather(states, state)
+        return tuple(states)
+
+    @staticmethod
+    def barrier() -> None:
+        distributed.barrier()
+
+
+def train_rank(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+    from .training import _train
+
+    if not distributed.is_available() or not distributed.is_gloo_available():
+        raise RuntimeError("the installed PyTorch build does not contain Gloo")
+    size = integer(spec, "world_size", 2, 64)
+    rank = integer(spec, "rank", 0, size - 1)
+    port = integer(spec, "master_port", 1024, 65535)
+    endpoint = _tcp_endpoint(spec.get("master_addr"), port)
+    timeout = integer(spec, "timeout_seconds", 10, 600, 60)
+    interface = spec.get("interface")
+    if interface is not None:
+        if not isinstance(interface, str) or not _INTERFACE.fullmatch(interface):
+            raise ValueError("invalid local Gloo network interface")
+        socket.if_nametoindex(interface)
+        os.environ["GLOO_SOCKET_IFNAME"] = interface
+    distributed.init_process_group(
+        "gloo", init_method=endpoint, world_size=size, rank=rank, timeout=timedelta(seconds=timeout)
+    )
+    try:
+        request = {key: value for key, value in spec.items() if key not in _RANK_FIELDS}
+        return _train(workspace, request, progress, collective=GlooRank(rank, size))
+    finally:
+        distributed.destroy_process_group()

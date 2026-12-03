@@ -13,7 +13,7 @@ from pathlib import Path
 import torch
 from safetensors import SafetensorError
 from safetensors.torch import load_file, save_file
-from torch import nn, optim
+from torch import Tensor, nn, optim
 
 from .paths import (
     atomic_directory,
@@ -65,6 +65,7 @@ def save(
     state: dict,
     keep: int,
     run_fingerprint: str,
+    rng_states: tuple[Tensor, ...] | None = None,
 ) -> Path:
     path = checkpoints / f"step-{state['step']:08}"
     optimizer_state = optimizer.state_dict()
@@ -73,7 +74,10 @@ def save(
         for parameter_id, values in optimizer_state["state"].items()
         for key, value in values.items()
     }
-    tensors["rng"] = torch.get_rng_state()
+    if rng_states is None:
+        tensors["rng"] = torch.get_rng_state()
+    else:
+        tensors.update({f"rng.{rank}": tensor for rank, tensor in enumerate(rng_states)})
     with atomic_directory(path) as staged:
         save_file(model.state_dict(), staged / "model.safetensors")
         save_file(tensors, staged / "optimizer.safetensors")
@@ -130,7 +134,9 @@ def _read(path: Path, run_fingerprint: str) -> tuple[dict, dict, dict]:
     )
 
 
-def _restore_optimizer_state(values: dict, tensors: dict, optimizer: optim.Optimizer) -> dict:
+def _restore_optimizer_state(
+    values: dict, tensors: dict, optimizer: optim.Optimizer, rng_keys: set[str]
+) -> dict:
     optimizer_state = optimizer.state_dict()
     groups = values["optimizer_groups"]
     if not isinstance(groups, list) or len(groups) != len(optimizer_state["param_groups"]):
@@ -157,7 +163,7 @@ def _restore_optimizer_state(values: dict, tensors: dict, optimizer: optim.Optim
         f"{parameter_id}.{key}"
         for parameter_id in params
         for key in ("exp_avg", "exp_avg_sq", "step")
-    } | {"rng"}
+    } | rng_keys
     if tensors.keys() != expected_keys:
         raise ValueError("checkpoint optimizer tensors do not match the model")
     state = {}
@@ -209,9 +215,17 @@ def restore(
     run_fingerprint: str,
     validate_state: Callable[[object, int], object],
     on_invalid: Callable[[Path, str], None],
+    world_size: int = 1,
+    rank: int = 0,
+    selected_step: int | None = None,
 ) -> tuple[Path | None, dict | None]:
-    _clear_abandoned_staging(checkpoints)
-    candidates = _directories(checkpoints)
+    if selected_step is None:
+        _clear_abandoned_staging(checkpoints)
+        candidates = _directories(checkpoints)
+    else:
+        candidates = [checkpoints / f"step-{selected_step:08}"]
+    rng_keys = {"rng"} if world_size == 1 else {f"rng.{n}" for n in range(world_size)}
+    rng_key = "rng" if world_size == 1 else f"rng.{rank}"
     rejected = []
     for path in candidates:
         try:
@@ -223,10 +237,11 @@ def restore(
                 for name, weight in weights.items()
             ):
                 raise ValueError("checkpoint model tensors are incompatible")
-            optimizer_state = _restore_optimizer_state(values, tensors, optimizer)
+            optimizer_state = _restore_optimizer_state(values, tensors, optimizer, rng_keys)
             _validate_scheduler(values, scheduler)
             validation_rng = torch.Generator(device="cpu")
-            validation_rng.set_state(tensors["rng"])
+            for key in rng_keys:
+                validation_rng.set_state(tensors[key])
         except (
             OSError,
             ValueError,
@@ -234,7 +249,10 @@ def restore(
             KeyError,
             RuntimeError,
             SafetensorError,
+            OverflowError,
         ) as error:
+            if selected_step is not None:
+                raise ValueError("selected distributed checkpoint is invalid") from error
             rejected.append(path)
             on_invalid(path, str(error))
             continue
@@ -245,7 +263,7 @@ def restore(
         model.load_state_dict(weights, strict=True)
         optimizer.load_state_dict(optimizer_state)
         scheduler.load_state_dict(values["scheduler"])
-        torch.set_rng_state(tensors["rng"])
+        torch.set_rng_state(tensors[rng_key])
         return path, values["training"]
     if rejected:
         raise ValueError("no valid checkpoint exists for this training run")

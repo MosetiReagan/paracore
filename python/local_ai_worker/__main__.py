@@ -4,7 +4,10 @@ import importlib
 import json
 import os
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import TextIO
 
 from .config import fields, integer
 
@@ -13,6 +16,7 @@ _OPERATIONS = {
     "verify_dataset": ("data", "verify"),
     "create_model": ("model", "create_model"),
     "train": ("training", "train"),
+    "train_distributed_rank": ("distributed", "train_rank"),
     "merge_adapter": ("adapters", "merge_adapter"),
     "evaluate": ("operations", "evaluate"),
     "export_model": ("operations", "export"),
@@ -21,13 +25,29 @@ _OPERATIONS = {
 _MAX_REQUEST_BYTES = 1 << 20
 
 
-def _emit(kind: str, data: dict) -> None:
+def _emit(kind: str, data: dict, stream: TextIO | None = None) -> None:
     event = {"version": 1, "type": kind, "data": data}
-    print(json.dumps(event, separators=(",", ":"), allow_nan=False), flush=True)
+    print(json.dumps(event, separators=(",", ":"), allow_nan=False), file=stream, flush=True)
 
 
 def _reject_constant(value: str) -> None:
     raise ValueError(f"non-finite JSON number: {value}")
+
+
+@contextmanager
+def _native_diagnostics() -> Iterator[TextIO]:
+    # Gloo writes directly to C++ stdout. Retain a separate descriptor for protocol events.
+    sys.stdout.flush()
+    stdout_fd = sys.stdout.fileno()
+    with os.fdopen(os.dup(stdout_fd), "w", encoding="utf-8", buffering=1) as protocol:
+        os.dup2(sys.stderr.fileno(), stdout_fd)
+        try:
+            yield protocol
+        finally:
+            try:
+                sys.stdout.flush()
+            finally:
+                os.dup2(protocol.fileno(), stdout_fd)
 
 
 def _dispatch() -> dict:
@@ -69,7 +89,11 @@ def _dispatch() -> dict:
         torch.set_num_threads(threads)
         torch.set_num_interop_threads(1)
     module = importlib.import_module(f".{module_name}", package=__package__)
-    return getattr(module, function_name)(workspace, spec, lambda update: _emit("progress", update))
+    handler = getattr(module, function_name)
+    if operation == "train_distributed_rank":
+        with _native_diagnostics() as protocol:
+            return handler(workspace, spec, lambda update: _emit("progress", update, protocol))
+    return handler(workspace, spec, lambda update: _emit("progress", update))
 
 
 def main() -> int:
