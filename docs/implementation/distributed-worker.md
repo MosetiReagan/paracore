@@ -32,9 +32,9 @@ The coordinator can relaunch every rank with `resume: true`.
 
 Gloo transport is unauthenticated and unencrypted. Use a trusted private network
 with firewall rules restricting the rendezvous and worker peer ports to the
-participating hosts. `interface` selects the peer traffic interface. It does not
-constrain the TCPStore rendezvous listener. Treat the hosts and all rank processes
-as one trust boundary.
+participating hosts. `interface` selects the peer traffic interface. TCPStore can
+listen on multiple interfaces. Restrict the rendezvous port with the host firewall.
+Treat the hosts and rank processes as one trust boundary.
 
 Worker tests on Linux x86-64 with PyTorch CPU 2.15.0 ran two ranks over loopback
 with separate input workspaces, matched equivalent single-process global batch
