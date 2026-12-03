@@ -1,0 +1,29 @@
+# Local AI Workbench
+
+The dashboard is a React and TypeScript client for the Local AI Rust API. It uses real projects, artifacts and jobs kept by the server. Its production assets require no Node.js runtime or external asset requests.
+
+## Build and verify
+
+Use Node.js 22.13 or later in the 22 series, or Node.js 24 or later.
+
+```sh
+npm ci --prefix dashboard
+npm run lint --prefix dashboard
+npm test --prefix dashboard
+npm run build --prefix dashboard
+```
+
+Configure the Rust server with `--dashboard dashboard/dist` and open its HTTP address. Sign in with the bearer token from the server's configured token file. The browser keeps the token in memory for the active page session.
+
+For development, start the Rust server on loopback, then run `npm run dev --prefix dashboard`. Vite proxies `/api` to `http://127.0.0.1:8020` by default. Set `LOCAL_AI_DEV_API` to use a different server address.
+
+## Workflow
+
+1. Create or select a project.
+2. Upload one or more sources in Datasets. Prepare a dataset or verify an existing dataset. Reuse a project's tokenizer artifact when preparing another dataset for a trained model.
+3. Build an initialized model in Models or configure a from-scratch run in Training. A completed preparation or verification job can supply the vocabulary and context sizes to the model factory.
+4. Select a training mode and launch a job. Watch the Experiments view for progress, loss, throughput, errors and results. Cancel a queued or running job from its details.
+5. Open a stopped run with saved checkpoints from Checkpoints and request recovery.
+6. Evaluate a compatible model on the validation split, or export and generate text from Export & inference. Choose a prepared dataset if the model lacks an embedded tokenizer.
+
+Artifact paths are relative to the current project. The API validates job submissions, worker inputs and requests. Runtime settings are displayed from the server configuration.

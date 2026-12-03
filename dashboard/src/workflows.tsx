@@ -1,0 +1,405 @@
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
+import { bytes, date, isActive, number, operationNames } from './api';
+import type { Api, Artifact, Job, JsonObject, Operation, Project, Settings } from './api';
+import { ArtifactList, Empty, Entry, JsonValue, Panel, RequestForm, Status, Values } from './ui';
+
+export interface WorkflowProps {
+  api: Api;
+  project: Project;
+  artifacts: Artifact[];
+  jobs: Job[];
+  maxThreads: number;
+  settings?: Settings;
+  onSubmitJob: (job: Job) => void;
+  onOpenJob: (job: Job) => void;
+  onArtifacts: () => void;
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+}
+
+function Text({ name, label, initial, optional = false, hint }: {
+  name: string;
+  label: string;
+  initial?: string;
+  optional?: boolean;
+  hint?: string;
+}) {
+  return <Field label={label} hint={hint}>
+    <input name={name} defaultValue={initial} required={!optional} autoComplete="off" />
+  </Field>;
+}
+
+function Numeric({ name, label, initial, min = 1, max, step = 1, optional = false }: {
+  name: string;
+  label: string;
+  initial?: number;
+  min?: number;
+  max?: number;
+  step?: number | 'any';
+  optional?: boolean;
+}) {
+  return <Field label={label}>
+    <input name={name} type="number" defaultValue={initial} min={min} max={max} step={step} required={!optional} />
+  </Field>;
+}
+
+function ArtifactField({ name, label, choices, optional = false }: {
+  name: string;
+  label: string;
+  choices: Artifact[];
+  optional?: boolean;
+}) {
+  const list = useId();
+  return <Field label={label}>
+    <input name={name} required={!optional} list={list} placeholder="Project-relative path" autoComplete="off" />
+    <datalist id={list}>{choices.map(({ path }) => <option key={path} value={path} />)}</datalist>
+  </Field>;
+}
+
+const path = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
+const numeric = (data: FormData, name: string) => Number(data.get(name));
+const has = (data: FormData, name: string) => path(data, name).length > 0;
+
+function OperationForm({ props, operation, describe, children, submitLabel, initialThreads = 1 }: {
+  props: WorkflowProps;
+  operation: Operation;
+  describe: (form: FormData) => JsonObject;
+  children: ReactNode;
+  submitLabel?: string;
+  initialThreads?: number;
+}) {
+  return <RequestForm label={submitLabel ?? operationNames[operation]} submit={async (data) => {
+    const job = await props.api.submit(props.project.id, {
+      operation,
+      threads: numeric(data, 'threads'),
+      spec: describe(data),
+    });
+    props.onSubmitJob(job);
+  }}>
+    <div className="field-grid">
+      {children}
+      <Numeric name="threads" label="CPU threads" initial={Math.min(initialThreads, props.maxThreads)} max={props.maxThreads} />
+    </div>
+  </RequestForm>;
+}
+
+const inFolder = (artifacts: Artifact[], folder: string) => artifacts.filter((item) => item.path.startsWith(`${folder}/`));
+
+function directories(artifacts: Artifact[], markers: string[]) {
+  const files = new Set(artifacts.filter((item) => item.kind === 'file').map((item) => item.path));
+  return artifacts.filter((item) => item.kind === 'directory' && markers.some((marker) => files.has(`${item.path}/${marker}`)));
+}
+
+const datasetOptions = (items: Artifact[]) => directories(items, ['train.parquet', 'validation.parquet']);
+function modelOptions(items: Artifact[], includeQuantized = false) {
+  return directories(items, includeQuantized ? ['artifact.json', 'quantization.json'] : ['artifact.json']);
+}
+const adapterOptions = (items: Artifact[]) => directories(items, ['adapter.safetensors']);
+
+function object(value: Job['result'] | undefined): JsonObject | undefined {
+  if (value !== null && typeof value === 'object' && !Array.isArray(value)) return value;
+}
+
+export function Datasets(props: WorkflowProps) {
+  const { api, project, artifacts, settings, onArtifacts } = props;
+  const sources = inFolder(artifacts, 'sources').filter((item) => item.kind === 'file');
+  const datasets = datasetOptions(artifacts);
+  const tokenizers = artifacts.filter((item) => item.kind === 'file' && item.path.endsWith('/tokenizer.json'));
+  return <div className="stack">
+    <div className="cols">
+      <Panel title="Upload source">
+        <RequestForm label="Upload file" success="Source uploaded." submit={async (data) => {
+          const file = data.get('file');
+          if (!(file instanceof File) || !file.size) throw new Error('Choose a nonempty source file.');
+          if (settings && file.size > settings.max_upload_bytes) {
+            throw new Error(`The file exceeds the upload limit of ${bytes(settings.max_upload_bytes)}.`);
+          }
+          await api.upload(project.id, file);
+          onArtifacts();
+        }}>
+          <Field label="Source file" hint={settings ? `JSONL, CSV, TXT, or Parquet. Up to ${bytes(settings.max_upload_bytes)}.` : 'JSONL, CSV, TXT, or Parquet.'}>
+            <input name="file" type="file" required accept=".jsonl,.csv,.txt,.parquet" />
+          </Field>
+        </RequestForm>
+      </Panel>
+      <Panel title="Verify dataset">
+        <OperationForm props={props} operation="verify_dataset" describe={(data) => ({ dataset: path(data, 'dataset') })}>
+          <ArtifactField label="Dataset" name="dataset" choices={datasets} />
+        </OperationForm>
+      </Panel>
+    </div>
+    <Panel title="Prepare dataset">
+      <OperationForm props={props} operation="prepare_dataset" describe={(data) => {
+        const selected = data.getAll('sources').map(String);
+        if (!selected.length) throw new Error('Select at least one uploaded source.');
+        return {
+          sources: selected,
+          output: path(data, 'output'),
+          vocab_size: numeric(data, 'vocab_size'),
+          block_size: numeric(data, 'block_size'),
+          validation_fraction: numeric(data, 'validation_fraction'),
+          seed: numeric(data, 'seed'),
+          text_column: path(data, 'text_column'),
+          min_chars: numeric(data, 'min_chars'),
+          ...(has(data, 'tokenizer') ? { tokenizer: path(data, 'tokenizer') } : {}),
+        };
+      }}>
+        <div className="wide">
+          <fieldset className="source-list"><legend>Uploaded sources</legend>
+            {sources.length ? sources.map((source) => <label className="check" key={source.path}>
+              <input type="checkbox" name="sources" value={source.path} /><code>{source.path}</code>
+            </label>) : <p className="muted">Upload a source file to add it here.</p>}
+          </fieldset>
+        </div>
+        <Text name="output" label="Output path" initial="datasets/prepared" />
+        <Text name="text_column" label="Text column" initial="text" />
+        <Numeric name="vocab_size" label="Vocabulary target" initial={512} min={16} max={100000} />
+        <Numeric name="block_size" label="Context tokens" initial={64} min={2} max={4096} />
+        <ArtifactField name="tokenizer" label="Reuse tokenizer (optional)" choices={tokenizers} optional />
+        <Numeric name="validation_fraction" label="Validation fraction" initial={0.1} step="any" min={0} max={0.9999999999} />
+        <Numeric name="min_chars" label="Minimum characters" initial={1} />
+        <Numeric name="seed" label="Random seed" initial={42} min={0} />
+      </OperationForm>
+    </Panel>
+    <Panel title="Prepared datasets"><ArtifactList artifacts={datasets} empty="Prepared dataset directories will appear here." /></Panel>
+  </div>;
+}
+
+function ModelConfig({ defaults, showVocab }: { defaults?: JsonObject; showVocab: boolean }) {
+  return <>
+    {showVocab && <Numeric name="vocab_size" label="Vocabulary size" initial={Number(defaults?.vocab_size ?? 512)} min={4} />}
+    {showVocab && <Numeric name="block_size" label="Context tokens" initial={Number(defaults?.block_size ?? 64)} min={2} />}
+    <Numeric name="d_model" label="Embedding width" initial={64} min={4} max={32768} />
+    <Numeric name="n_heads" label="Attention heads" initial={4} max={1024} />
+    <Numeric name="n_layers" label="Transformer layers" initial={2} max={1024} />
+    <Numeric name="d_ff" label="Feed-forward width" initial={128} min={4} max={131072} />
+    <Numeric name="dropout" label="Dropout" initial={0} step="any" min={0} max={0.95} />
+  </>;
+}
+
+function modelConfig(data: FormData): JsonObject {
+  const d_model = numeric(data, 'd_model');
+  const n_heads = numeric(data, 'n_heads');
+  if (d_model % n_heads !== 0) throw new Error('Embedding width must be divisible by the number of attention heads.');
+  return {
+    ...(has(data, 'vocab_size') ? { vocab_size: numeric(data, 'vocab_size'), block_size: numeric(data, 'block_size') } : {}),
+    d_model,
+    n_heads,
+    n_layers: numeric(data, 'n_layers'),
+    d_ff: numeric(data, 'd_ff'),
+    dropout: numeric(data, 'dropout'),
+  };
+}
+
+function datasetConfigs(jobs: Job[]) {
+  const choices = new Map<string, JsonObject>();
+  for (const job of jobs) {
+    if (job.operation !== 'prepare_dataset' && job.operation !== 'verify_dataset') continue;
+    const dataset = job.spec.dataset ?? job.spec.output;
+    const manifest = object(object(job.result)?.manifest);
+    if (typeof dataset === 'string' && manifest && !choices.has(dataset)) choices.set(dataset, manifest);
+  }
+  return choices;
+}
+
+export function Models(props: WorkflowProps) {
+  const models = modelOptions(props.artifacts, true);
+  const adapters = adapterOptions(props.artifacts);
+  const [preset, setPreset] = useState('');
+  const presets = datasetConfigs(props.jobs);
+  return <div className="stack">
+    <div className="cols">
+      <Panel title="Model factory">
+        <OperationForm props={props} operation="create_model" describe={(data) => ({
+          output: path(data, 'output'), seed: numeric(data, 'seed'), config: modelConfig(data),
+        })}>
+          <Text name="output" label="Output path" initial="models/base" />
+          <Numeric name="seed" label="Random seed" initial={42} min={0} />
+          {!!presets.size && <Field label="Initialize dimensions from dataset">
+            <select value={preset} onChange={(event) => setPreset(event.target.value)}>
+              <option value="">Set dimensions manually</option>
+              {[...presets.keys()].map((path) => <option key={path} value={path}>{path}</option>)}
+            </select>
+          </Field>}
+          <ModelConfig key={preset} defaults={presets.get(preset)} showVocab />
+        </OperationForm>
+      </Panel>
+      <Panel title="Merge LoRA adapter">
+        <OperationForm props={props} operation="merge_adapter" describe={(data) => ({
+          model: path(data, 'model'), adapter: path(data, 'adapter'), output: path(data, 'output'),
+        })}>
+          <ArtifactField label="Base model" name="model" choices={modelOptions(props.artifacts)} />
+          <ArtifactField label="Adapter" name="adapter" choices={adapters} />
+          <Text name="output" label="Output path" initial="models/merged" />
+        </OperationForm>
+      </Panel>
+    </div>
+    <Panel title="Model registry"><ArtifactList artifacts={models} empty="Created and trained models will appear here." /></Panel>
+    <Panel title="LoRA adapters"><ArtifactList artifacts={adapters} empty="LoRA training output will appear here." /></Panel>
+  </div>;
+}
+
+export function Training(props: WorkflowProps) {
+  const [mode, setMode] = useState('scratch');
+  const [scratchConfig, setScratchConfig] = useState(false);
+  const defaultOutput = mode === 'lora' ? 'runs/lora' : 'runs/training';
+  return <Panel title="Training configuration">
+    <OperationForm props={props} operation="train" initialThreads={2} describe={(data) => ({
+      dataset: path(data, 'dataset'),
+      output: path(data, 'output'),
+      ...(mode === 'scratch' && scratchConfig ? { config: modelConfig(data) } : {}),
+      ...(mode !== 'scratch' ? { model: path(data, 'model') } : {}),
+      mode,
+      steps: numeric(data, 'steps'),
+      batch_size: numeric(data, 'batch_size'),
+      grad_accum: numeric(data, 'grad_accum'),
+      learning_rate: numeric(data, 'learning_rate'),
+      warmup_steps: numeric(data, 'warmup_steps'),
+      weight_decay: numeric(data, 'weight_decay'),
+      seed: numeric(data, 'seed'),
+      checkpoint_every: numeric(data, 'checkpoint_every'),
+      keep_checkpoints: numeric(data, 'keep_checkpoints'),
+      activation_checkpointing: data.has('activation_checkpointing'),
+      ...(mode === 'lora' ? { lora_rank: numeric(data, 'lora_rank'), lora_alpha: numeric(data, 'lora_alpha') } : {}),
+    })}>
+      <Field label="Training mode">
+        <select name="mode" value={mode} onChange={(event) => setMode(event.target.value)}>
+          <option value="scratch">From scratch</option>
+          <option value="continued">Continued pretraining</option>
+          <option value="full">Full fine-tuning</option>
+          <option value="lora">LoRA fine-tuning</option>
+        </select>
+      </Field>
+      <ArtifactField label="Training dataset" name="dataset" choices={datasetOptions(props.artifacts)} />
+      {mode !== 'scratch' && <ArtifactField label="Base model" name="model" choices={modelOptions(props.artifacts)} />}
+      <Text key={defaultOutput} name="output" label="Run output path" initial={defaultOutput} />
+      <Numeric name="steps" label="Optimizer steps" initial={100} />
+      <Numeric name="batch_size" label="Microbatch size" initial={2} />
+      <Numeric name="grad_accum" label="Accumulation steps" initial={1} />
+      <Numeric name="learning_rate" label="Learning rate" initial={0.001} min={0.00000001} step="any" />
+      <Numeric name="warmup_steps" label="Warmup steps" initial={0} min={0} />
+      <Numeric name="weight_decay" label="Weight decay" initial={0.01} min={0} step="any" />
+      <Numeric name="seed" label="Random seed" initial={42} min={0} />
+      <Numeric name="checkpoint_every" label="Checkpoint interval" initial={10} />
+      <Numeric name="keep_checkpoints" label="Checkpoints to keep" initial={3} />
+      {mode === 'lora' && <>
+        <Numeric name="lora_rank" label="LoRA rank" initial={4} />
+        <Numeric name="lora_alpha" label="LoRA alpha" initial={8} step="any" />
+      </>}
+      <label className="check wide"><input type="checkbox" name="activation_checkpointing" />Use activation checkpointing</label>
+      {mode === 'scratch' && <label className="check wide"><input type="checkbox" checked={scratchConfig} onChange={(event) => setScratchConfig(event.target.checked)} />Customize architecture</label>}
+      {mode === 'scratch' && scratchConfig && <ModelConfig showVocab={false} />}
+    </OperationForm>
+  </Panel>;
+}
+
+function Reports({ jobs, operation, onOpenJob }: Pick<WorkflowProps, 'jobs' | 'onOpenJob'> & { operation: Operation }) {
+  const completed = jobs.filter((job) => job.operation === operation && job.result != null);
+  return completed.length ? <div className="report-list">{completed.map((job) => <article className="report" key={job.id}>
+    <header>
+      <button className="text-button" onClick={() => onOpenJob(job)}>{typeof job.spec.model === 'string' ? job.spec.model : operationNames[operation]}</button>
+      <time dateTime={job.updated_at}>{date(job.updated_at)}</time>
+    </header>
+    <ResultMetrics job={job} />
+  </article>)}</div> : <Empty>{jobs.some((job) => job.operation === operation && isActive(job)) ? 'An operation is in progress.' : 'Completed results will appear here.'}</Empty>;
+}
+
+function ResultMetrics({ job }: { job: Job }) {
+  const result = object(job.result);
+  if (!result) return <JsonValue value={job.result} />;
+  const metrics = job.operation === 'evaluate'
+    ? { loss: 'Validation loss', perplexity: 'Perplexity', tokens: 'Evaluated tokens', tokens_per_second: 'Tokens per second', peak_rss_bytes: 'Peak memory' }
+    : { tokens: 'Generated tokens', tokens_per_second: 'Tokens per second', peak_rss_bytes: 'Peak memory' };
+  return <>
+    {typeof result.text === 'string' && <p className="generated-text">{result.text || 'The generated sequence did not contain displayable text.'}</p>}
+    <Values>{Object.entries(metrics).map(([key, label]) => {
+      const value = result[key];
+      return typeof value === 'number' ? <Entry name={label} key={key}>
+        {key === 'peak_rss_bytes' ? bytes(value) : number.format(value)}
+      </Entry> : null;
+    })}</Values>
+    <details className="diagnostics"><summary>Raw result</summary><JsonValue value={job.result} /></details>
+  </>;
+}
+
+export function Evaluation(props: WorkflowProps) {
+  return <div className="stack">
+    <Panel title="Evaluate on the validation split">
+      <OperationForm props={props} operation="evaluate" describe={(data) => ({
+        model: path(data, 'model'), dataset: path(data, 'dataset'), batch_size: numeric(data, 'batch_size'),
+        ...(has(data, 'max_batches') ? { max_batches: numeric(data, 'max_batches') } : {}),
+      })}>
+        <ArtifactField label="Model" name="model" choices={modelOptions(props.artifacts, true)} />
+        <ArtifactField label="Dataset" name="dataset" choices={datasetOptions(props.artifacts)} />
+        <Numeric name="batch_size" label="Batch size" initial={2} />
+        <Numeric name="max_batches" label="Maximum batches (optional)" optional />
+      </OperationForm>
+    </Panel>
+    <Panel title="Evaluation results"><Reports operation="evaluate" jobs={props.jobs} onOpenJob={props.onOpenJob} /></Panel>
+  </div>;
+}
+
+export function Deployment(props: WorkflowProps) {
+  const [format, setFormat] = useState('safetensors');
+  const models = modelOptions(props.artifacts);
+  const datasets = datasetOptions(props.artifacts);
+  return <div className="stack">
+    <div className="cols">
+      <Panel title="Export artifacts">
+        <OperationForm props={props} operation="export_model" describe={(data) => ({
+          model: path(data, 'model'), output: path(data, 'output'), format,
+          ...(has(data, 'dataset') ? { dataset: path(data, 'dataset') } : {}),
+        })}>
+          <ArtifactField label="Model" name="model" choices={models} />
+          <Field label="Output format">
+            <select value={format} onChange={(event) => setFormat(event.target.value)}>
+              <option value="safetensors">Safetensors</option>
+              <option value="int8">INT8</option>
+              <option value="gguf">GGUF</option>
+            </select>
+          </Field>
+          <Text name="output" label="Export path" initial="exports/model" />
+          <ArtifactField label="Tokenizer dataset (optional)" name="dataset" choices={datasets} optional />
+        </OperationForm>
+      </Panel>
+      <Panel title="Local inference">
+        <OperationForm props={props} operation="infer" describe={(data) => ({
+          model: path(data, 'model'), prompt: String(data.get('prompt') ?? ''),
+          max_new_tokens: numeric(data, 'max_new_tokens'), seed: numeric(data, 'seed'),
+          temperature: numeric(data, 'temperature'),
+          ...(has(data, 'dataset') ? { dataset: path(data, 'dataset') } : {}),
+        })}>
+          <ArtifactField label="Model" name="model" choices={modelOptions(props.artifacts, true)} />
+          <ArtifactField label="Tokenizer dataset (optional)" name="dataset" choices={datasets} optional />
+          <div className="wide"><Field label="Prompt"><textarea name="prompt" required rows={4} maxLength={16000} /></Field></div>
+          <Numeric name="max_new_tokens" label="New tokens" initial={32} max={2048} />
+          <Numeric name="temperature" label="Sampling temperature" initial={0} min={0} max={10} step="any" />
+          <Numeric name="seed" label="Random seed" initial={42} min={0} />
+        </OperationForm>
+      </Panel>
+    </div>
+    <Panel title="Generated text"><Reports operation="infer" jobs={props.jobs} onOpenJob={props.onOpenJob} /></Panel>
+    <Panel title="Exports"><ArtifactList artifacts={inFolder(props.artifacts, 'exports')} empty="Exported model artifacts will appear here." /></Panel>
+  </div>;
+}
+
+export function Checkpoints({ artifacts, jobs, onOpenJob }: WorkflowProps) {
+  const checkpoints = artifacts.filter(({ path, kind }) => kind === 'directory' && /\/checkpoints\/[^/]+$/.test(path));
+  const recoverable = jobs.filter((job) => {
+    const output = job.spec.output;
+    return job.operation === 'train' && ['canceled', 'interrupted', 'failed'].includes(job.state) &&
+      typeof output === 'string' && checkpoints.some(({ path }) => path.startsWith(`${output}/checkpoints/`));
+  });
+  return <div className="stack">
+    <Panel title="Saved checkpoints"><ArtifactList artifacts={checkpoints} empty="Training checkpoints will appear here." /></Panel>
+    <Panel title="Recoverable training runs">
+      {recoverable.length ? <ul className="summary-list">{recoverable.map((job) => <li key={job.id}>
+        <button className="text-button" onClick={() => onOpenJob(job)}>{String(job.spec.output)}</button>
+        <Status value={job.state} />
+      </li>)}</ul> : <Empty>Recoverable runs will appear here when a training job stops with a saved checkpoint.</Empty>}
+    </Panel>
+  </div>;
+}

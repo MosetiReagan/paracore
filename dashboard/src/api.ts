@@ -1,0 +1,182 @@
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type JsonObject = { [key: string]: Json };
+
+export interface Project {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
+export interface Artifact {
+  path: string;
+  kind: 'file' | 'directory';
+  bytes: number | null;
+}
+
+export interface Hardware {
+  architecture: string;
+  model_name?: string | null;
+  logical_cpus: number;
+  physical_cores?: number | null;
+  affinity_threads?: number;
+  effective_threads: number;
+  cpu_quota?: number | null;
+  instruction_sets?: string[];
+  memory_total_bytes: number;
+  memory_available_bytes: number;
+  host_memory_available_bytes?: number;
+  swap_total_bytes?: number;
+  swap_free_bytes?: number;
+  cgroup_memory_limit_bytes?: number | null;
+  cgroup_memory_available_bytes?: number | null;
+  numa_nodes?: { id: number; cpus: number[]; memory_total_bytes?: number | null }[];
+  load_average?: number[] | null;
+}
+
+export interface Settings {
+  max_jobs: number;
+  max_threads_per_job: number;
+  max_upload_bytes: number;
+  remote_access: boolean;
+  database: string;
+}
+
+export type Operation =
+  | 'prepare_dataset'
+  | 'verify_dataset'
+  | 'create_model'
+  | 'train'
+  | 'merge_adapter'
+  | 'evaluate'
+  | 'export_model'
+  | 'infer';
+
+export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'canceled' | 'interrupted';
+
+export interface Job {
+  id: string;
+  project_id: string;
+  operation: Operation;
+  threads: number;
+  spec: JsonObject;
+  state: JobState;
+  progress: JsonObject | null;
+  result: Json;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobEvent {
+  id: number;
+  data: JsonObject;
+  created_at: string;
+}
+
+export interface JobRequest {
+  operation: Operation;
+  threads: number;
+  spec: JsonObject;
+}
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+const base = '/api/v1';
+const encode = encodeURIComponent;
+
+export class Api {
+  private token: string;
+
+  constructor(token: string) {
+    this.token = token;
+  }
+
+  private async send<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${this.token}`);
+    headers.set('Accept', 'application/json');
+    const response = await fetch(base + path, { ...init, signal, headers, redirect: 'error' });
+    if (!response.ok) {
+      const body: unknown = await response.json().catch(() => null);
+      const message =
+        typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
+          ? body.error
+          : `Request failed with HTTP ${response.status}.`;
+      throw new ApiError(response.status, message);
+    }
+    return (await response.json()) as T;
+  }
+
+  private post<T>(path: string, body?: object) {
+    return this.send<T>(path, {
+      method: 'POST',
+      ...(body && { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+    });
+  }
+
+  projects = (signal?: AbortSignal) => this.send<Project[]>('/projects', {}, signal);
+  createProject = (name: string) => this.post<Project>('/projects', { name });
+  hardware = (signal?: AbortSignal) => this.send<Hardware>('/hardware', {}, signal);
+  settings = (signal?: AbortSignal) => this.send<Settings>('/settings', {}, signal);
+  artifacts = (project: string, signal?: AbortSignal) =>
+    this.send<Artifact[]>(`/projects/${encode(project)}/artifacts`, {}, signal);
+  upload = (project: string, file: File) =>
+    this.send<Artifact>(`/projects/${encode(project)}/sources/${encode(file.name)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file,
+    });
+  jobs = (project: string, signal?: AbortSignal) =>
+    this.send<Job[]>(`/projects/${encode(project)}/jobs`, {}, signal);
+  submit = (project: string, job: JobRequest) =>
+    this.post<Job>(`/projects/${encode(project)}/jobs`, job);
+  job = (job: string, signal?: AbortSignal) => this.send<Job>(`/jobs/${encode(job)}`, {}, signal);
+  events = (job: string, after = 0, signal?: AbortSignal) =>
+    this.send<JobEvent[]>(`/jobs/${encode(job)}/events?after=${after}`, {}, signal);
+  cancel = (job: string) => this.post<Job>(`/jobs/${encode(job)}/cancel`);
+  resume = (job: string) => this.post<Job>(`/jobs/${encode(job)}/resume`);
+}
+
+export const operationNames: Record<Operation, string> = {
+  prepare_dataset: 'Prepare dataset',
+  verify_dataset: 'Verify dataset',
+  create_model: 'Create model',
+  train: 'Train model',
+  merge_adapter: 'Merge adapter',
+  evaluate: 'Evaluate model',
+  export_model: 'Export model',
+  infer: 'Generate text',
+};
+
+export const isActive = (job: Job) => job.state === 'queued' || job.state === 'running';
+
+export function errorMessage(error: unknown) {
+  if (error instanceof ApiError && error.status === 401) {
+    return 'The server rejected this access token.';
+  }
+  if (error instanceof TypeError) {
+    return 'Could not reach the Local AI API.';
+  }
+  return error instanceof Error ? error.message : 'The request failed.';
+}
+
+export const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
+
+export function bytes(value: number | null | undefined) {
+  if (value == null) return 'Unavailable';
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  const step = value > 0 ? Math.min(units.length - 1, Math.floor(Math.log(value) / Math.log(1024))) : 0;
+  return `${number.format(value / 1024 ** step)} ${units[step]}`;
+}
+
+export function date(value: string) {
+  return new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+}
