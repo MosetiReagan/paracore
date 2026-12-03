@@ -1,0 +1,391 @@
+use crate::hardware;
+use anyhow::{Context, Result, bail, ensure};
+use clap::ValueEnum;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{
+    fmt, io,
+    path::{Path, PathBuf},
+    process::{ExitStatus, Stdio},
+    time::Duration,
+};
+use tokio::{
+    io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader},
+    process::{Child, Command},
+    time::timeout,
+};
+pub use tokio_util::sync::CancellationToken;
+use tokio_util::task::AbortOnDropHandle;
+
+pub const VERSION: u32 = 1;
+pub const MAX_MESSAGE_BYTES: usize = 1024 * 1024;
+const MAX_DIAGNOSTIC_BYTES: usize = 16 * 1024;
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize, ValueEnum)]
+#[serde(rename_all = "snake_case")]
+#[value(rename_all = "snake_case")]
+pub enum Operation {
+    PrepareDataset,
+    VerifyDataset,
+    CreateModel,
+    Train,
+    Evaluate,
+    MergeAdapter,
+    ExportModel,
+    Infer,
+}
+
+impl Operation {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::PrepareDataset => "prepare_dataset",
+            Self::VerifyDataset => "verify_dataset",
+            Self::CreateModel => "create_model",
+            Self::Train => "train",
+            Self::Evaluate => "evaluate",
+            Self::MergeAdapter => "merge_adapter",
+            Self::ExportModel => "export_model",
+            Self::Infer => "infer",
+        }
+    }
+}
+
+impl fmt::Display for Operation {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+#[derive(Debug)]
+pub struct Request {
+    pub operation: Operation,
+    pub workspace: PathBuf,
+    pub threads: usize,
+    pub spec: Value,
+}
+
+#[derive(Clone, Debug)]
+pub struct WorkerConfig {
+    pub python: PathBuf,
+    pub memory_limit_bytes: Option<u64>,
+}
+
+impl Default for WorkerConfig {
+    fn default() -> Self {
+        Self {
+            python: PathBuf::from("python3"),
+            memory_limit_bytes: None,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Cancelled;
+
+impl fmt::Display for Cancelled {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("worker operation cancelled")
+    }
+}
+
+impl std::error::Error for Cancelled {}
+
+#[derive(Serialize)]
+struct WireRequest<'a> {
+    version: u32,
+    operation: Operation,
+    workspace: &'a Path,
+    threads: usize,
+    spec: &'a Value,
+}
+
+#[derive(Debug, Deserialize)]
+struct WireEvent {
+    version: u32,
+    #[serde(flatten)]
+    event: Event,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", content = "data", rename_all = "snake_case")]
+enum Event {
+    Progress(Value),
+    Result(Value),
+    Error { message: String },
+}
+
+struct ManagedChild(Child);
+
+impl Drop for ManagedChild {
+    fn drop(&mut self) {
+        signal_group(&self.0);
+    }
+}
+
+/// Run one worker request. The progress callback is synchronous and should return promptly.
+pub async fn run(
+    config: &WorkerConfig,
+    request: Request,
+    cancellation: CancellationToken,
+    mut on_progress: impl FnMut(Value),
+) -> Result<Value> {
+    if cancellation.is_cancelled() {
+        return Err(Cancelled.into());
+    }
+    hardware::profile()?.admit(request.threads, config.memory_limit_bytes)?;
+    ensure!(
+        request.spec.is_object(),
+        "worker spec must be a JSON object"
+    );
+    let workspace = request
+        .workspace
+        .canonicalize()
+        .context("resolve worker workspace")?;
+    ensure!(workspace.is_dir(), "worker workspace must be a directory");
+    let mut input = serde_json::to_vec(&WireRequest {
+        version: VERSION,
+        operation: request.operation,
+        workspace: &workspace,
+        threads: request.threads,
+        spec: &request.spec,
+    })?;
+    ensure!(
+        input.len() < MAX_MESSAGE_BYTES,
+        "worker request is too large"
+    );
+    input.push(b'\n');
+
+    let mut child = ManagedChild(spawn_worker(config, &workspace, request.threads)?);
+    let stderr = child.0.stderr.take().context("worker stderr unavailable")?;
+    let mut diagnostics = AbortOnDropHandle::new(tokio::spawn(drain_diagnostics(stderr)));
+    let outcome = tokio::select! {
+        biased;
+        _ = cancellation.cancelled() => {
+            terminate(&mut child.0).await;
+            return Err(Cancelled.into());
+        }
+        result = exchange(&mut child.0, &input, &mut on_progress) => result,
+    };
+
+    if outcome.is_err() {
+        terminate(&mut child.0).await;
+    }
+    let diagnostics = timeout(SHUTDOWN_TIMEOUT, &mut diagnostics)
+        .await
+        .ok()
+        .and_then(|result| result.ok())
+        .unwrap_or_default();
+    outcome.map_err(|error| {
+        let diagnostic = diagnostics.trim();
+        if diagnostic.is_empty() {
+            error
+        } else {
+            error.context(format!("worker stderr: {diagnostic}"))
+        }
+    })
+}
+
+fn spawn_worker(config: &WorkerConfig, workspace: &Path, threads: usize) -> Result<Child> {
+    let interpreter = if config.python.file_name() != Some(config.python.as_os_str()) {
+        // Keep the virtual environment symlink spelling used to locate pyvenv.cfg.
+        std::path::absolute(&config.python).context("resolve Python executable path")?
+    } else {
+        config.python.clone()
+    };
+    let mut command = Command::new(&interpreter);
+    command
+        .args(["-I", "-u", "-m", "local_ai_worker"])
+        .current_dir(workspace)
+        .env_clear()
+        .env("CUDA_VISIBLE_DEVICES", "")
+        .env("TOKENIZERS_PARALLELISM", "false")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    for var in ["LANG", "LC_ALL", "LC_CTYPE"] {
+        if let Some(value) = std::env::var_os(var) {
+            command.env(var, value);
+        }
+    }
+    let search_path: Vec<_> = std::env::var_os("PATH")
+        .iter()
+        .flat_map(std::env::split_paths)
+        .filter(|path| path.is_absolute())
+        .collect();
+    if search_path.is_empty() {
+        command.env("PATH", "/usr/local/bin:/usr/bin:/bin");
+    } else {
+        command.env("PATH", std::env::join_paths(search_path)?);
+    }
+    let thread_count = threads.to_string();
+    for var in [
+        "OMP_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "BLIS_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "RAYON_NUM_THREADS",
+        "VECLIB_MAXIMUM_THREADS",
+    ] {
+        command.env(var, &thread_count);
+    }
+
+    let parent_pid = std::process::id() as libc::pid_t;
+    let memory_limit = config.memory_limit_bytes;
+    command.process_group(0);
+    // SAFETY: This closure uses only async-signal-safe Linux syscalls and
+    // converts errno directly. It does not allocate or access inherited locks.
+    unsafe {
+        command.pre_exec(move || {
+            if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) == -1 {
+                return Err(io::Error::last_os_error());
+            }
+            if libc::getppid() != parent_pid {
+                return Err(io::Error::from_raw_os_error(libc::ESRCH));
+            }
+            if libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == -1 {
+                return Err(io::Error::last_os_error());
+            }
+            if let Some(limit) = memory_limit {
+                let limit = libc::rlimit {
+                    rlim_cur: limit,
+                    rlim_max: limit,
+                };
+                if libc::setrlimit(libc::RLIMIT_AS, &limit) == -1 {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+            Ok(())
+        });
+    }
+    command
+        .spawn()
+        .with_context(|| format!("launch worker with {}", interpreter.display()))
+}
+
+async fn exchange(
+    child: &mut Child,
+    input: &[u8],
+    on_progress: &mut impl FnMut(Value),
+) -> Result<Value> {
+    let mut stdin = child.stdin.take().context("worker stdin unavailable")?;
+    stdin
+        .write_all(input)
+        .await
+        .context("send worker request")?;
+    drop(stdin);
+
+    let mut stdout = BufReader::new(child.stdout.take().context("worker stdout unavailable")?);
+    let mut buffer = Vec::new();
+    let terminal = loop {
+        let event = next_event(&mut stdout, &mut buffer)
+            .await?
+            .context("worker closed stdout before sending a terminal event")?;
+        match event {
+            Event::Progress(data) => {
+                ensure!(
+                    data.is_object(),
+                    "worker progress data must be a JSON object"
+                );
+                on_progress(data);
+            }
+            terminal => break terminal,
+        }
+    };
+
+    let status = timeout(SHUTDOWN_TIMEOUT, async {
+        ensure!(
+            next_event(&mut stdout, &mut buffer).await?.is_none(),
+            "worker sent an event after its terminal event"
+        );
+        child.wait().await.context("wait for worker")
+    })
+    .await
+    .context("worker timed out after its terminal event")??;
+
+    match terminal {
+        Event::Result(data) => {
+            ensure!(
+                status.success(),
+                "worker reported success but process ended with {status}"
+            );
+            ensure!(data.is_object(), "worker result data must be a JSON object");
+            Ok(data)
+        }
+        Event::Error { message } => worker_error(status, &message),
+        Event::Progress(_) => unreachable!("the event loop stops only on terminal events"),
+    }
+}
+
+fn worker_error(status: ExitStatus, message: &str) -> Result<Value> {
+    ensure!(
+        !message.trim().is_empty(),
+        "worker returned an empty error message"
+    );
+    ensure!(
+        !status.success(),
+        "worker returned an error and exited successfully: {message}"
+    );
+    bail!("worker failed ({status}): {message}")
+}
+
+async fn next_event(
+    input: &mut (impl AsyncBufRead + Unpin),
+    buffer: &mut Vec<u8>,
+) -> Result<Option<Event>> {
+    buffer.clear();
+    let count = input
+        .take((MAX_MESSAGE_BYTES + 1) as u64)
+        .read_until(b'\n', buffer)
+        .await
+        .context("read worker event")?;
+    if count == 0 {
+        return Ok(None);
+    }
+    ensure!(
+        count <= MAX_MESSAGE_BYTES,
+        "worker event exceeds protocol size limit"
+    );
+    ensure!(
+        buffer.last() == Some(&b'\n'),
+        "worker event must end with a newline"
+    );
+    let event: WireEvent = serde_json::from_slice(buffer).context("decode worker event")?;
+    ensure!(
+        event.version == VERSION,
+        "worker protocol version mismatch: expected {VERSION}, received {}",
+        event.version
+    );
+    Ok(Some(event.event))
+}
+
+async fn terminate(child: &mut Child) {
+    signal_group(child);
+    let _ = child.kill().await;
+}
+
+fn signal_group(child: &Child) {
+    if let Some(pid) = child.id() {
+        // The child led a new process group. Signal it before wait releases its PID.
+        // A worker that disowns its subprocesses breaches the worker contract.
+        unsafe {
+            libc::kill(-(pid as libc::pid_t), libc::SIGKILL);
+        }
+    }
+}
+
+async fn drain_diagnostics(mut input: impl AsyncRead + Unpin) -> String {
+    let mut tail = Vec::with_capacity(MAX_DIAGNOSTIC_BYTES);
+    let mut buffer = [0_u8; 4096];
+    while let Ok(size) = input.read(&mut buffer).await {
+        if size == 0 {
+            break;
+        }
+        let excess = (tail.len() + size).saturating_sub(MAX_DIAGNOSTIC_BYTES);
+        tail.drain(..excess);
+        tail.extend_from_slice(&buffer[..size]);
+    }
+    String::from_utf8_lossy(&tail).into_owned()
+}
