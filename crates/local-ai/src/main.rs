@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
 use local_ai::{
-    hardware,
+    api, hardware,
     worker::{self, CancellationToken, Operation, Request, WorkerConfig},
 };
 use serde_json::json;
@@ -22,6 +22,8 @@ struct Cli {
 enum Command {
     /// Report Linux CPU, available memory, cgroup limits, and NUMA topology.
     Hardware,
+    /// Start the authenticated PostgreSQL-backed API and optional dashboard.
+    Serve(api::ServeArgs),
     /// Execute one CPU worker operation in a local workspace.
     Run {
         /// Worker operation to run.
@@ -44,6 +46,7 @@ enum Command {
 #[tokio::main]
 async fn main() -> Result<()> {
     match Cli::parse().command {
+        Command::Serve(args) => api::serve(args).await?,
         Command::Hardware => {
             println!("{}", serde_json::to_string_pretty(&hardware::profile()?)?);
         }
