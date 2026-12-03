@@ -42,3 +42,5 @@ npm run build
 ```
 
 Update ROADMAP.md and TASKS.md with the checks you ran and any acceptance criteria that remain open. See AGENTS.md for worktree and component ownership conventions.
+
+Run the independent CLI and PostgreSQL-backed API suites documented in [Verification](docs/testing/README.md) before merging changes that affect cross-component behavior.

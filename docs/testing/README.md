@@ -22,3 +22,12 @@ uv run --locked python tests/e2e/benchmark_cli.py \
 ```
 
 The benchmark uses the same seeded, generated corpus and workload across configurations. Operation wall times include worker startup and artifact I/O. CPU percent is relative to one logical CPU and may exceed 100 for multithreaded runs. Peak and average RSS are based on process-tree samples at 25 ms intervals. RSS can count shared pages in more than one process, and short peaks can fall between samples. Run the same workload on idle hosts for hardware comparisons and record repeated measurements with their parameters.
+
+## Management API
+
+Point the test at an empty, disposable PostgreSQL database. It exercises the real HTTP service and worker, including service crash recovery.
+
+```bash
+DATABASE_URL="postgresql:///local_ai_test?host=/var/run/postgresql&user=$USER" \
+  uv run --locked python tests/e2e/verify_api.py --binary target/debug/local-ai
+```
