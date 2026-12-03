@@ -1,3 +1,5 @@
+mod deployments;
+
 use std::{
     collections::HashMap,
     io,
@@ -188,7 +190,8 @@ struct Artifact {
 
 pub async fn serve(args: ServeArgs) -> Result<()> {
     ensure!(
-        args.bind.ip().is_loopback() || args.allow_remote,
+        args.bind.ip().is_loopback()
+            || (args.allow_remote && args.tls_cert.is_some() && args.tls_key.is_some()),
         "Non-loopback binding requires --allow-remote and TLS"
     );
     ensure!(
@@ -229,8 +232,8 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         .context("Another Local AI service owns this workspace")?;
     let workspace_path = workspace.to_str().context("Workspace path must be UTF-8")?;
     let project_root = workspace.join("projects");
-    ensure_directory(&project_root).context("initialize project root")?;
     ensure_private_directory(&workspace)?;
+    ensure_directory(&project_root).context("initialize project root")?;
     ensure_private_directory(&project_root)?;
 
     let database_url = std::env::var("DATABASE_URL").context("DATABASE_URL is required")?;
@@ -372,6 +375,16 @@ fn router(app: Arc<App>, dashboard: Option<PathBuf>) -> Router {
         .route("/projects/{id}/artifacts", get(list_artifacts))
         .route("/projects/{id}/sources/{filename}", put(upload_source))
         .route("/projects/{id}/jobs", get(list_jobs).post(create_job))
+        .route("/projects/{id}/artifacts/{*path}", get(download_artifact))
+        .route(
+            "/projects/{id}/deployments",
+            get(deployments::list).post(deployments::create),
+        )
+        .route(
+            "/deployments/{id}",
+            axum::routing::patch(deployments::update),
+        )
+        .route("/deployments/{id}/generate", post(deployments::generate))
         .route("/jobs/{id}", get(get_job))
         .route("/jobs/{id}/events", get(list_events))
         .route("/jobs/{id}/cancel", post(cancel_job))
@@ -516,7 +529,9 @@ async fn create_project(
     let path = app.workspace.join(id.to_string());
     let directory = tokio::task::spawn_blocking(move || {
         use std::os::unix::fs::DirBuilderExt;
-        std::fs::DirBuilder::new().mode(0o700).create(&path)
+        std::fs::DirBuilder::new().mode(0o700).create(&path)?;
+        let parent = path.parent().expect("project directory has a parent");
+        std::fs::File::open(parent)?.sync_all()
     });
     directory
         .await
@@ -599,6 +614,56 @@ async fn list_artifacts(
     .map_err(ApiError::internal)?
     .map_err(ApiError::internal)?;
     Ok(Json(artifacts))
+}
+
+async fn artifact_path(root: &Path, relative: &str) -> HttpResult<PathBuf> {
+    if relative.len() > 1024 || relative.chars().any(char::is_control) {
+        return Err(ApiError::invalid("Invalid project-relative artifact path"));
+    }
+    let mut path = root.to_path_buf();
+    for part in relative.split('/') {
+        if part.is_empty() || part.starts_with('.') || part.contains('\\') {
+            return Err(ApiError::invalid("Invalid project-relative artifact path"));
+        }
+        path.push(part);
+        let metadata = tokio::fs::symlink_metadata(&path).await.map_err(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                ApiError::missing()
+            } else {
+                ApiError::internal(error)
+            }
+        })?;
+        if metadata.is_symlink() || (!metadata.is_dir() && !metadata.is_file()) {
+            return Err(ApiError::missing());
+        }
+    }
+    Ok(path)
+}
+
+async fn download_artifact(
+    State(app): State<Arc<App>>,
+    RoutePath((id, relative)): RoutePath<(Uuid, String)>,
+) -> HttpResult<Response> {
+    let root = project_dir(&app, id).await?;
+    let path = artifact_path(&root, &relative).await?;
+    let file = tokio::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .await
+        .map_err(ApiError::internal)?;
+    let metadata = file.metadata().await.map_err(ApiError::internal)?;
+    if !metadata.is_file() {
+        return Err(ApiError::missing());
+    }
+    let stream = tokio_util::io::ReaderStream::new(file);
+    Ok(Response::builder()
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        .header(header::CONTENT_DISPOSITION, "attachment")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::CONTENT_LENGTH, metadata.len())
+        .body(Body::from_stream(stream))
+        .expect("valid download headers"))
 }
 
 fn valid_source_name(name: &str) -> bool {
@@ -708,28 +773,55 @@ async fn create_job(
     payload: std::result::Result<Json<NewJob>, axum::extract::rejection::JsonRejection>,
 ) -> HttpResult<(StatusCode, Json<Job>)> {
     let Json(payload) = payload.map_err(|error| ApiError::invalid(error.body_text()))?;
-    if payload.threads < 1 || payload.threads as usize > app.settings.max_threads_per_job {
-        return Err(ApiError::invalid("Requested threads exceed the job limit"));
+    validate_job_threads(&app, payload.threads)?;
+    if payload.operation.as_str() == "train_distributed_rank" {
+        return Err(ApiError::invalid(
+            "Distributed ranks require the local coordinator",
+        ));
     }
     if !payload.spec.is_object() {
         return Err(ApiError::invalid("Job spec must be an object"));
     }
     project_dir(&app, project).await?;
     let mut tx = app.db.begin().await?;
-    let job = sqlx::query_as::<_, Job>(&format!(
+    let job = insert_job(
+        &mut tx,
+        project,
+        payload.operation,
+        payload.threads,
+        payload.spec,
+    )
+    .await?;
+    audit(&mut tx, "job.queue", Some(project), Some(job.id)).await?;
+    tx.commit().await?;
+    Ok((StatusCode::ACCEPTED, Json(job)))
+}
+
+fn validate_job_threads(app: &App, threads: i32) -> HttpResult<()> {
+    if threads < 1 || threads as usize > app.settings.max_threads_per_job {
+        return Err(ApiError::invalid("Requested threads exceed the job limit"));
+    }
+    Ok(())
+}
+
+async fn insert_job(
+    db: &mut PgConnection,
+    project: Uuid,
+    operation: Operation,
+    threads: i32,
+    spec: Value,
+) -> Result<Job, sqlx::Error> {
+    sqlx::query_as::<_, Job>(&format!(
         "INSERT INTO jobs (id, project_id, operation, threads, spec)
          VALUES ($1, $2, $3, $4, $5) RETURNING {JOB_COLUMNS}"
     ))
     .bind(Uuid::new_v4())
     .bind(project)
-    .bind(payload.operation.as_str())
-    .bind(payload.threads)
-    .bind(payload.spec)
-    .fetch_one(&mut *tx)
-    .await?;
-    audit(&mut tx, "job.queue", Some(project), Some(job.id)).await?;
-    tx.commit().await?;
-    Ok((StatusCode::ACCEPTED, Json(job)))
+    .bind(operation.as_str())
+    .bind(threads)
+    .bind(spec)
+    .fetch_one(db)
+    .await
 }
 
 async fn load_job(app: &App, id: Uuid) -> HttpResult<Job> {

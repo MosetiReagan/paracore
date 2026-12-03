@@ -14,7 +14,7 @@ from torch.nn import functional as F
 
 from .batches import open_dataset
 from .config import fields, integer, number
-from .model import Decoder, ModelConfig, admit_model, load_model, save_model, verify_model
+from .model import Decoder, ModelConfig, admit_model, load_model_with_manifest, save_model
 from .paths import (
     atomic_directory,
     file_path,
@@ -87,8 +87,8 @@ def _open_model(path: Path) -> tuple[Decoder, dict]:
     if (path / _QUANTIZED_METADATA).exists() or (path / _QUANTIZED_METADATA).is_symlink():
         model, files = _load_quantized(path)
     else:
-        _, manifest = verify_model(path)
-        model, files = load_model(path), manifest["files"]
+        model, manifest = load_model_with_manifest(path)
+        files = manifest["files"]
     return model.eval(), files
 
 
@@ -187,8 +187,7 @@ def export(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dic
         raise ValueError("format must be safetensors, int8, or gguf")
     model_path = workspace_path(workspace, spec.get("model"))
     destination = workspace_path(workspace, spec.get("output"), must_exist=False)
-    _, manifest = verify_model(model_path)
-    model = load_model(model_path)
+    model, manifest = load_model_with_manifest(model_path)
     dataset_path = None
     if "dataset" in spec:
         dataset = open_dataset(workspace, spec["dataset"])
@@ -263,7 +262,8 @@ def infer(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
         if blocked:
             logits[blocked] = -torch.inf
         if temperature:
-            probabilities = torch.softmax((logits - logits.max()) / temperature, dim=-1)
+            centered = logits.to(torch.float64) - logits.max()
+            probabilities = torch.softmax(centered / temperature, dim=-1)
             token = int(torch.multinomial(probabilities, 1, generator=generator))
         else:
             token = int(logits.argmax())

@@ -41,7 +41,7 @@ class ModelConfig:
         spec = fields(raw, cls.__dataclass_fields__.keys())
         config = cls(
             vocab_size=integer(spec, "vocab_size", 4, 1_048_576),
-            block_size=integer(spec, "block_size", 2, 32_768),
+            block_size=integer(spec, "block_size", 1, 32_768),
             d_model=integer(spec, "d_model", 4, 32_768, 128),
             n_heads=integer(spec, "n_heads", 1, 1024, 4),
             n_layers=integer(spec, "n_layers", 1, 1024, 2),
@@ -165,11 +165,15 @@ def verify_model(path: Path) -> tuple[ModelConfig, dict]:
 
 
 def load_model(path: Path) -> Decoder:
-    config, _ = verify_model(path)
+    return load_model_with_manifest(path)[0]
+
+
+def load_model_with_manifest(path: Path) -> tuple[Decoder, dict]:
+    config, manifest = verify_model(path)
     admit_model(config)
     model = Decoder(config)
     model.load_state_dict(load_file(file_path(path, _WEIGHTS), device="cpu"), strict=True)
-    return model
+    return model, manifest
 
 
 def admit_model(config: ModelConfig, *, multiplier: int = 3, extra_bytes: int = 0) -> None:

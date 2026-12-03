@@ -1,0 +1,272 @@
+"""Test the built Rust service against an empty, disposable PostgreSQL database."""
+
+import argparse
+import json
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from safetensors.torch import load_file
+from torch import equal
+
+
+def port() -> int:
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+
+class Service:
+    def __init__(self, binary: Path, python: Path, directory: Path) -> None:
+        self.workspace = directory / "workspace"
+        self.token = secrets.token_hex(32)
+        self.token_file = directory / "token"
+        self.token_file.touch(mode=0o600)
+        self.token_file.write_text(self.token + "\n")
+        self.log = directory / "service.log"
+        self.port = port()
+        self.command = [
+            str(binary),
+            "serve",
+            "--workspace",
+            str(self.workspace),
+            "--bind",
+            f"127.0.0.1:{self.port}",
+            "--token-file",
+            str(self.token_file),
+            "--python",
+            str(python),
+            "--max-upload-bytes",
+            "32768",
+        ]
+        self.process = None
+
+    def start(self):
+        with self.log.open("ab") as log:
+            self.process = subprocess.Popen(self.command, stdout=log, stderr=log)
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            if self.process.poll() is not None:
+                raise AssertionError(self.log.read_text())
+            try:
+                self.request("/healthz", token="")
+                return
+            except urllib.error.URLError:
+                time.sleep(0.1)
+        raise AssertionError("service failed to become healthy")
+
+    def stop(self, *, abrupt=False):
+        if self.process is None or self.process.poll() is not None:
+            return
+        if abrupt:
+            self.process.kill()
+        else:
+            self.process.terminate()
+        try:
+            self.process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait(timeout=5)
+            raise
+        if not abrupt:
+            assert self.process.returncode == 0, self.log.read_text()
+
+    def request(self, path, *, method="GET", payload=None, expected=200, token=None):
+        token = self.token if token is None else token
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        if payload is not None and not isinstance(payload, bytes):
+            headers["Content-Type"] = "application/json"
+            payload = json.dumps(payload).encode()
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}", data=payload, method=method, headers=headers
+        )
+        try:
+            response = urllib.request.urlopen(request, timeout=10)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            data = response.read()
+            assert response.status == expected, (path, response.status, data[:1000])
+            if response.headers.get_content_type() == "application/json":
+                return json.loads(data)
+            return data
+
+
+def run(service):
+    api = "/api/v1"
+    request = service.request
+    assert request(f"{api}/projects", token="", expected=401)["error"]
+    request(f"{api}/projects", token="invalid", expected=401)
+    request(f"{api}/bogus", token="", expected=401)
+    assert request(f"{api}/hardware")["effective_threads"] > 0
+    capacity = request(f"{api}/settings")["max_threads_per_job"]
+    project = request(f"{api}/projects", method="POST", payload={"name": "API smoke"}, expected=201)
+    project_id = project["id"]
+    prefix = f"{api}/projects/{project_id}"
+    jobs = f"{prefix}/jobs"
+    source = f"{prefix}/sources/corpus.txt"
+    corpus = "".join(
+        f"Document {n}: reproducible CPU training and evaluation.\n" for n in range(40)
+    )
+    request(f"{prefix}/sources/too-large.txt", method="PUT", payload=b"x" * 32769, expected=413)
+    request(f"{prefix}/sources/%2E%2E%2Fbad.txt", method="PUT", payload=b"x", expected=400)
+    artifact = request(source, method="PUT", payload=corpus.encode(), expected=201)
+    request(source, method="PUT", payload=b"replacement", expected=409)
+    assert artifact["path"] == "sources/corpus.txt"
+    assert request(f"{prefix}/artifacts")[-1]["bytes"] == len(corpus)
+    request(
+        jobs,
+        method="POST",
+        payload={"operation": "train", "spec": {}, "threads": capacity + 1},
+        expected=400,
+    )
+    request(
+        jobs, method="POST", payload={"operation": "python", "spec": {}, "threads": 1}, expected=400
+    )
+
+    def submit(operation, spec):
+        return request(
+            jobs,
+            method="POST",
+            payload={"operation": operation, "spec": spec, "threads": 1},
+            expected=202,
+        )
+
+    def poll(job, predicate):
+        deadline = time.monotonic() + 45
+        while time.monotonic() < deadline:
+            current = request(f"{api}/jobs/{job['id']}")
+            if predicate(current):
+                return current
+            if current["state"] in {"failed", "succeeded", "canceled", "interrupted"}:
+                raise AssertionError(current)
+            time.sleep(0.04)
+        raise AssertionError(f"job timed out: {job['id']}")
+
+    def succeeded(job):
+        return poll(job, lambda current: current["state"] == "succeeded")
+
+    escaped = submit("verify_dataset", {"dataset": "../other"})
+    failed = poll(escaped, lambda current: current["state"] == "failed")
+    assert "traversal" in failed["error"]
+    prepared = succeeded(
+        submit(
+            "prepare_dataset",
+            {
+                "sources": [artifact["path"]],
+                "output": "datasets/sample",
+                "block_size": 12,
+                "vocab_size": 280,
+                "validation_fraction": 0.2,
+            },
+        )
+    )
+    vocab = prepared["result"]["manifest"]["vocab_size"]
+    original = succeeded(
+        submit(
+            "create_model",
+            {
+                "output": "models/base",
+                "config": {
+                    "block_size": 12,
+                    "vocab_size": vocab,
+                    "d_model": 16,
+                    "n_heads": 2,
+                    "n_layers": 1,
+                    "d_ff": 32,
+                },
+            },
+        )
+    )
+    project_disk = service.workspace / "projects" / project_id
+    train_spec = {
+        "dataset": "datasets/sample",
+        "model": original["result"]["model"],
+        "mode": "full",
+        "steps": 60,
+        "checkpoint_every": 2,
+        "output": "runs/recovered",
+    }
+    training = submit("train", train_spec)
+    job_url = f"{api}/jobs/{training['id']}"
+    poll(
+        training,
+        lambda current: bool(
+            current.get("progress", None) and current["progress"].get("checkpoint")
+        ),
+    )
+    queued = submit("verify_dataset", {"dataset": "datasets/sample"})
+    queued_status = request(f"{api}/jobs/{queued['id']}/cancel", method="POST")
+    assert queued_status["state"] == "canceled"
+    service.stop(abrupt=True)
+    service.start()
+    recovered = succeeded(training)
+    assert recovered["spec"]["resume"] is True
+    assert recovered["result"]["steps"] == 60
+    request(f"{job_url}/cancel", method="POST", expected=409)
+    progress = request(f"{job_url}/events")
+    assert any(event["data"].get("checkpoint") for event in progress)
+    assert not request(f"{job_url}/events?after={progress[-1]['id']}")
+    final_path = recovered["result"]["model"]
+    base = load_file(project_disk / "models/base/model.safetensors")
+    updated = load_file(project_disk / final_path / "model.safetensors")
+    assert any(not equal(base[name], updated[name]) for name in base)
+    evaluate = succeeded(submit("evaluate", {"model": final_path, "dataset": "datasets/sample"}))
+    assert evaluate["result"]["perplexity"] > 0
+    assert (
+        request(f"{prefix}/artifacts/{final_path}/model.safetensors")
+        == (project_disk / final_path / "model.safetensors").read_bytes()
+    )
+    request(f"{prefix}/artifacts/%2E%2E/hidden", expected=400)
+    deployments = f"{prefix}/deployments"
+    request(deployments, method="POST", payload={"name": "bad", "model": "../models"}, expected=400)
+    deployment = request(
+        deployments, method="POST", payload={"name": "CPU text", "model": final_path}, expected=201
+    )
+    assert request(deployments) == [deployment]
+    invoke = f"{api}/deployments/{deployment['id']}"
+    generation = {"prompt": "A reproducible run", "max_new_tokens": 3, "threads": 1}
+    generated = succeeded(
+        request(f"{invoke}/generate", method="POST", payload=generation, expected=202)
+    )
+    assert 1 <= generated["result"]["tokens"] <= 3
+    assert request(invoke, method="PATCH", payload={"enabled": False})["enabled"] is False
+    request(f"{invoke}/generate", method="POST", payload=generation, expected=409)
+    initial_projects = request(f"{api}/projects")
+    service.stop()
+    service.start()
+    assert request(f"{api}/projects") == initial_projects
+    assert request(job_url)["state"] == "succeeded"
+    assert request(deployments)[0]["enabled"] is False
+    print(
+        "PASS API authentication, upload limits, path isolation, PostgreSQL persistence, "
+        "scheduler cancellation, crash recovery, training, evaluation, downloads, and deployments",
+        flush=True,
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument("--python", default=Path(sys.executable), type=Path)
+    args = parser.parse_args()
+    if not os.environ.get("DATABASE_URL"):
+        parser.error("DATABASE_URL must point to an empty, disposable PostgreSQL database")
+    with tempfile.TemporaryDirectory(prefix="local-ai-api-") as directory:
+        service = Service(args.binary.absolute(), args.python.absolute(), Path(directory))
+        try:
+            service.start()
+            run(service)
+        finally:
+            service.stop()
+
+
+if __name__ == "__main__":
+    main()

@@ -98,12 +98,23 @@ def _rename_new(source: Path, destination: Path) -> None:
         raise OSError(errno, os.strerror(errno), destination)
 
 
+def _create_durable_parents(directory: Path) -> None:
+    missing = []
+    current = directory
+    while not current.exists():
+        missing.append(current)
+        current = current.parent
+    for parent in reversed(missing):
+        parent.mkdir(exist_ok=True)
+        sync_directory(parent.parent)
+
+
 @contextmanager
 def atomic_directory(path: Path) -> Iterator[Path]:
     """Stage a new artifact on the same filesystem and publish it without overwriting."""
     if os.path.lexists(path):
         raise FileExistsError(f"artifact already exists: {path.name}")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    _create_durable_parents(path.parent)
     staged = Path(tempfile.mkdtemp(prefix=f".{path.name}-", dir=path.parent))
     try:
         yield staged
