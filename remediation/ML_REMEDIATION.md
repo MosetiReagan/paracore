@@ -46,3 +46,19 @@ uv run --locked python tests/e2e/verify_original_gguf.py \
 Independent reviewer `/root/review` separately executed the 23 focused tests and the complete new CLI remediation workflow. Both passed, including genuinely trained full/continued models, portable reloads, a measured failed quality gate, reserved-token inference correction and the original head-dimension default launcher.
 
 The unchanged Gloo case passed eight dedicated repetitions and 16 repetitions with a diagnostic abort backtrace interceptor. A [full diagnostic worker run](evidence/ml/full-worker-diagnostic.log) passed all 57 tests. These later passes do not explain or close the earlier observed post-result SIGABRT; native teardown investigation and additional real-process stress remain open. The interceptor prints a C backtrace and preserves SIGABRT and test exit requirements. Its [source](evidence/ml/abort-trace.c) is diagnostic tooling, not product code. No arbitrary sleeps, hidden retries or test relaxation were added.
+
+## Native Gloo teardown investigation disposition
+
+The initial full run's post-result SIGABRT is a genuine unresolved observation. No product change was made to `distributed.py` or its acceptance tests: the current implementation already uses a final collective barrier and destroys the process group in `finally`, and the available evidence did not identify which native destructor aborted. Adding a sleep, accepting an abort after a result, or forcing a zero exit would conceal the failure and was rejected.
+
+Subsequent execution completed eight ordinary focused attempts, 16 focused attempts with a diagnostic native-abort interceptor, and [40 additional real two-rank training jobs](evidence/ml/gloo-stress.log). All 128 rank processes exited zero, and each stress trial reported the identical loss `4.1566186935182605`, step three and 756 target tokens. [The standalone reproduction harness](evidence/ml/gloo_shutdown_stress.py) was separately exercised for one additional two-rank job. The [final ordinary full worker run](evidence/ml/full-worker-final.log), without the interceptor, passed **57 tests in 32.56 seconds**. A diagnostic full run also passed 57 tests. These results bound the observed reproduction rate; they do not establish a root cause or close the original native-teardown finding. Keep that finding open in the release register until a failing native backtrace and verified correction are available.
+
+Reproduce the diagnostic stress workflow from the source tree:
+
+```bash
+gcc -shared -fPIC -g -o /tmp/local-ai-abort-trace.so remediation/evidence/ml/abort-trace.c
+uv run --locked python remediation/evidence/ml/gloo_shutdown_stress.py \
+  --attempts 40 --abort-trace /tmp/local-ai-abort-trace.so
+```
+
+Omit `--abort-trace` to exercise ordinary native teardown. Every attempt must have both workers exit zero and return matching genuine training metrics; the harness aborts immediately on failure. The shared library is a generated diagnostic artifact and is not committed.
