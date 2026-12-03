@@ -19,3 +19,5 @@ PY
 ```
 
 On the initial Ubuntu 24.04 x86-64 VM, PyTorch 2.15.0+cpu reported oneDNN, MKL, OpenMP, and Gloo available. The build did not include MPI. PyTorch reported AVX512 as the detected CPU capability. These are feature checks. Timing, memory and scaling require workload benchmarks, and ARM64 capability requires a separate run.
+
+The numerical worker resolves memory controllers from procfs mount information, including cgroup v1, v2, namespace roots and mounted-controller paths. It considers each visible ancestor headroom plus RLIMIT_AS and MemAvailable. Fixture tests cover v1 parsing; native cgroup v1 certification still requires a real legacy-controller host.
