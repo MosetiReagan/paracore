@@ -77,11 +77,20 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+trusted_directory() {
+    local mode
+    [[ -d $1 && ! -L $1 && -O $1 ]] || return 1
+    mode=$(stat -c '%a' -- "$1") || return 1
+    (( (8#$mode & 0022) == 0 ))
+}
+
 validate_layout() {
-    [[ -d $root && -O $root && -f $marker && ! -L $marker &&
+    trusted_directory "$root" || fail "installation root is missing or writable by another user"
+    [[ -f $marker && ! -L $marker &&
         $(<"$marker") == local-ai-install-v1 ]] || fail "unrecognized installation root $root"
-    [[ -d $root/releases && ! -L $root/releases &&
-        -d $root/activations && ! -L $root/activations ]] || fail "invalid release directories under $root"
+    if ! trusted_directory "$root/releases" || ! trusted_directory "$root/activations"; then
+        fail "invalid release directories under $root"
+    fi
 }
 
 lock_layout() {
@@ -89,8 +98,11 @@ lock_layout() {
     if [[ $action == install ]]; then
         mkdir -p -- "$root" "$bin_dir"
     fi
-    [[ -d $root && -O $root ]] || fail "installation root is missing or belongs to a different user"
+    trusted_directory "$root" || fail "installation root is missing or writable by another user"
     [[ ! -L $root/.install.lock ]] || fail "invalid installation lock"
+    if [[ -e $root/.install.lock ]]; then
+        [[ -f $root/.install.lock && -O $root/.install.lock ]] || fail "invalid installation lock"
+    fi
     exec {lock_fd}<>"$root/.install.lock"
     flock -x "$lock_fd"
     if [[ $action == install && ! -e $marker && ! -L $marker ]]; then
@@ -136,6 +148,26 @@ check_bin_link() {
         [[ -L $path && $(readlink -- "$path") == "$destination" ]] ||
             fail "existing executable belongs to another installation: $path"
     fi
+}
+
+managed_release() {
+    [[ -d $1 && ! -L $1 && -f $1/.managed && ! -L $1/.managed &&
+        $(<"$1/.managed") == local-ai-release-v1 ]]
+}
+
+clean_incomplete_builds() {
+    local path
+    for path in "$root/".build.*; do
+        if [[ -d $path && ! -L $path && -f $path/.managed && ! -L $path/.managed &&
+            $(<"$path/.managed") == local-ai-build-v1 ]]; then
+            rm -rf -- "$path"
+        fi
+    done
+    for path in "$root/releases/"*; do
+        if managed_release "$path" && [[ ! -e $path/.complete ]]; then
+            rm -rf -- "$path"
+        fi
+    done
 }
 
 ensure_bin_link() {
@@ -225,9 +257,12 @@ install_release() {
     fi
 
     lock_layout
+    trusted_directory "$bin_dir" || fail "launcher directory is writable by another user"
+    clean_incomplete_builds
     check_bin_link "$bin_dir/local-ai" "$launcher"
     check_bin_link "$bin_dir/local-ai-manage" "$manager"
     stage=$(mktemp -d -- "$root/.build.XXXXXX")
+    printf '%s\n' local-ai-build-v1 > "$stage/.managed"
     local build_source current build_key target_dir
     stage_source
     build_source="$stage/source"
@@ -284,6 +319,10 @@ rollback() {
 
 uninstall() {
     lock_layout
+    if [[ -e $bin_dir ]]; then
+        trusted_directory "$bin_dir" || fail "launcher directory is writable by another user"
+    fi
+    clean_incomplete_builds
     local path
     for path in "$bin_dir/local-ai" "$bin_dir/local-ai-manage"; do
         if [[ -L $path ]]; then
@@ -296,8 +335,7 @@ uninstall() {
         rm -- "$root/active"
     fi
     for path in "$root/releases/"*; do
-        if [[ -d $path && ! -L $path && -f $path/.managed && ! -L $path/.managed &&
-            $(<"$path/.managed") == local-ai-release-v1 ]]; then
+        if managed_release "$path"; then
             rm -rf -- "$path"
         fi
     done

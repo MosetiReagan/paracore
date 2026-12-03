@@ -27,7 +27,7 @@ rm -- "$command"
 
 "$installer" install --without-dashboard
 old_release=$(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current")
-"$manager" doctor
+env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" doctor
 "$command" hardware > "$stage/hardware.json"
 "$old_release/venv/bin/python" -m json.tool "$stage/hardware.json" >/dev/null
 [[ ! -e $old_release/dashboard ]]
@@ -38,14 +38,24 @@ old_release=$(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current")
 workspace="$LOCAL_AI_INSTALL_ROOT/workspace"
 mkdir -- "$workspace"
 printf '%s\n' 'keep this project' > "$workspace/project.txt"
+
+broken="$stage/broken-release"
+cp -a -- "$source" "$broken"
+printf '%s\n' 'Invalid Cargo lock' > "$broken/Cargo.lock"
+if "$broken/scripts/install.sh" install; then
+    printf '%s\n' 'The installer accepted an invalid lockfile.' >&2
+    exit 1
+fi
+[[ $(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current") == "$old_release" ]]
+[[ -z $(find "$LOCAL_AI_INSTALL_ROOT/releases" -mindepth 1 -maxdepth 1 ! -samefile "$old_release" -print -quit) ]]
 "$installer" install
 new_release=$(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current")
 [[ $new_release != "$old_release" && -f $new_release/dashboard/index.html ]]
 "$manager" doctor
-"$manager" rollback
+env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" rollback
 [[ $(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current") == "$old_release" ]]
 "$command" hardware >/dev/null
-"$manager" uninstall
+env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" uninstall
 [[ ! -e $command && ! -L $command && ! -e $manager && ! -L $manager ]]
 [[ ! -e $old_release && ! -e $new_release ]]
 [[ $(<"$workspace/project.txt") == 'keep this project' ]]

@@ -28,6 +28,11 @@ jobs:
         run: cargo test --locked --workspace
       - name: Build
         run: cargo build --locked --workspace
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.13.7"
+      - name: Verify the CPU workflow through the installed worker interface
+        run: uv run --locked --python 3.12 python tests/e2e/verify_cli.py --binary target/debug/local-ai
 
   worker:
     strategy:
