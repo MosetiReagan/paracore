@@ -5,6 +5,7 @@ import type { Api, Job, JobEvent, Json } from './api';
 import { usePolling } from './poll';
 import { EvaluationComparison, evaluationComparison } from './evaluation';
 import { Empty, Entry, JsonValue, Notice, Panel, Status, Values } from './ui';
+import { compareTimestamps } from './timestamps';
 
 export function RunTable({ jobs, onSelect, selected, empty = 'No jobs have been submitted for this project.' }: {
   jobs: Job[];
@@ -175,7 +176,7 @@ export function JobDetails({ api, initial, onChange, onUpdate, resumable }: {
   const record = usePolling(fetchJob, 1400);
   const [actionRecord, setActionRecord] = useState<Job>();
   const job = [initial, record.value, actionRecord].filter((item): item is Job => !!item)
-    .reduce((latest, item) => item.updated_at >= latest.updated_at ? item : latest);
+    .reduce((latest, item) => compareTimestamps(item.updated_at, latest.updated_at) >= 0 ? item : latest);
   useEffect(() => { onUpdate?.(job); }, [job, onUpdate]);
   const feed = useJobEvents(api, job.id, job.state);
   const [action, setAction] = useState<'cancel' | 'resume' | ''>('');

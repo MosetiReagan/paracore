@@ -215,6 +215,38 @@ describe('Remediation workflows', () => {
     expect(within(history).getByText('succeeded')).toBeTruthy();
     expect(within(history).queryByText('running')).toBeNull();
   });
+
+  it.each([
+    ['omitted fractional seconds', '2026-12-03T16:01:00Z', '2026-12-03T16:01:00.000001Z'],
+    ['variable fractional precision', '2026-12-03T16:01:00.1Z', '2026-12-03T16:01:00.100001Z'],
+  ])('preserves the newer microsecond job state with %s', async (_description, older, newer) => {
+    const finished: Job = { ...stopped, state: 'succeeded', updated_at: newer };
+    const fetch = server({ jobs: [{ ...stopped, state: 'running', updated_at: older }], respond: (url) => url === '/jobs/job-recover'
+      ? Response.json(finished) : undefined });
+    const user = await connect();
+    await screen.findByRole('heading', { name: 'Overview' });
+    await user.click(within(screen.getByRole('navigation', { name: 'Workbench' })).getByRole('button', { name: 'Experiments' }));
+    const details = screen.getByRole('heading', { name: 'Train model' }).closest('section')!;
+    await within(details).findByText('succeeded');
+    const history = screen.getByRole('heading', { name: 'Experiment history' }).closest('section')!;
+    await within(history).findByText('succeeded');
+    expect(within(history).queryByText('running')).toBeNull();
+    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url === `${routeBase}${projectRoute}/jobs`).length).toBeGreaterThan(1), { timeout: 4000 });
+    expect(within(history).getByText('succeeded')).toBeTruthy();
+    expect(within(history).queryByText('running')).toBeNull();
+  });
+
+  it('orders project jobs chronologically across fractional timestamp spellings', async () => {
+    server({ jobs: [
+      { ...stopped, id: 'older-job', spec: { output: 'runs/older' }, updated_at: '2026-12-03T16:01:00Z' },
+      { ...stopped, id: 'newer-job', spec: { output: 'runs/newer' }, updated_at: '2026-12-03T16:01:00.000001Z' },
+    ] });
+    await connect();
+    const recent = (await screen.findByRole('heading', { name: 'Recent jobs' })).closest('section')!;
+    const jobs = await within(recent).findAllByRole('button', { name: /Train model/ });
+    expect(jobs[0].textContent).toContain('runs/newer');
+    expect(jobs[1].textContent).toContain('runs/older');
+  });
 });
 
 describe('Workbench API integration', () => {

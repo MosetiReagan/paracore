@@ -10,6 +10,7 @@ import { usePolling } from './poll';
 import { JobDetails, RunTable } from './runs';
 import { Checkpoints, Datasets, Deployment, Evaluation, Models, Training } from './workflows';
 import { Empty, Entry, Notice, Panel, RequestForm, Values } from './ui';
+import { compareTimestamps } from './timestamps';
 
 const sections = [
   { view: 'overview', title: 'Overview', icon: LayoutDashboard },
@@ -184,7 +185,7 @@ function ProjectView({ api, project, view, hardware, settings, navigate, selecte
   const observeJob = useCallback((job: Job) => {
     setObservedJobs((current) => {
       const previous = current[job.id];
-      if (previous === job || (previous && previous.updated_at > job.updated_at)) return current;
+      if (previous === job || (previous && compareTimestamps(previous.updated_at, job.updated_at) > 0)) return current;
       return { ...current, [job.id]: job };
     });
   }, []);
@@ -194,7 +195,7 @@ function ProjectView({ api, project, view, hardware, settings, navigate, selecte
       const remaining = { ...current };
       let changed = false;
       for (const job of next) {
-        if (remaining[job.id] && job.updated_at >= remaining[job.id].updated_at) {
+        if (remaining[job.id] && compareTimestamps(job.updated_at, remaining[job.id].updated_at) >= 0) {
           delete remaining[job.id];
           changed = true;
         }
@@ -209,9 +210,9 @@ function ProjectView({ api, project, view, hardware, settings, navigate, selecte
   const records = new Map((jobs.value ?? []).map((job) => [job.id, job]));
   for (const job of Object.values(observedJobs)) {
     const listed = records.get(job.id);
-    if (!listed || job.updated_at > listed.updated_at) records.set(job.id, job);
+    if (!listed || compareTimestamps(job.updated_at, listed.updated_at) > 0) records.set(job.id, job);
   }
-  const ordered = [...records.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const ordered = [...records.values()].sort((a, b) => compareTimestamps(b.updated_at, a.updated_at));
   const selectedJob = ordered.find((job) => job.id === selected) ?? ordered[0];
   const openJob = (job: Job) => {
     setSelected(job.id);

@@ -1,0 +1,11 @@
+2026-12-03T20:00:25Z
+All checks passed!
+1 file already formatted
+dashboard/src/workflows.tsx:310:      <time dateTime={job.updated_at}>{date(job.updated_at)}</time>
+dashboard/src/App.test.tsx:224:    const fetch = server({ jobs: [{ ...stopped, state: 'running', updated_at: older }], respond: (url) => url === '/jobs/job-recover'
+dashboard/src/App.tsx:188:      if (previous === job || (previous && compareTimestamps(previous.updated_at, job.updated_at) > 0)) return current;
+dashboard/src/App.tsx:198:        if (remaining[job.id] && compareTimestamps(job.updated_at, remaining[job.id].updated_at) >= 0) {
+dashboard/src/App.tsx:213:    if (!listed || compareTimestamps(job.updated_at, listed.updated_at) > 0) records.set(job.id, job);
+dashboard/src/runs.tsx:26:      <td><time dateTime={job.updated_at}>{date(job.updated_at)}</time></td>
+dashboard/src/runs.tsx:179:    .reduce((latest, item) => compareTimestamps(item.updated_at, latest.updated_at) >= 0 ? item : latest);
+dashboard/src/runs.tsx:216:      <Entry name="Last update"><time dateTime={job.updated_at}>{date(job.updated_at)}</time></Entry>

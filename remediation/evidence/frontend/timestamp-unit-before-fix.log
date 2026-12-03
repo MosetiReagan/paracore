@@ -1,0 +1,1119 @@
+
+> @local-ai/dashboard@0.1.0 test
+> vitest run --reporter=verbose -t microsecond job state|fractional timestamp spellings
+
+
+ RUN  v4.1.12 /home/boxd/local_ai-remediation-frontend/dashboard
+
+ ↓ src/reliability.test.tsx > Request reliability > submits once for overlapping submit events and clears stale confirmation when inputs change
+ ↓ src/reliability.test.tsx > Request reliability > uses one idempotency key when retrying an uncertain upload and a new key for a new selection
+ ↓ src/reliability.test.tsx > Request reliability > shows backpressure reasons and allows retry without a false success message
+ ↓ src/App.test.tsx > Remediation workflows > submits a pinned baseline comparison and shows a failed quality check on a completed evaluation
+ ↓ src/App.test.tsx > Remediation workflows > keeps a rejected resume stopped and displays its capacity explanation
+ ↓ src/App.test.tsx > Remediation workflows > offers both GGUF runtime files with the supported CPU launch command
+ ↓ src/App.test.tsx > Remediation workflows > reflects an already-running duplicate resume response without claiming it is queued
+ ↓ src/App.test.tsx > Remediation workflows > keeps experiment history consistent with a newer selected-job response when the project list lags
+ × src/App.test.tsx > Remediation workflows > preserves the newer microsecond job state with omitted fractional seconds 1345ms
+   → Unable to find an element with the text: succeeded. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mTrain model[0m
+    [36m</h2>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"status status-running"[39m
+    [36m>[39m
+      [0mrunning[0m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<dl[39m
+      [33mclass[39m=[32m"values"[39m
+    [36m>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mJob ID[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<code>[39m
+            [0mjob-recover[0m
+          [36m</code>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mStarted[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:00 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mCPU threads[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [0m2[0m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mLast update[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:01:00Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:01 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+    [36m</dl>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"job-actions"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"button"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mCancel job[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<figure[39m
+      [33mclass[39m=[32m"metric-chart"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"chart-header"[39m
+      [36m>[39m
+        [36m<figcaption>[39m
+          [0mTraining loss[0m
+        [36m</figcaption>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"sr-only"[39m
+          [33mfor[39m=[32m"metric"[39m
+        [36m>[39m
+          [0mChart metric[0m
+        [36m</label>[39m
+        [36m<select[39m
+          [33mid[39m=[32m"metric"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"loss"[39m
+          [36m>[39m
+            [0mLoss[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"tokens_per_second"[39m
+          [36m>[39m
+            [0mThroughput[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"empty"[39m
+      [36m>[39m
+        [0mNo [0m
+        [0mloss[0m
+        [0m points have been reported for this run.[0m
+      [36m</div>[39m
+    [36m</figure>[39m
+    [36m<details[39m
+      [33mclass[39m=[32m"diagnostics"[39m
+    [36m>[39m
+      [36m<summary>[39m
+        [0mSubmitted configuration[0m
+      [36m</summary>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"json"[39m
+      [36m>[39m
+        [0m{
+  "output": "runs/training"
+}[0m
+      [36m</pre>[39m
+    [36m</details>[39m
+  [36m</div>[39m
+[36m</section>[39m
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mTrain model[0m
+    [36m</h2>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"status status-running"[39m
+    [36m>[39m
+      [0mrunning[0m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<dl[39m
+      [33mclass[39m=[32m"values"[39m
+    [36m>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mJob ID[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<code>[39m
+            [0mjob-recover[0m
+          [36m</code>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mStarted[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:00 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mCPU threads[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [0m2[0m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mLast update[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:01:00Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:01 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+    [36m</dl>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"job-actions"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"button"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mCancel job[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<figure[39m
+      [33mclass[39m=[32m"metric-chart"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"chart-header"[39m
+      [36m>[39m
+        [36m<figcaption>[39m
+          [0mTraining loss[0m
+        [36m</figcaption>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"sr-only"[39m
+          [33mfor[39m=[32m"metric"[39m
+        [36m>[39m
+          [0mChart metric[0m
+        [36m</label>[39m
+        [36m<select[39m
+          [33mid[39m=[32m"metric"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"loss"[39m
+          [36m>[39m
+            [0mLoss[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"tokens_per_second"[39m
+          [36m>[39m
+            [0mThroughput[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"empty"[39m
+      [36m>[39m
+        [0mNo [0m
+        [0mloss[0m
+        [0m points have been reported for this run.[0m
+      [36m</div>[39m
+    [36m</figure>[39m
+    [36m<details[39m
+      [33mclass[39m=[32m"diagnostics"[39m
+    [36m>[39m
+      [36m<summary>[39m
+        [0mSubmitted configuration[0m
+      [36m</summary>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"json"[39m
+      [36m>[39m
+        [0m{
+  "output": "runs/training"
+}[0m
+      [36m</pre>[39m
+    [36m</details>[39m
+  [36m</div>[39m
+[36m</section>[39m
+ × src/App.test.tsx > Remediation workflows > preserves the newer microsecond job state with variable fractional precision 1167ms
+   → Unable to find an element with the text: succeeded. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mTrain model[0m
+    [36m</h2>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"status status-running"[39m
+    [36m>[39m
+      [0mrunning[0m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<dl[39m
+      [33mclass[39m=[32m"values"[39m
+    [36m>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mJob ID[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<code>[39m
+            [0mjob-recover[0m
+          [36m</code>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mStarted[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:00 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mCPU threads[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [0m2[0m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mLast update[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:01:00.1Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:01 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+    [36m</dl>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"job-actions"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"button"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mCancel job[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<figure[39m
+      [33mclass[39m=[32m"metric-chart"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"chart-header"[39m
+      [36m>[39m
+        [36m<figcaption>[39m
+          [0mTraining loss[0m
+        [36m</figcaption>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"sr-only"[39m
+          [33mfor[39m=[32m"metric"[39m
+        [36m>[39m
+          [0mChart metric[0m
+        [36m</label>[39m
+        [36m<select[39m
+          [33mid[39m=[32m"metric"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"loss"[39m
+          [36m>[39m
+            [0mLoss[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"tokens_per_second"[39m
+          [36m>[39m
+            [0mThroughput[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"empty"[39m
+      [36m>[39m
+        [0mNo [0m
+        [0mloss[0m
+        [0m points have been reported for this run.[0m
+      [36m</div>[39m
+    [36m</figure>[39m
+    [36m<details[39m
+      [33mclass[39m=[32m"diagnostics"[39m
+    [36m>[39m
+      [36m<summary>[39m
+        [0mSubmitted configuration[0m
+      [36m</summary>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"json"[39m
+      [36m>[39m
+        [0m{
+  "output": "runs/training"
+}[0m
+      [36m</pre>[39m
+    [36m</details>[39m
+  [36m</div>[39m
+[36m</section>[39m
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mTrain model[0m
+    [36m</h2>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"status status-running"[39m
+    [36m>[39m
+      [0mrunning[0m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<dl[39m
+      [33mclass[39m=[32m"values"[39m
+    [36m>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mJob ID[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<code>[39m
+            [0mjob-recover[0m
+          [36m</code>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mStarted[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:00 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mCPU threads[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [0m2[0m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mLast update[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:01:00.1Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:01 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+    [36m</dl>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"job-actions"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"button"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mCancel job[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<figure[39m
+      [33mclass[39m=[32m"metric-chart"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"chart-header"[39m
+      [36m>[39m
+        [36m<figcaption>[39m
+          [0mTraining loss[0m
+        [36m</figcaption>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"sr-only"[39m
+          [33mfor[39m=[32m"metric"[39m
+        [36m>[39m
+          [0mChart metric[0m
+        [36m</label>[39m
+        [36m<select[39m
+          [33mid[39m=[32m"metric"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"loss"[39m
+          [36m>[39m
+            [0mLoss[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"tokens_per_second"[39m
+          [36m>[39m
+            [0mThroughput[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"empty"[39m
+      [36m>[39m
+        [0mNo [0m
+        [0mloss[0m
+        [0m points have been reported for this run.[0m
+      [36m</div>[39m
+    [36m</figure>[39m
+    [36m<details[39m
+      [33mclass[39m=[32m"diagnostics"[39m
+    [36m>[39m
+      [36m<summary>[39m
+        [0mSubmitted configuration[0m
+      [36m</summary>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"json"[39m
+      [36m>[39m
+        [0m{
+  "output": "runs/training"
+}[0m
+      [36m</pre>[39m
+    [36m</details>[39m
+  [36m</div>[39m
+[36m</section>[39m
+ × src/App.test.tsx > Remediation workflows > orders project jobs chronologically across fractional timestamp spellings 86ms
+   → expected 'Train modelruns/older' to contain 'runs/newer'
+ ↓ src/App.test.tsx > Workbench API integration > rejects an invalid bearer token and keeps the session token out of browser storage
+ ↓ src/App.test.tsx > Workbench API integration > creates a project, uploads a source as bytes, and prepares a dataset in that project
+ ↓ src/App.test.tsx > Workbench API integration > submits a LoRA job and navigates to experiment monitoring
+ ↓ src/App.test.tsx > Workbench API integration > resumes a stopped training job with an available checkpoint
+ ↓ src/App.test.tsx > Workbench API integration > registers a deployment, toggles its availability, and submits inference to an enabled target
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/App.test.tsx > Remediation workflows > preserves the newer microsecond job state with omitted fractional seconds
+TestingLibraryElementError: Unable to find an element with the text: succeeded. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mTrain model[0m
+    [36m</h2>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"status status-running"[39m
+    [36m>[39m
+      [0mrunning[0m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<dl[39m
+      [33mclass[39m=[32m"values"[39m
+    [36m>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mJob ID[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<code>[39m
+            [0mjob-recover[0m
+          [36m</code>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mStarted[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:00 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mCPU threads[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [0m2[0m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mLast update[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:01:00Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:01 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+    [36m</dl>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"job-actions"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"button"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mCancel job[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<figure[39m
+      [33mclass[39m=[32m"metric-chart"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"chart-header"[39m
+      [36m>[39m
+        [36m<figcaption>[39m
+          [0mTraining loss[0m
+        [36m</figcaption>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"sr-only"[39m
+          [33mfor[39m=[32m"metric"[39m
+        [36m>[39m
+          [0mChart metric[0m
+        [36m</label>[39m
+        [36m<select[39m
+          [33mid[39m=[32m"metric"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"loss"[39m
+          [36m>[39m
+            [0mLoss[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"tokens_per_second"[39m
+          [36m>[39m
+            [0mThroughput[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"empty"[39m
+      [36m>[39m
+        [0mNo [0m
+        [0mloss[0m
+        [0m points have been reported for this run.[0m
+      [36m</div>[39m
+    [36m</figure>[39m
+    [36m<details[39m
+      [33mclass[39m=[32m"diagnostics"[39m
+    [36m>[39m
+      [36m<summary>[39m
+        [0mSubmitted configuration[0m
+      [36m</summary>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"json"[39m
+      [36m>[39m
+        [0m{
+  "output": "runs/training"
+}[0m
+      [36m</pre>[39m
+    [36m</details>[39m
+  [36m</div>[39m
+[36m</section>[39m
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mTrain model[0m
+    [36m</h2>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"status status-running"[39m
+    [36m>[39m
+      [0mrunning[0m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<dl[39m
+      [33mclass[39m=[32m"values"[39m
+    [36m>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mJob ID[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<code>[39m
+            [0mjob-recover[0m
+          [36m</code>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mStarted[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:00 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mCPU threads[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [0m2[0m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mLast update[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:01:00Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:01 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+    [36m</dl>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"job-actions"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"button"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mCancel job[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<figure[39m
+      [33mclass[39m=[32m"metric-chart"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"chart-header"[39m
+      [36m>[39m
+        [36m<figcaption>[39m
+          [0mTraining loss[0m
+        [36m</figcaption>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"sr-only"[39m
+          [33mfor[39m=[32m"metric"[39m
+        [36m>[39m
+          [0mChart metric[0m
+        [36m</label>[39m
+        [36m<select[39m
+          [33mid[39m=[32m"metric"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"loss"[39m
+          [36m>[39m
+            [0mLoss[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"tokens_per_second"[39m
+          [36m>[39m
+            [0mThroughput[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"empty"[39m
+      [36m>[39m
+        [0mNo [0m
+        [0mloss[0m
+        [0m points have been reported for this run.[0m
+      [36m</div>[39m
+    [36m</figure>[39m
+    [36m<details[39m
+      [33mclass[39m=[32m"diagnostics"[39m
+    [36m>[39m
+      [36m<summary>[39m
+        [0mSubmitted configuration[0m
+      [36m</summary>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"json"[39m
+      [36m>[39m
+        [0m{
+  "output": "runs/training"
+}[0m
+      [36m</pre>[39m
+    [36m</details>[39m
+  [36m</div>[39m
+[36m</section>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/App.test.tsx:230:27
+    228|     await user.click(within(screen.getByRole('navigation', { name: 'Wo…
+    229|     const details = screen.getByRole('heading', { name: 'Train model' …
+    230|     await within(details).findByText('succeeded');
+       |                           ^
+    231|     const history = screen.getByRole('heading', { name: 'Experiment hi…
+    232|     await within(history).findByText('succeeded');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/App.test.tsx > Remediation workflows > preserves the newer microsecond job state with variable fractional precision
+TestingLibraryElementError: Unable to find an element with the text: succeeded. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mTrain model[0m
+    [36m</h2>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"status status-running"[39m
+    [36m>[39m
+      [0mrunning[0m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<dl[39m
+      [33mclass[39m=[32m"values"[39m
+    [36m>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mJob ID[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<code>[39m
+            [0mjob-recover[0m
+          [36m</code>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mStarted[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:00 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mCPU threads[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [0m2[0m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mLast update[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:01:00.1Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:01 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+    [36m</dl>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"job-actions"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"button"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mCancel job[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<figure[39m
+      [33mclass[39m=[32m"metric-chart"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"chart-header"[39m
+      [36m>[39m
+        [36m<figcaption>[39m
+          [0mTraining loss[0m
+        [36m</figcaption>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"sr-only"[39m
+          [33mfor[39m=[32m"metric"[39m
+        [36m>[39m
+          [0mChart metric[0m
+        [36m</label>[39m
+        [36m<select[39m
+          [33mid[39m=[32m"metric"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"loss"[39m
+          [36m>[39m
+            [0mLoss[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"tokens_per_second"[39m
+          [36m>[39m
+            [0mThroughput[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"empty"[39m
+      [36m>[39m
+        [0mNo [0m
+        [0mloss[0m
+        [0m points have been reported for this run.[0m
+      [36m</div>[39m
+    [36m</figure>[39m
+    [36m<details[39m
+      [33mclass[39m=[32m"diagnostics"[39m
+    [36m>[39m
+      [36m<summary>[39m
+        [0mSubmitted configuration[0m
+      [36m</summary>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"json"[39m
+      [36m>[39m
+        [0m{
+  "output": "runs/training"
+}[0m
+      [36m</pre>[39m
+    [36m</details>[39m
+  [36m</div>[39m
+[36m</section>[39m
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mTrain model[0m
+    [36m</h2>[39m
+    [36m<span[39m
+      [33mclass[39m=[32m"status status-running"[39m
+    [36m>[39m
+      [0mrunning[0m
+    [36m</span>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<dl[39m
+      [33mclass[39m=[32m"values"[39m
+    [36m>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mJob ID[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<code>[39m
+            [0mjob-recover[0m
+          [36m</code>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mStarted[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:00 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mCPU threads[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [0m2[0m
+        [36m</dd>[39m
+      [36m</div>[39m
+      [36m<div>[39m
+        [36m<dt>[39m
+          [0mLast update[0m
+        [36m</dt>[39m
+        [36m<dd>[39m
+          [36m<time[39m
+            [33mdatetime[39m=[32m"2026-12-03T16:01:00.1Z"[39m
+          [36m>[39m
+            [0mDec 3, 2026, 4:01 PM[0m
+          [36m</time>[39m
+        [36m</dd>[39m
+      [36m</div>[39m
+    [36m</dl>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"job-actions"[39m
+    [36m>[39m
+      [36m<button[39m
+        [33mclass[39m=[32m"button"[39m
+        [33mtype[39m=[32m"button"[39m
+      [36m>[39m
+        [0mCancel job[0m
+      [36m</button>[39m
+    [36m</div>[39m
+    [36m<figure[39m
+      [33mclass[39m=[32m"metric-chart"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"chart-header"[39m
+      [36m>[39m
+        [36m<figcaption>[39m
+          [0mTraining loss[0m
+        [36m</figcaption>[39m
+        [36m<label[39m
+          [33mclass[39m=[32m"sr-only"[39m
+          [33mfor[39m=[32m"metric"[39m
+        [36m>[39m
+          [0mChart metric[0m
+        [36m</label>[39m
+        [36m<select[39m
+          [33mid[39m=[32m"metric"[39m
+        [36m>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"loss"[39m
+          [36m>[39m
+            [0mLoss[0m
+          [36m</option>[39m
+          [36m<option[39m
+            [33mvalue[39m=[32m"tokens_per_second"[39m
+          [36m>[39m
+            [0mThroughput[0m
+          [36m</option>[39m
+        [36m</select>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"empty"[39m
+      [36m>[39m
+        [0mNo [0m
+        [0mloss[0m
+        [0m points have been reported for this run.[0m
+      [36m</div>[39m
+    [36m</figure>[39m
+    [36m<details[39m
+      [33mclass[39m=[32m"diagnostics"[39m
+    [36m>[39m
+      [36m<summary>[39m
+        [0mSubmitted configuration[0m
+      [36m</summary>[39m
+      [36m<pre[39m
+        [33mclass[39m=[32m"json"[39m
+      [36m>[39m
+        [0m{
+  "output": "runs/training"
+}[0m
+      [36m</pre>[39m
+    [36m</details>[39m
+  [36m</div>[39m
+[36m</section>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/App.test.tsx:230:27
+    228|     await user.click(within(screen.getByRole('navigation', { name: 'Wo…
+    229|     const details = screen.getByRole('heading', { name: 'Train model' …
+    230|     await within(details).findByText('succeeded');
+       |                           ^
+    231|     const history = screen.getByRole('heading', { name: 'Experiment hi…
+    232|     await within(history).findByText('succeeded');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/App.test.tsx > Remediation workflows > orders project jobs chronologically across fractional timestamp spellings
+AssertionError: expected 'Train modelruns/older' to contain 'runs/newer'
+
+Expected: "runs/newer"
+Received: "Train modelruns/older"
+
+ ❯ src/App.test.tsx:247:33
+    245|     const recent = (await screen.findByRole('heading', { name: 'Recent…
+    246|     const jobs = await within(recent).findAllByRole('button', { name: …
+    247|     expect(jobs[0].textContent).toContain('runs/newer');
+       |                                 ^
+    248|     expect(jobs[1].textContent).toContain('runs/older');
+    249|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 1 skipped (2)
+      Tests  3 failed | 13 skipped (16)
+   Start at  19:56:01
+   Duration  3.47s (transform 254ms, setup 0ms, import 623ms, tests 2.60s, environment 794ms)
+
