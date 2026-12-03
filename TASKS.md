@@ -30,3 +30,7 @@ The working repository began clean at `31f8a99` with only a README. Work proceed
 - Run the configured installation matrix on native ARM64 and the remaining Ubuntu/Debian versions.
 - Measure 16-core/32 GiB and native ARM64 workloads. Current x86-64 evidence includes a four-vCPU/8 GiB scope and an eight-vCPU/16 GiB scope. [Benchmark reports](docs/benchmarking/README.md)
 - Collect the compatibility, performance, recovery and dependency evidence into a release certificate after the outstanding runs.
+
+## Production remediation assignments (2026-12-03)
+
+See [remediation plan](remediation/REMEDIATION_PLAN.md) for exclusive worktree/file ownership, dependencies and acceptance. Data, ML, Rust runtime/API, frontend, release, and independent QA/security agents are active; lead owns worker supervision and integration. Original audit preserved. Closure requires original fault scenarios and independent evidence.
