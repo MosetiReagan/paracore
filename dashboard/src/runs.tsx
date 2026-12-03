@@ -164,10 +164,11 @@ function renderMetricValue(value: Json) {
   return JSON.stringify(value);
 }
 
-export function JobDetails({ api, initial, onChange, resumable }: {
+export function JobDetails({ api, initial, onChange, onUpdate, resumable }: {
   api: Api;
   initial: Job;
   onChange: () => void;
+  onUpdate?: (job: Job) => void;
   resumable: boolean;
 }) {
   const fetchJob = useCallback((signal: AbortSignal) => api.job(initial.id, signal), [api, initial.id]);
@@ -175,6 +176,7 @@ export function JobDetails({ api, initial, onChange, resumable }: {
   const [actionRecord, setActionRecord] = useState<Job>();
   const job = [initial, record.value, actionRecord].filter((item): item is Job => !!item)
     .reduce((latest, item) => item.updated_at >= latest.updated_at ? item : latest);
+  useEffect(() => { onUpdate?.(job); }, [job, onUpdate]);
   const feed = useJobEvents(api, job.id, job.state);
   const [action, setAction] = useState<'cancel' | 'resume' | ''>('');
   const [message, setMessage] = useState('');

@@ -113,6 +113,11 @@ class Browser:
             "?.querySelector('.status')?.textContent.trim()===" + json.dumps(expected),
             timeout,
         )
+        self.wait(
+            label + " history matches details",
+            "document.querySelector('tr.selected-row .status')?.textContent.trim()==="
+            + json.dumps(expected),
+        )
         print(
             "RECORDED JOB",
             self.js("document.querySelector('.job-actions')?.closest('section')?.innerText"),
@@ -136,6 +141,7 @@ def main() -> None:
     args.evidence.mkdir(parents=True, exist_ok=True)
     browser = Browser(args.session)
     browser.command("--headed", "open", args.url)
+    browser.command("set", "viewport", "1440", "1000")
     browser.text("Connect to Local AI")
     for valid, token in (
         (False, "invalid-remediation-test"),

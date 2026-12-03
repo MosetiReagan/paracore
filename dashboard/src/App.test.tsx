@@ -194,6 +194,26 @@ describe('Remediation workflows', () => {
     expect(within(panel).queryByText('Run queued for recovery.')).toBeNull();
     expect(within(panel).queryByRole('button', { name: 'Resume from checkpoint' })).toBeNull();
     expect(within(panel).getByRole('button', { name: 'Cancel job' })).toBeTruthy();
+    const history = screen.getByRole('heading', { name: 'Experiment history' }).closest('section')!;
+    await within(history).findByText('running');
+    expect(within(history).queryByText('interrupted')).toBeNull();
+  });
+
+  it('keeps experiment history consistent with a newer selected-job response when the project list lags', async () => {
+    const finished: Job = { ...stopped, state: 'succeeded', updated_at: '2026-12-03T16:01:00.000Z' };
+    const fetch = server({ jobs: [{ ...stopped, state: 'running' }], respond: (url) => url === '/jobs/job-recover'
+      ? Response.json(finished) : undefined });
+    const user = await connect();
+    await screen.findByRole('heading', { name: 'Overview' });
+    await user.click(within(screen.getByRole('navigation', { name: 'Workbench' })).getByRole('button', { name: 'Experiments' }));
+    const details = screen.getByRole('heading', { name: 'Train model' }).closest('section')!;
+    await within(details).findByText('succeeded');
+    const history = screen.getByRole('heading', { name: 'Experiment history' }).closest('section')!;
+    await within(history).findByText('succeeded');
+    expect(within(history).queryByText('running')).toBeNull();
+    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url === `${routeBase}${projectRoute}/jobs`).length).toBeGreaterThan(1), { timeout: 4000 });
+    expect(within(history).getByText('succeeded')).toBeTruthy();
+    expect(within(history).queryByText('running')).toBeNull();
   });
 });
 

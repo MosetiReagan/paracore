@@ -1,0 +1,899 @@
+
+> @local-ai/dashboard@0.1.0 test
+> vitest run --reporter=verbose -t keeps experiment history|already-running duplicate
+
+
+ RUN  v4.1.12 /home/boxd/local_ai-remediation-frontend/dashboard
+
+ ↓ src/reliability.test.tsx > Request reliability > submits once for overlapping submit events and clears stale confirmation when inputs change
+ ↓ src/reliability.test.tsx > Request reliability > uses one idempotency key when retrying an uncertain upload and a new key for a new selection
+ ↓ src/reliability.test.tsx > Request reliability > shows backpressure reasons and allows retry without a false success message
+ ↓ src/App.test.tsx > Remediation workflows > submits a pinned baseline comparison and shows a failed quality check on a completed evaluation
+ ↓ src/App.test.tsx > Remediation workflows > keeps a rejected resume stopped and displays its capacity explanation
+ ↓ src/App.test.tsx > Remediation workflows > offers both GGUF runtime files with the supported CPU launch command
+ × src/App.test.tsx > Remediation workflows > reflects an already-running duplicate resume response without claiming it is queued 1611ms
+   → Unable to find an element with the text: running. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mExperiment history[0m
+    [36m</h2>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"table-scroll"[39m
+    [36m>[39m
+      [36m<table>[39m
+        [36m<thead>[39m
+          [36m<tr>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mOperation[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mStatus[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mUpdated[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mCPU threads[0m
+            [36m</th>[39m
+          [36m</tr>[39m
+        [36m</thead>[39m
+        [36m<tbody>[39m
+          [36m<tr[39m
+            [33mclass[39m=[32m"selected-row"[39m
+          [36m>[39m
+            [36m<td>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"text-button job-link"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mTrain model[0m
+                [36m</span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-arrow-up-right"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 7h10v10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 17 17 7"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<small>[39m
+                  [36m<code>[39m
+                    [0mruns/training[0m
+                  [36m</code>[39m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"status status-interrupted"[39m
+              [36m>[39m
+                [0minterrupted[0m
+              [36m</span>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<time[39m
+                [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+              [36m>[39m
+                [0mDec 3, 2026, 4:00 PM[0m
+              [36m</time>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [0m2[0m
+            [36m</td>[39m
+          [36m</tr>[39m
+        [36m</tbody>[39m
+      [36m</table>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</section>[39m
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mExperiment history[0m
+    [36m</h2>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"table-scroll"[39m
+    [36m>[39m
+      [36m<table>[39m
+        [36m<thead>[39m
+          [36m<tr>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mOperation[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mStatus[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mUpdated[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mCPU threads[0m
+            [36m</th>[39m
+          [36m</tr>[39m
+        [36m</thead>[39m
+        [36m<tbody>[39m
+          [36m<tr[39m
+            [33mclass[39m=[32m"selected-row"[39m
+          [36m>[39m
+            [36m<td>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"text-button job-link"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mTrain model[0m
+                [36m</span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-arrow-up-right"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 7h10v10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 17 17 7"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<small>[39m
+                  [36m<code>[39m
+                    [0mruns/training[0m
+                  [36m</code>[39m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"status status-interrupted"[39m
+              [36m>[39m
+                [0minterrupted[0m
+              [36m</span>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<time[39m
+                [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+              [36m>[39m
+                [0mDec 3, 2026, 4:00 PM[0m
+              [36m</time>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [0m2[0m
+            [36m</td>[39m
+          [36m</tr>[39m
+        [36m</tbody>[39m
+      [36m</table>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</section>[39m
+ × src/App.test.tsx > Remediation workflows > keeps experiment history consistent with a newer selected-job response when the project list lags 1180ms
+   → Unable to find an element with the text: succeeded. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mExperiment history[0m
+    [36m</h2>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"table-scroll"[39m
+    [36m>[39m
+      [36m<table>[39m
+        [36m<thead>[39m
+          [36m<tr>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mOperation[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mStatus[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mUpdated[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mCPU threads[0m
+            [36m</th>[39m
+          [36m</tr>[39m
+        [36m</thead>[39m
+        [36m<tbody>[39m
+          [36m<tr[39m
+            [33mclass[39m=[32m"selected-row"[39m
+          [36m>[39m
+            [36m<td>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"text-button job-link"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mTrain model[0m
+                [36m</span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-arrow-up-right"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 7h10v10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 17 17 7"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<small>[39m
+                  [36m<code>[39m
+                    [0mruns/training[0m
+                  [36m</code>[39m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"status status-running"[39m
+              [36m>[39m
+                [0mrunning[0m
+              [36m</span>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<time[39m
+                [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+              [36m>[39m
+                [0mDec 3, 2026, 4:00 PM[0m
+              [36m</time>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [0m2[0m
+            [36m</td>[39m
+          [36m</tr>[39m
+        [36m</tbody>[39m
+      [36m</table>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</section>[39m
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mExperiment history[0m
+    [36m</h2>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"table-scroll"[39m
+    [36m>[39m
+      [36m<table>[39m
+        [36m<thead>[39m
+          [36m<tr>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mOperation[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mStatus[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mUpdated[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mCPU threads[0m
+            [36m</th>[39m
+          [36m</tr>[39m
+        [36m</thead>[39m
+        [36m<tbody>[39m
+          [36m<tr[39m
+            [33mclass[39m=[32m"selected-row"[39m
+          [36m>[39m
+            [36m<td>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"text-button job-link"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mTrain model[0m
+                [36m</span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-arrow-up-right"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 7h10v10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 17 17 7"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<small>[39m
+                  [36m<code>[39m
+                    [0mruns/training[0m
+                  [36m</code>[39m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"status status-running"[39m
+              [36m>[39m
+                [0mrunning[0m
+              [36m</span>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<time[39m
+                [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+              [36m>[39m
+                [0mDec 3, 2026, 4:00 PM[0m
+              [36m</time>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [0m2[0m
+            [36m</td>[39m
+          [36m</tr>[39m
+        [36m</tbody>[39m
+      [36m</table>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</section>[39m
+ ↓ src/App.test.tsx > Workbench API integration > rejects an invalid bearer token and keeps the session token out of browser storage
+ ↓ src/App.test.tsx > Workbench API integration > creates a project, uploads a source as bytes, and prepares a dataset in that project
+ ↓ src/App.test.tsx > Workbench API integration > submits a LoRA job and navigates to experiment monitoring
+ ↓ src/App.test.tsx > Workbench API integration > resumes a stopped training job with an available checkpoint
+ ↓ src/App.test.tsx > Workbench API integration > registers a deployment, toggles its availability, and submits inference to an enabled target
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/App.test.tsx > Remediation workflows > reflects an already-running duplicate resume response without claiming it is queued
+TestingLibraryElementError: Unable to find an element with the text: running. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mExperiment history[0m
+    [36m</h2>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"table-scroll"[39m
+    [36m>[39m
+      [36m<table>[39m
+        [36m<thead>[39m
+          [36m<tr>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mOperation[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mStatus[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mUpdated[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mCPU threads[0m
+            [36m</th>[39m
+          [36m</tr>[39m
+        [36m</thead>[39m
+        [36m<tbody>[39m
+          [36m<tr[39m
+            [33mclass[39m=[32m"selected-row"[39m
+          [36m>[39m
+            [36m<td>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"text-button job-link"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mTrain model[0m
+                [36m</span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-arrow-up-right"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 7h10v10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 17 17 7"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<small>[39m
+                  [36m<code>[39m
+                    [0mruns/training[0m
+                  [36m</code>[39m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"status status-interrupted"[39m
+              [36m>[39m
+                [0minterrupted[0m
+              [36m</span>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<time[39m
+                [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+              [36m>[39m
+                [0mDec 3, 2026, 4:00 PM[0m
+              [36m</time>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [0m2[0m
+            [36m</td>[39m
+          [36m</tr>[39m
+        [36m</tbody>[39m
+      [36m</table>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</section>[39m
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mExperiment history[0m
+    [36m</h2>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"table-scroll"[39m
+    [36m>[39m
+      [36m<table>[39m
+        [36m<thead>[39m
+          [36m<tr>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mOperation[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mStatus[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mUpdated[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mCPU threads[0m
+            [36m</th>[39m
+          [36m</tr>[39m
+        [36m</thead>[39m
+        [36m<tbody>[39m
+          [36m<tr[39m
+            [33mclass[39m=[32m"selected-row"[39m
+          [36m>[39m
+            [36m<td>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"text-button job-link"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mTrain model[0m
+                [36m</span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-arrow-up-right"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 7h10v10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 17 17 7"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<small>[39m
+                  [36m<code>[39m
+                    [0mruns/training[0m
+                  [36m</code>[39m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"status status-interrupted"[39m
+              [36m>[39m
+                [0minterrupted[0m
+              [36m</span>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<time[39m
+                [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+              [36m>[39m
+                [0mDec 3, 2026, 4:00 PM[0m
+              [36m</time>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [0m2[0m
+            [36m</td>[39m
+          [36m</tr>[39m
+        [36m</tbody>[39m
+      [36m</table>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</section>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/App.test.tsx:198:27
+    196|     expect(within(panel).getByRole('button', { name: 'Cancel job' })).…
+    197|     const history = screen.getByRole('heading', { name: 'Experiment hi…
+    198|     await within(history).findByText('running');
+       |                           ^
+    199|     expect(within(history).queryByText('interrupted')).toBeNull();
+    200|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/App.test.tsx > Remediation workflows > keeps experiment history consistent with a newer selected-job response when the project list lags
+TestingLibraryElementError: Unable to find an element with the text: succeeded. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mExperiment history[0m
+    [36m</h2>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"table-scroll"[39m
+    [36m>[39m
+      [36m<table>[39m
+        [36m<thead>[39m
+          [36m<tr>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mOperation[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mStatus[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mUpdated[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mCPU threads[0m
+            [36m</th>[39m
+          [36m</tr>[39m
+        [36m</thead>[39m
+        [36m<tbody>[39m
+          [36m<tr[39m
+            [33mclass[39m=[32m"selected-row"[39m
+          [36m>[39m
+            [36m<td>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"text-button job-link"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mTrain model[0m
+                [36m</span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-arrow-up-right"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 7h10v10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 17 17 7"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<small>[39m
+                  [36m<code>[39m
+                    [0mruns/training[0m
+                  [36m</code>[39m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"status status-running"[39m
+              [36m>[39m
+                [0mrunning[0m
+              [36m</span>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<time[39m
+                [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+              [36m>[39m
+                [0mDec 3, 2026, 4:00 PM[0m
+              [36m</time>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [0m2[0m
+            [36m</td>[39m
+          [36m</tr>[39m
+        [36m</tbody>[39m
+      [36m</table>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</section>[39m
+
+Ignored nodes: comments, script, style
+[36m<section[39m
+  [33mclass[39m=[32m"panel"[39m
+[36m>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-header"[39m
+  [36m>[39m
+    [36m<h2>[39m
+      [0mExperiment history[0m
+    [36m</h2>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"panel-content"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"table-scroll"[39m
+    [36m>[39m
+      [36m<table>[39m
+        [36m<thead>[39m
+          [36m<tr>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mOperation[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mStatus[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mUpdated[0m
+            [36m</th>[39m
+            [36m<th[39m
+              [33mscope[39m=[32m"col"[39m
+            [36m>[39m
+              [0mCPU threads[0m
+            [36m</th>[39m
+          [36m</tr>[39m
+        [36m</thead>[39m
+        [36m<tbody>[39m
+          [36m<tr[39m
+            [33mclass[39m=[32m"selected-row"[39m
+          [36m>[39m
+            [36m<td>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"text-button job-link"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<span>[39m
+                  [0mTrain model[0m
+                [36m</span>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-arrow-up-right"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 7h10v10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 17 17 7"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [36m<small>[39m
+                  [36m<code>[39m
+                    [0mruns/training[0m
+                  [36m</code>[39m
+                [36m</small>[39m
+              [36m</button>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"status status-running"[39m
+              [36m>[39m
+                [0mrunning[0m
+              [36m</span>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [36m<time[39m
+                [33mdatetime[39m=[32m"2026-12-03T16:00:00.000Z"[39m
+              [36m>[39m
+                [0mDec 3, 2026, 4:00 PM[0m
+              [36m</time>[39m
+            [36m</td>[39m
+            [36m<td>[39m
+              [0m2[0m
+            [36m</td>[39m
+          [36m</tr>[39m
+        [36m</tbody>[39m
+      [36m</table>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</section>[39m
+ ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ node_modules/@testing-library/dom/dist/query-helpers.js:86:33
+ ❯ src/App.test.tsx:212:27
+    210|     await within(details).findByText('succeeded');
+    211|     const history = screen.getByRole('heading', { name: 'Experiment hi…
+    212|     await within(history).findByText('succeeded');
+       |                           ^
+    213|     expect(within(history).queryByText('running')).toBeNull();
+    214|     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 1 skipped (2)
+      Tests  2 failed | 11 skipped (13)
+   Start at  19:39:12
+   Duration  3.68s (transform 209ms, setup 0ms, import 596ms, tests 2.79s, environment 791ms)
+

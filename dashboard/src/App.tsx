@@ -179,20 +179,46 @@ function ProjectView({ api, project, view, hardware, settings, navigate, selecte
   selected?: string;
   setSelected: (id: string) => void;
 }) {
-  const loadJobs = useCallback((signal: AbortSignal) => api.jobs(project.id, signal), [api, project.id]);
+  // Detail and action responses can be newer than the project-list snapshot.
+  const [observedJobs, setObservedJobs] = useState<Record<string, Job>>({});
+  const observeJob = useCallback((job: Job) => {
+    setObservedJobs((current) => {
+      const previous = current[job.id];
+      if (previous === job || (previous && previous.updated_at > job.updated_at)) return current;
+      return { ...current, [job.id]: job };
+    });
+  }, []);
+  const loadJobs = useCallback(async (signal: AbortSignal) => {
+    const next = await api.jobs(project.id, signal);
+    if (!signal.aborted) setObservedJobs((current) => {
+      const remaining = { ...current };
+      let changed = false;
+      for (const job of next) {
+        if (remaining[job.id] && job.updated_at >= remaining[job.id].updated_at) {
+          delete remaining[job.id];
+          changed = true;
+        }
+      }
+      return changed ? remaining : current;
+    });
+    return next;
+  }, [api, project.id]);
   const loadArtifacts = useCallback((signal: AbortSignal) => api.artifacts(project.id, signal), [api, project.id]);
-  const [submitted, setSubmitted] = useState<Job>();
   const jobs = usePolling(loadJobs, 2400);
   const artifacts = usePolling(loadArtifacts, 4500);
-  const pending = submitted && !jobs.value?.some((job) => job.id === submitted.id) ? [submitted] : [];
-  const ordered = [...pending, ...(jobs.value ?? [])].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const records = new Map((jobs.value ?? []).map((job) => [job.id, job]));
+  for (const job of Object.values(observedJobs)) {
+    const listed = records.get(job.id);
+    if (!listed || job.updated_at > listed.updated_at) records.set(job.id, job);
+  }
+  const ordered = [...records.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const selectedJob = ordered.find((job) => job.id === selected) ?? ordered[0];
   const openJob = (job: Job) => {
     setSelected(job.id);
     navigate('runs');
   };
   const submittedJob = (job: Job) => {
-    setSubmitted(job);
+    observeJob(job);
     jobs.refresh();
     openJob(job);
   };
@@ -224,7 +250,7 @@ function ProjectView({ api, project, view, hardware, settings, navigate, selecte
       <Panel title="Experiment history">
         <RunTable jobs={ordered} selected={selectedJob?.id} onSelect={openJob} />
       </Panel>
-      {selectedJob && <JobDetails key={selectedJob.id} api={api} initial={selectedJob} onChange={update} resumable={!!resumable} />}
+      {selectedJob && <JobDetails key={selectedJob.id} api={api} initial={selectedJob} onChange={update} onUpdate={observeJob} resumable={!!resumable} />}
     </>; break;
     default: content = <>
       <HostCards hardware={hardware} active={jobs.value ? ordered.filter(isActive).length : undefined} />
