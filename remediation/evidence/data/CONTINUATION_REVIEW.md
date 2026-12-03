@@ -52,3 +52,33 @@ self-observation and passes the original progress-phase assertion unchanged.
 The lead's independent reviewer will retest the new race after integration.
 No native platform or complete-release certification is inferred from these
 subsystem results.
+
+## Exact original CLI retest
+
+After source commit `891dc6c8e04c485daa4f9f0b5b9c7a347548735d`, the unchanged
+`verify_original_data.py` harness passed using the lead's integrated Rust binary
+(`b9e0b48`, SHA-256
+`511d22f8963f0d21d6794d03a3756fef8271bf46da51d5d8ad33b400c099faaa`)
+and this data worktree's installed Python worker:
+
+```sh
+uv run --locked python remediation/evidence/data/verify_original_data.py \
+  --binary /home/boxd/local_ai/target/debug/local-ai \
+  --python /home/boxd/local_ai-remediation-data/.venv/bin/python \
+  --scratch /home/boxd/.cache/local-ai-data-continuation
+```
+
+`continuation-original-cli.log` records the original 95-token truncation rejection
+and untruncated control, refreshed forged-count rejection, four ingestion formats,
+byte reproducibility, same-output publication race and the original SIGINT after
+10,000 records. Rust automatically removed the abandoned SQLite spool and journal.
+The 82,000-record, 16,154,000-byte path finished in 8.47 seconds; this is a single
+fixture execution, not a certified performance benchmark.
+
+Independent reviewer feedback clarified heterogeneous request limits: the writer
+enforces its explicitly selected `max_spool_bytes` against current aggregate raw
+usage. A later explicit increase is allowed; earlier read-only packers do not
+establish an immutable project cap. The dataset contract now states this and
+recommends consistent request limits when maintaining one shared ceiling. All
+post-admission SQLite mutations, including split assignment and its commit, finish
+before writer release; subsequent sampling and document iteration are SELECTs.
