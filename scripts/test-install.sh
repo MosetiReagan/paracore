@@ -37,6 +37,10 @@ env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" doctor
 
 workspace="$LOCAL_AI_INSTALL_ROOT/workspace"
 mkdir -- "$workspace"
+env -u LOCAL_AI_PYTHON "$command" run create_model --workspace "$workspace" --spec - <<'JSON'
+{"output":"models/test","seed":17,"config":{"vocab_size":260,"block_size":16,"d_model":16,"n_heads":2,"n_layers":1,"d_ff":32,"dropout":0.0}}
+JSON
+[[ -f $workspace/models/test/model.safetensors ]]
 printf '%s\n' 'keep this project' > "$workspace/project.txt"
 
 broken="$stage/broken-release"
@@ -58,4 +62,4 @@ env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" rollback
 env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" uninstall
 [[ ! -e $command && ! -L $command && ! -e $manager && ! -L $manager ]]
 [[ ! -e $old_release && ! -e $new_release ]]
-[[ $(<"$workspace/project.txt") == 'keep this project' ]]
+[[ $(<"$workspace/project.txt") == 'keep this project' && -f $workspace/models/test/model.safetensors ]]

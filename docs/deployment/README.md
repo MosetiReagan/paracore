@@ -4,7 +4,7 @@ The source package builds the Rust runtime and dashboard on the target machine, 
 
 ## Dependencies
 
-Use a regular deployment account with Rustup, uv 0.13.7 and Node.js 22 or later with npm. The installer uses Rust 1.100.1 and asks uv for Python 3.12. uv can install that interpreter if your distribution ships a different version. Initial installation downloads locked dependencies and any missing toolchains.
+Use a regular deployment account with Rustup, uv 0.13.7 and npm with Node.js 22.13 or later in the 22 series, or with Node.js 24 or later. The installer uses Rust 1.100.1 and asks uv for Python 3.12. uv can install that interpreter if your distribution ships a different version. Initial installation downloads locked dependencies and any missing toolchains.
 
 On Ubuntu or Debian, install the build and file utilities:
 

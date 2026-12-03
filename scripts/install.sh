@@ -251,9 +251,10 @@ install_release() {
         command -v "$dependency" >/dev/null || fail "missing required command: $dependency"
     done
     if [[ $dashboard == yes ]]; then
-        command -v npm >/dev/null || fail "Node.js 22 or later with npm is required to build the dashboard"
-        node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)' ||
-            fail "Node.js 22 or later is required to build the dashboard"
+        command -v npm >/dev/null || fail "npm is required to build the dashboard"
+        node -e 'const [major, minor] = process.versions.node.split(".").map(Number);
+                 if (!(major >= 24 || (major === 22 && minor >= 13))) process.exit(1)' ||
+            fail "the dashboard requires Node.js 22.13+ in the 22 series or Node.js 24+"
     fi
 
     lock_layout
@@ -280,6 +281,7 @@ install_release() {
     printf '%s\n' local-ai-release-v1 > "$pending_release/.managed"
     (
         cd -- "$build_source"
+        unset RUSTUP_TOOLCHAIN
         rustup toolchain install --profile minimal --component rustfmt --component clippy
         cargo build --release --locked --package local-ai --target-dir "$target_dir"
         UV_PROJECT_ENVIRONMENT="$pending_release/venv" uv sync --locked --no-dev --no-editable --python 3.12
@@ -291,7 +293,7 @@ install_release() {
     if [[ $dashboard == yes ]]; then
         (
             cd -- "$build_source/dashboard"
-            npm ci
+            npm ci --engine-strict
             npm run build
         )
         cp -a -- "$build_source/dashboard/dist" "$pending_release/dashboard"

@@ -1,6 +1,6 @@
 # Contributing
 
-On Linux x86-64 or ARM64, install Rustup, uv 0.13.7, a C toolchain and Node.js 22 or later. Rustup reads the pinned version and components from `rust-toolchain.toml`. uv can install Python 3.12 if the host does not provide it. Install PostgreSQL when running the management API. Keep generated datasets, weights, credentials and virtual environments outside Git.
+On Linux x86-64 or ARM64, install Rustup, uv 0.13.7, a C toolchain and Node.js 22.13 or later in the 22 series, or Node.js 24 or later. Rustup reads the pinned version and components from `rust-toolchain.toml`. uv can install Python 3.12 if the host does not provide it. Install PostgreSQL when running the management API. Keep generated datasets, weights, credentials and virtual environments outside Git.
 
 ## Runtime
 
