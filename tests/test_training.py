@@ -76,7 +76,8 @@ def test_cpu_training_changes_parameters_and_emits_real_loss(tmp_path):
     assert result["step"] == len(events) == 3
     assert result["examples"] == 18 and result["tokens"] > 0
     assert all(0 < event["loss"] < 20 for event in events)
-    assert result["tokens_per_second"] > 0 and result["peak_rss_bytes"] > 0
+    assert result["tokens_per_second"] > 0
+    assert result["peak_rss_bytes"] >= result["average_rss_bytes"] > 0
     assert any(
         not torch.equal(input_value, trained.state_dict()[key])
         for key, input_value in old.state_dict().items()

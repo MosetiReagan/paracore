@@ -203,9 +203,10 @@ def _update(
     state.loss = loss_sum / target_count
     elapsed = time.monotonic() - started
     state.seconds += elapsed
-    state.rss_byte_seconds += rss_bytes() * elapsed
+    resident = rss_bytes()
+    state.rss_byte_seconds += resident * elapsed
     state.cpu_seconds += time.process_time() - cpu_started
-    state.peak_rss_bytes = max(peak_rss_bytes(), state.peak_rss_bytes)
+    state.peak_rss_bytes = max(peak_rss_bytes(), resident, state.peak_rss_bytes)
 
 
 def _metrics(state: TrainingState, steps: int) -> dict:
