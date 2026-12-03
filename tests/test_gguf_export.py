@@ -1,0 +1,205 @@
+"""Verify the GGUF tensor layout and, when installed, llama.cpp interoperability."""
+
+import json
+import os
+import socket
+import subprocess
+import time
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+import gguf
+import numpy as np
+import pytest
+import torch
+from local_ai_worker.gguf_export import write_gguf
+from local_ai_worker.model import Decoder, ModelConfig
+from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
+
+
+def export_fixture(tmp_path, vocab_size=300, *, prefix_space=False):
+    tokenizer = Tokenizer(models.BPE(unk_token="<unk>"))
+    tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=prefix_space)
+    tokenizer.decoder = decoders.ByteLevel()
+    alphabet = sorted(pre_tokenizers.ByteLevel.alphabet())
+    tokenizer.train_from_iterator(
+        [" hello there! 世界", "we'll see naïve café ☃", "one\n two  three"] * 4,
+        trainer=trainers.BpeTrainer(
+            vocab_size=vocab_size,
+            limit_alphabet=min(len(alphabet), vocab_size - 4),
+            initial_alphabet=alphabet[: vocab_size - 4],
+            special_tokens=["<pad>", "<bos>", "<eos>", "<unk>"],
+            show_progress=False,
+        ),
+    )
+    tokenizer.encode_special_tokens = True
+    tokenizer_path = tmp_path / "tokenizer.json"
+    tokenizer.save(str(tokenizer_path))
+    torch.manual_seed(921)
+    model = Decoder(
+        ModelConfig(
+            vocab_size=tokenizer.get_vocab_size(),
+            block_size=32,
+            d_model=48,
+            n_heads=4,
+            n_layers=2,
+            d_ff=96,
+        )
+    ).eval()
+    return model, tokenizer, tokenizer_path
+
+
+@pytest.mark.parametrize("vocab_size", [260, 300])
+def test_exports_vocab_and_f32_weights_in_gguf_layout(tmp_path, vocab_size):
+    model, tokenizer, tokenizer_path = export_fixture(tmp_path, vocab_size)
+    output = tmp_path / "model.gguf"
+    write_gguf(model, tokenizer_path, output)
+    reader = gguf.GGUFReader(output)
+    assert reader.get_field("general.architecture").contents() == "gpt2"
+    assert reader.get_field("gpt2.context_length").contents() == model.config.block_size
+    assert reader.get_field("gpt2.attention.head_count").contents() == model.config.n_heads
+    assert reader.get_field("gpt2.attention.layer_norm_epsilon").contents() == pytest.approx(
+        model.norm.eps
+    )
+    token_strings = reader.get_field("tokenizer.ggml.tokens").contents()
+    assert token_strings == sorted(tokenizer.get_vocab(), key=tokenizer.token_to_id)
+    merges = reader.get_field("tokenizer.ggml.merges").contents()
+    expected_merges = json.loads(tokenizer.to_str())["model"]["merges"]
+    assert merges == [" ".join(pair) for pair in expected_merges]
+    assert bool(merges) == (vocab_size > 260)
+    for key, token in (
+        (gguf.Keys.Tokenizer.PAD_ID, "<pad>"),
+        (gguf.Keys.Tokenizer.BOS_ID, "<bos>"),
+        (gguf.Keys.Tokenizer.EOS_ID, "<eos>"),
+        (gguf.Keys.Tokenizer.UNK_ID, "<unk>"),
+    ):
+        assert reader.get_field(key).contents() == tokenizer.token_to_id(token)
+    tensors = {tensor.name: tensor for tensor in reader.tensors}
+    assert len(tensors) == len(model.state_dict())
+    assert all(tensor.tensor_type is gguf.GGMLQuantizationType.F32 for tensor in tensors.values())
+    for gguf_name, parameter in (
+        ("token_embd.weight", model.tokens.weight),
+        ("position_embd.weight", model.positions.weight),
+        ("blk.1.attn_qkv.weight", model.blocks[1].qkv.weight),
+        ("blk.1.ffn_down.weight", model.blocks[1].ffn_out.weight),
+        ("output.weight", model.lm_head.weight),
+    ):
+        np.testing.assert_array_equal(tensors[gguf_name].data, parameter.detach().numpy())
+
+
+def test_rejects_incompatible_tokenization_before_writing(tmp_path):
+    model, _, tokenizer_path = export_fixture(tmp_path, vocab_size=250)
+    output = tmp_path / "model.gguf"
+    with pytest.raises(ValueError, match="full byte alphabet"):
+        write_gguf(model, tokenizer_path, output)
+    assert not output.exists()
+
+    model, _, tokenizer_path = export_fixture(tmp_path, prefix_space=True)
+    with pytest.raises(ValueError, match="ByteLevel BPE tokenizer"):
+        write_gguf(model, tokenizer_path, output)
+    assert not output.exists()
+
+
+def post_json(url, payload):
+    request = Request(
+        url,
+        json.dumps(payload).encode(),
+        {"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urlopen(request, timeout=10) as response:
+        return json.load(response)
+
+
+@pytest.mark.parametrize("vocab_size", [260, 300])
+def test_llama_server_tokenization_and_next_token_probabilities(tmp_path, vocab_size):
+    if not (executable := os.getenv("LOCAL_AI_LLAMA_SERVER")):
+        pytest.skip("set LOCAL_AI_LLAMA_SERVER to a llama-server binary")
+    model, tokenizer, tokenizer_path = export_fixture(tmp_path, vocab_size)
+    output = tmp_path / "model.gguf"
+    write_gguf(model, tokenizer_path, output)
+
+    with socket.socket(socket.AF_INET) as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    log_path = tmp_path / "llama-server.log"
+    with log_path.open("wb") as output_log:
+        server = subprocess.Popen(
+            [
+                str(Path(executable).resolve(strict=True)),
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+                "--model",
+                str(output),
+                "--ctx-size",
+                str(model.config.block_size),
+                "--threads",
+                "1",
+                "--parallel",
+                "1",
+                "--n-gpu-layers",
+                "0",
+                "--cache-type-k",
+                "f32",
+                "--cache-type-v",
+                "f32",
+                "--no-warmup",
+            ],
+            stdout=output_log,
+            stderr=subprocess.STDOUT,
+        )
+    try:
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and server.poll() is None:
+            try:
+                with urlopen(f"{url}/health", timeout=1) as response:
+                    if json.load(response)["status"] == "ok":
+                        break
+            except (URLError, TimeoutError):
+                time.sleep(0.05)
+        else:
+            pytest.fail(f"llama-server did not become healthy:\n{log_path.read_text()}")
+
+        for prompt in (
+            " hello there!",
+            "we'll see naïve café ☃",
+            " one\n two  three ",
+            "<eos> 世界",
+        ):
+            tokens = tokenizer.encode(prompt, add_special_tokens=False).ids
+            assert (
+                post_json(
+                    f"{url}/tokenize",
+                    {"content": prompt, "add_special": False, "parse_special": False},
+                )["tokens"]
+                == tokens
+            )
+            with torch.inference_mode():
+                expected = model(torch.tensor([tokens]))[0, -1].log_softmax(dim=-1)
+            completion = post_json(
+                f"{url}/completion",
+                {
+                    "prompt": tokens,
+                    "n_predict": 1,
+                    "n_probs": model.config.vocab_size,
+                    "temperature": -1.0,
+                    "cache_prompt": False,
+                    "return_tokens": True,
+                },
+            )
+            assert completion["tokens"] == [int(expected.argmax())]
+            entries = completion["completion_probabilities"][0]["top_logprobs"]
+            actual = [entry["logprob"] for entry in sorted(entries, key=lambda entry: entry["id"])]
+            assert len(actual) == model.config.vocab_size
+            np.testing.assert_allclose(actual, expected.numpy(), atol=2e-4, rtol=0)
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait(timeout=5)
