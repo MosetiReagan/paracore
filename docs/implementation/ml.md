@@ -53,3 +53,24 @@ The worker selects the latest verified checkpoint. If a newer checkpoint is corr
 it reports the rejected path, quarantines it and resumes from the latest valid one.
 If a run has no checkpoint yet, resume starts from the original initialization.
 Checkpoint recovery is deterministic for the tested CPU and software configuration.
+
+## Fine-tuning and LoRA
+
+Set train `mode` to `continued` to extend pretraining on new text, or `full`
+to adapt the full set of model weights on a target text corpus. Both start from
+the required `model` and apply the causal language-model objective to packed
+targets. Use `prepare_dataset` with the base artifact's `tokenizer.json` for
+new data. The worker enforces identical tokenizer file checksums when the base
+model includes its tokenizer.
+
+Set `mode: "lora"` to freeze the base parameters and train low-rank deltas on
+each attention block's QKV and output projections. `lora_rank` and
+`lora_alpha` default to 4 and 8. The result includes the adapter path
+`output/adapter`, its original base model path and the number of trainable
+parameters. The adapter stores Safetensors, its tokenizer, tensor scaling and
+verified base-model file hashes.
+
+The `merge_adapter` operation takes `model`, `adapter` and `output` and
+publishes a regular model artifact using the adapter's tokenizer. The worker
+verifies the base identity and adapter tensors before merging each delta as
+`B @ A * alpha / rank`.

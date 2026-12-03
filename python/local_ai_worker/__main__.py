@@ -13,7 +13,7 @@ _OPERATIONS = {
     "verify_dataset": ("data", "verify"),
     "create_model": ("model", "create_model"),
     "train": ("training", "train"),
-    "merge_adapter": ("training", "merge_adapter"),
+    "merge_adapter": ("adapters", "merge_adapter"),
     "evaluate": ("operations", "evaluate"),
     "export_model": ("operations", "export"),
     "infer": ("operations", "infer"),

@@ -13,6 +13,7 @@ from torch import Tensor, optim
 from torch.nn import functional as F
 
 from . import checkpoints
+from .adapters import LoRAConfig, adapter_tensors, add_adapters, read_adapter, save_adapter
 from .batches import PackedDataset, open_dataset
 from .config import boolean, fields, integer, number
 from .model import (
@@ -106,13 +107,21 @@ def _compatible(config: ModelConfig, dataset: PackedDataset) -> None:
         raise ValueError("model vocabulary size or context is incompatible with dataset")
 
 
-def _admit_training(model: ModelConfig, dataset: PackedDataset, config: TrainingConfig) -> None:
+def _admit_training(
+    model: ModelConfig, dataset: PackedDataset, config: TrainingConfig, lora: LoRAConfig | None
+) -> None:
     tokens = config.batch_size * dataset.block_size
     layers = 1 if config.activation_checkpointing else model.n_layers
     logits_and_loss = 16 * tokens * model.vocab_size
     activations = 4 * tokens * (10 * model.d_model + 3 * model.d_ff) * layers
     attention = 4 * tokens * dataset.block_size * model.n_heads * layers
-    admit_model(model, multiplier=5, extra_bytes=logits_and_loss + activations + attention)
+    multiplier = 3 if lora else 5
+    adapter_bytes = 6 * model.n_layers * model.d_model * lora.rank * 20 if lora else 0
+    admit_model(
+        model,
+        multiplier=multiplier,
+        extra_bytes=logits_and_loss + activations + attention + adapter_bytes,
+    )
 
 
 def _schedule(optimizer: optim.Optimizer, config: TrainingConfig) -> optim.lr_scheduler.LambdaLR:
@@ -188,10 +197,13 @@ def train(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
     fields(
         spec,
         TrainingConfig.__dataclass_fields__.keys()
-        | {"dataset", "output", "config", "model", "mode", "resume"},
+        | {"dataset", "output", "config", "model", "mode", "resume", "lora_rank", "lora_alpha"},
     )
-    if spec.get("mode", "scratch") != "scratch":
-        raise ValueError("this training operation requires scratch mode")
+    mode = spec.get("mode", "scratch")
+    if mode not in ("scratch", "continued", "full", "lora"):
+        raise ValueError("training mode must be scratch, continued, full or lora")
+    if mode != "lora" and ({"lora_rank", "lora_alpha"} & spec.keys()):
+        raise ValueError("adapter settings require lora training mode")
     config = TrainingConfig.parse(spec)
     resume = boolean(spec, "resume")
     dataset = open_dataset(workspace, spec.get("dataset"))
@@ -199,6 +211,8 @@ def train(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
         raise ValueError("dataset has no training rows")
     output = workspace_path(workspace, spec.get("output"), must_exist=False)
     model_path = workspace_path(workspace, spec["model"]) if "model" in spec else None
+    if mode != "scratch" and model_path is None:
+        raise ValueError(f"{mode} training requires an initialized model")
     if model_path is not None and "config" in spec:
         raise ValueError("model and config are mutually exclusive")
     torch.manual_seed(config.seed)
@@ -207,12 +221,21 @@ def train(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
         verify_model(model_path) if model_path is not None else (_model_config(spec, dataset), None)
     )
     _compatible(model_config, dataset)
-    _admit_training(model_config, dataset, config)
+    if (
+        base is not None
+        and "tokenizer.json" in base["files"]
+        and base["files"]["tokenizer.json"] != sha256_file(dataset.tokenizer)
+    ):
+        raise ValueError("model tokenizer differs from the prepared dataset tokenizer")
+    lora = LoRAConfig.parse(spec, model_config.d_model) if mode == "lora" else None
+    _admit_training(model_config, dataset, config, lora)
     model = load_model(model_path) if model_path is not None else Decoder(model_config)
+    if lora is not None:
+        add_adapters(model, lora)
     model.train()
     model.activation_checkpointing = config.activation_checkpointing
     optimizer = optim.AdamW(
-        model.parameters(),
+        (parameter for parameter in model.parameters() if parameter.requires_grad),
         lr=config.learning_rate,
         weight_decay=config.weight_decay,
         foreach=False,
@@ -228,7 +251,8 @@ def train(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
         "base_model": {"path": spec.get("model"), "metadata": base},
         "config": asdict(config),
         "model_config": asdict(model_config),
-        "mode": "scratch",
+        "mode": mode,
+        "lora": asdict(lora) if lora is not None else None,
         "threads": torch.get_num_threads(),
         "torch_version": str(torch.__version__),
     }
@@ -249,6 +273,7 @@ def train(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
             config,
             resume,
             progress,
+            lambda: _publish_result(workspace, output, model, dataset, lora, base, model_path),
         )
 
 
@@ -262,6 +287,7 @@ def _run_training(
     config: TrainingConfig,
     resume: bool,
     progress: Callable[[dict], None],
+    publish: Callable[[], dict],
 ) -> dict:
     def relative(path: Path) -> str:
         return path.relative_to(workspace).as_posix()
@@ -311,20 +337,53 @@ def _run_training(
         progress(metrics)
     if current is None:
         raise RuntimeError("training ended without a committed checkpoint")
-    model_directory = workspace_path(output, "model", must_exist=False)
-    for abandoned in output.glob(".model-*"):
-        if abandoned.is_dir() and not abandoned.is_symlink():
-            shutil.rmtree(abandoned)
-    if model_directory.exists():
-        _verify_published_model(model, model_directory, dataset)
-    else:
-        with atomic_directory(model_directory) as staged:
-            save_model(model, staged, tokenizer=dataset.tokenizer)
     return {
         **_metrics(state, config.steps),
-        "model": relative(model_directory),
         "checkpoint": relative(current),
+        "trainable_parameters": sum(p.numel() for p in model.parameters() if p.requires_grad),
+        **publish(),
     }
+
+
+def _publish_result(
+    workspace: Path,
+    output: Path,
+    model: Decoder,
+    dataset: PackedDataset,
+    lora: LoRAConfig | None,
+    base: dict | None,
+    base_path: Path | None,
+) -> dict:
+    kind = "adapter" if lora is not None else "model"
+    path = workspace_path(output, kind, must_exist=False)
+    for abandoned in output.glob(f".{kind}-*"):
+        if abandoned.is_dir() and not abandoned.is_symlink():
+            shutil.rmtree(abandoned)
+    reference = path.relative_to(workspace).as_posix()
+    if lora is None:
+        if path.exists():
+            _verify_published_model(model, path, dataset)
+        else:
+            with atomic_directory(path) as staged:
+                save_model(model, staged, tokenizer=dataset.tokenizer)
+        return {"model": reference}
+
+    if base is None or base_path is None:
+        raise RuntimeError("adapter publication requires verified base model metadata")
+    if path.exists():
+        config, recorded = read_adapter(path, model, base)
+        expected = adapter_tensors(model)
+        if (
+            config != lora
+            or recorded.keys() != expected.keys()
+            or any(not torch.equal(tensor, expected[name]) for name, tensor in recorded.items())
+            or sha256_file(file_path(path, "tokenizer.json")) != sha256_file(dataset.tokenizer)
+        ):
+            raise ValueError("published adapter does not match the completed checkpoint")
+    else:
+        with atomic_directory(path) as staged:
+            save_adapter(model, staged, lora, base, dataset.tokenizer)
+    return {"model": base_path.relative_to(workspace).as_posix(), "adapter": reference}
 
 
 def _verify_published_model(model: Decoder, path: Path, dataset: PackedDataset) -> None:
