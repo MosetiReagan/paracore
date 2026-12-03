@@ -1,0 +1,23 @@
+{"binary_sha256": "ac5a5a8a3018bae55a3efce1d42f0b17e7d21e12fbff0466335f12ce55a5614c", "python": "/home/boxd/local_ai/.venv/bin/python", "utc": "2026-12-03T19:03:39Z"}
+{"operation": "prepare_dataset", "spec": {"sources": ["records.jsonl", "catalog.csv", "notes.txt", "archive.parquet"], "output": "sets/reference", "text_column": "body", "seed": 139, "min_chars": 2, "block_size": 9, "vocab_size": 384, "validation_fraction": 0.34}, "exit": 0}
+PASS original mixed-source cleaning and source counts remain exact
+PASS original failing document independently encodes to 95 tokens
+{"operation": "prepare_dataset", "spec": {"sources": ["reuse.txt"], "output": "sets/full", "validation_fraction": 0.0, "tokenizer": "sets/reference/tokenizer.json", "block_size": 8, "vocab_size": 16}, "exit": 0}
+PASS 95 content tokens survive every sequence boundary without truncation
+PASS compatible reuse preserves exact tokenizer bytes
+{"operation": "verify_dataset", "spec": {"dataset": "sets/full"}, "exit": 0}
+PASS dataset reload independently revalidates the full-content artifact
+{"operation": "prepare_dataset", "spec": {"sources": ["reuse.txt"], "output": "sets/trimmed", "validation_fraction": 0.0, "tokenizer": "truncated.json", "block_size": 8, "vocab_size": 16}, "exit": 0}
+Traceback (most recent call last):
+  File "/home/boxd/local_ai-remediation-review/tests/e2e/verify_remediation.py", line 497, in <module>
+    main()
+  File "/home/boxd/local_ai-remediation-review/tests/e2e/verify_remediation.py", line 486, in main
+    dataset_regressions(Cli(args, workspace))
+  File "/home/boxd/local_ai-remediation-review/tests/e2e/verify_remediation.py", line 172, in dataset_regressions
+    error = cli.execute(
+            ^^^^^^^^^^^^
+  File "/home/boxd/local_ai-remediation-review/tests/e2e/verify_remediation.py", line 77, in execute
+    check(process.returncode != 0, f"{operation} rejects incompatible input")
+  File "/home/boxd/local_ai-remediation-review/tests/e2e/verify_remediation.py", line 34, in check
+    raise AssertionError(message)
+AssertionError: prepare_dataset rejects incompatible input

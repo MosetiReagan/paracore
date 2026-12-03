@@ -1,0 +1,38 @@
+PASS world-readable token refuses startup
+PASS symbolic-link token refuses startup
+PASS non-loopback plaintext refused before socket bind
+PASS non-loopback opt-in requires both TLS files
+PASS GET /api/v1/hardware requires a bearer token
+PASS GET /api/v1/settings requires a bearer token
+PASS GET /api/v1/projects requires a bearer token
+PASS POST /api/v1/projects requires a bearer token
+PASS GET /api/v1/unknown requires a bearer token
+PASS invalid bearer rejected
+PASS validated HTTPS, valid bearer and no-store
+PASS HTTPS rejects certificate with an untrusted CA
+PASS create Audit Project A
+PASS create Audit Project B
+PASS both project IDs visible to the single operator token
+PASS unauthenticated upload denied
+PASS unsupported upload extension denied
+PASS configured 32768-byte upload limit enforced
+PASS ordinary TXT upload published
+PASS same-name upload cannot overwrite
+PASS unauthenticated download denied
+PASS auth download preserves bytes and forces browser attachment
+PASS other project namespace cannot resolve the first project's file
+PASS locally planted artifact symlink is rejected
+PASS locally planted symlink omitted from listing
+PASS project mutations recorded in real application audit log
+PASS successful source upload recorded once, rejected uploads add no success records
+PASS authentication denials have no corresponding event type in audit_log
+PASS real model factory job accepted
+PASS real model factory job succeeds
+PASS actual Python process has CPU thread settings and omits server secret variables
+PASS completed Python worker was reaped
+PASS queue, start and successful termination recorded in audit_log
+OBSERVED database audit-write fault: upload=500 artifact_get=200 retry=409 new_audit_rows=0
+PASS SIGTERM drains and exits cleanly
+PASS prior token invalid after restart and rotation
+PASS rotated token authenticated and PostgreSQL persisted projects
+PASS SIGTERM drains and exits cleanly

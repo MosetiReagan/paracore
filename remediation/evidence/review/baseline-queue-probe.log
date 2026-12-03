@@ -1,0 +1,3 @@
+{"real_worker": {"argv": ["/home/boxd/local_ai/.venv/bin/python", "-I", "-u", "-m", "local_ai_worker"], "thread_budget": 2, "no_new_privileges": "1", "same_uid": true, "private_process_group": true, "virtual_address_limit": [4294967296, 4294967296], "sentinel_and_database_env_absent": true, "checkpoint": "jobs/two-thread/checkpoints/step-00000005"}}
+{"oversize_new_submission": {"error": "Requested threads exceed the job limit"}, "oversize_resume_accepted": "queued", "requested_threads": 2, "configured_max": 1, "observed_state_after_later_eligible_job_succeeded": "queued", "job_error": null}
+Original run resumed after restoring the former thread limit. It remained stranded with a valid checkpoint under the lower limit.

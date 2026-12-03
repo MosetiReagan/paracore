@@ -1,0 +1,5 @@
+Advisory endpoint: https://api.osv.dev/v1/querybatch HTTP 200
+{
+  "crates_io_lock_entries": 229,
+  "affected_entries": []
+}
