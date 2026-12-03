@@ -49,6 +49,8 @@ _MAX_SOURCE_PATH_JSON_BYTES = 768 << 10
 _PROGRESS_RECORDS = 10_000
 _SPOOL_MARKER = ".prepare-owner.json"
 _SPOOL_TYPE = "local-ai-dataset-spool"
+_SPOOL_WRITER_LOCK = ".prepare-writer.lock"
+_SPOOL_WRITER_WAIT_SECONDS = 30.0
 _DEFAULT_SPOOL_BYTES = 4 << 30
 _MAX_OWNER_BYTES = 16 << 10
 _PREPROCESSING_ALGORITHMS = {
@@ -162,6 +164,11 @@ def _directory_bytes(directory: Path) -> int:
     return total
 
 
+def _raw_spool_bytes(stage: Path) -> int:
+    scratch = stage / ".scratch"
+    return 0 if scratch.is_symlink() else _directory_bytes(scratch)
+
+
 def cleanup_spools(
     workspace: Path,
     progress: Callable[[dict], None],
@@ -176,7 +183,8 @@ def cleanup_spools(
     heartbeat, proves that an input is still owned by a live preparation.
     """
     report = {
-        name: {"count": 0, "bytes": 0} for name in ("removed", "active", "retained", "unowned")
+        name: {"count": 0, "bytes": 0, "spool_bytes": 0}
+        for name in ("removed", "active", "retained", "unowned")
     }
     for parent, directories, _ in os.walk(workspace, followlinks=False):
         for name in tuple(directories):
@@ -204,6 +212,7 @@ def cleanup_spools(
                     directories.remove(name)
                     report["unowned"]["count"] += 1
                     report["unowned"]["bytes"] += size
+                    report["unowned"]["spool_bytes"] += _raw_spool_bytes(stage)
                     progress(
                         {
                             "phase": "spool_cleanup",
@@ -243,6 +252,7 @@ def cleanup_spools(
                     continue
                 directories.remove(name)
                 size = _directory_bytes(stage)
+                spool_bytes = _raw_spool_bytes(stage)
                 outcome = "active"
                 try:
                     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -261,6 +271,7 @@ def cleanup_spools(
                         outcome = "retained"
                 report[outcome]["count"] += 1
                 report[outcome]["bytes"] += size
+                report[outcome]["spool_bytes"] += spool_bytes
                 progress(
                     {
                         "phase": "spool_cleanup",
@@ -271,7 +282,7 @@ def cleanup_spools(
                 )
     report["max_bytes"] = max_bytes
     report["over_limit"] = (
-        sum(report[name]["bytes"] for name in ("active", "retained", "unowned")) > max_bytes
+        sum(report[name]["spool_bytes"] for name in ("active", "retained", "unowned")) > max_bytes
     )
     return report
 
@@ -285,6 +296,59 @@ def cleanup(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
         retention = _integer(retention, "retention_seconds", 0, 604800)
     maximum = _integer(spec.get("max_bytes", _DEFAULT_SPOOL_BYTES), "max_bytes", 1 << 20, 1 << 40)
     return cleanup_spools(workspace, progress, retention_seconds=retention, max_bytes=maximum)
+
+
+@contextmanager
+def _spool_admission(
+    workspace: Path, stage: Path, maximum: int, progress: Callable[[dict], None]
+) -> Iterator[int]:
+    """Serialize raw-spool mutation and refresh capacity before allocating it.
+
+    Other preparations can tokenize and pack their read-only spools concurrently.
+    Keep the coordination inode: unlinking it would allow two distinct locks.
+    """
+    try:
+        fd = os.open(
+            workspace / _SPOOL_WRITER_LOCK,
+            os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+            0o600,
+        )
+    except OSError as error:
+        raise ValueError("cannot open raw-text spool writer admission file") from error
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("raw-text spool writer admission file must be a regular file")
+        deadline = time.monotonic() + _SPOOL_WRITER_WAIT_SECONDS
+        waiting = False
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise ValueError(
+                        "timed out waiting for the project's raw-text spool writer; "
+                        "retry after the active ingestion finishes"
+                    ) from None
+                if not waiting:
+                    progress({"phase": "spool_admission", "status": "waiting"})
+                    waiting = True
+                time.sleep(min(0.05, remaining))
+        own_path = str(stage.relative_to(workspace))
+
+        def report_cleanup(event: dict) -> None:
+            if event["path"] != own_path:
+                progress(event)
+
+        report = cleanup_spools(workspace, report_cleanup, max_bytes=maximum)
+        used = sum(report[name]["spool_bytes"] for name in ("active", "retained", "unowned"))
+        other_bytes = max(0, used - _raw_spool_bytes(stage))
+        if other_bytes >= maximum:
+            raise ValueError("active or retained raw-text spools exhaust max_spool_bytes")
+        yield other_bytes
+    finally:
+        os.close(fd)
 
 
 @contextmanager
@@ -933,7 +997,6 @@ def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
     cleanup_report = cleanup_spools(workspace, progress, max_bytes=options.max_spool_bytes)
     if cleanup_report["over_limit"]:
         raise ValueError("active or retained raw-text spools exhaust max_spool_bytes")
-    other_bytes = sum(cleanup_report[name]["bytes"] for name in ("active", "retained", "unowned"))
     with _preparation_directory(workspace, output, options) as stage:
         scratch = stage / ".scratch"
         scratch.mkdir()
@@ -946,12 +1009,23 @@ def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
                 "this path but the linked SQLite build does not"
             ) from error
         with closing(connection) as database:
-            sources, totals = _spool(
-                database, workspace, options, progress, other_spool_bytes=other_bytes
-            )
-            validation = _assign_validation(
-                database, totals["retained"], options.validation_fraction
-            )
+            with _spool_admission(
+                workspace, stage, options.max_spool_bytes, progress
+            ) as other_bytes:
+                try:
+                    sources, totals = _spool(
+                        database, workspace, options, progress, other_spool_bytes=other_bytes
+                    )
+                    validation = _assign_validation(
+                        database, totals["retained"], options.validation_fraction
+                    )
+                except sqlite3.OperationalError as error:
+                    if error.sqlite_errorcode == sqlite3.SQLITE_FULL:
+                        raise ValueError(
+                            "raw-text spool exhausted storage or the remaining "
+                            f"max_spool_bytes={options.max_spool_bytes}; no dataset was published"
+                        ) from error
+                    raise
             progress(
                 {
                     "phase": "tokenizer",

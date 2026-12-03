@@ -1,0 +1,2 @@
+{"active": {"bytes": 1352395, "count": 5}, "max_bytes": 1048576, "over_limit": true, "removed": {"bytes": 0, "count": 0}, "retained": {"bytes": 0, "count": 0}, "unowned": {"bytes": 0, "count": 0}}
+REPRODUCED: five successful concurrent preparations exceeded the configured aggregate raw-spool budget

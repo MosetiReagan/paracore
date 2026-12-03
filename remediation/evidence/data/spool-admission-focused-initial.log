@@ -1,0 +1,57 @@
+F............................................................            [100%]
+=================================== FAILURES ===================================
+_________________ test_stream_formats_split_pack_and_reproduce _________________
+
+tmp_path = PosixPath('/tmp/pytest-of-boxd/pytest-83/test_stream_formats_split_pack0')
+
+    def test_stream_formats_split_pack_and_reproduce(tmp_path):
+        (tmp_path / "one.jsonl").write_text(
+            '{"content":" café "}\n\n{"content":"an example"}\n{"content":"x"}\n',
+            encoding="utf-8",
+        )
+        (tmp_path / "two.CSV").write_text(
+            'id,content\r\n1,"first line\r\nsecond line"\r\n2,cafe\u0301\r\n',
+            encoding="utf-8",
+        )
+        (tmp_path / "three.txt").write_text("literal <pad>\nan example\n", encoding="utf-8")
+        pq.write_table(
+            pa.table({"id": [1, 2], "content": ["こんにちは", "catalog entry"]}),
+            tmp_path / "four.parquet",
+            row_group_size=1,
+        )
+        options = spec(
+            "one.jsonl", "two.CSV", "three.txt", "four.parquet", text_column="content", min_chars=2
+        )
+        events = []
+        initial = prepare(tmp_path, options, events.append)
+        result = prepare(tmp_path, {**options, "output": "datasets/repeat"}, ignore)
+        assert initial["manifest"] == result["manifest"]
+        first = tmp_path / initial["dataset"]
+        second = tmp_path / result["dataset"]
+        assert sorted(file.name for file in first.iterdir()) == sorted(
+            [
+                "manifest.json",
+                "tokenizer.json",
+                "train.parquet",
+                "validation.parquet",
+                "provenance.parquet",
+            ]
+        )
+        for file in first.iterdir():
+            assert file.read_bytes() == (second / file.name).read_bytes()
+        manifest = initial["manifest"]
+        assert manifest["counts"] == {"seen": 9, "filtered": 1, "duplicates": 2, "retained": 6}
+        assert [source["records"] for source in manifest["sources"]] == [3, 2, 2, 2]
+        assert manifest["splits"]["train"]["documents"] == 4
+        assert manifest["splits"]["validation"]["documents"] == 2
+>       assert {"ingest", "tokenizer", "pack"} == {event["phase"] for event in events}
+E       AssertionError: assert {'ingest', 'p..., 'tokenizer'} == {'ingest', 'p..., 'tokenizer'}
+E         
+E         Extra items in the right set:
+E         'spool_cleanup'
+E         Use -v to get more diff
+
+tests/test_data.py:98: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_data.py::test_stream_formats_split_pack_and_reproduce - Ass...
+1 failed, 60 passed in 3.69s

@@ -13,6 +13,7 @@ import time
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from local_ai_worker import data as dataset_data
 from local_ai_worker.data import cleanup, prepare, validate_source, verify
 from tokenizers import Tokenizer, models, normalizers, pre_tokenizers
 
@@ -519,3 +520,165 @@ def test_unicode_project_paths_are_supported_or_rejected_before_spooling(tmp_pat
             process.wait(timeout=10)
         process.stdout.close()
         process.stderr.close()
+
+
+_CONCURRENT_PREPARATION = r"""
+import json, sys, time
+from pathlib import Path
+import local_ai_worker.data as data
+root, number = Path(sys.argv[1]), sys.argv[2]
+inventory = data.cleanup_spools
+inventory_calls = 0
+def wait_for(path):
+    deadline = time.monotonic() + 30
+    while not path.exists():
+        if time.monotonic() > deadline:
+            raise TimeoutError(path.name)
+        time.sleep(.01)
+def initial_inventory(*args, **kwargs):
+    global inventory_calls
+    result = inventory(*args, **kwargs)
+    inventory_calls += 1
+    if inventory_calls == 1:
+        (root / ('ready_' + number)).touch()
+        wait_for(root / 'begin')
+    return result
+data.cleanup_spools = initial_inventory
+def status(value):
+    path = root / ('status_' + number)
+    path.with_suffix('.tmp').write_text(json.dumps(value))
+    path.with_suffix('.tmp').replace(path)
+def progress(event):
+    if event.get('phase') == 'pack' and event.get('split') == 'train':
+        status({'state': 'packed'})
+        wait_for(root / 'finish')
+try:
+    data.prepare(root, {'sources': ['source.txt'], 'output': 'data_' + number,
+        'vocab_size': 260, 'validation_fraction': 0, 'max_spool_bytes': 1 << 20}, progress)
+except ValueError as error:
+    if 'max_spool_bytes' not in str(error):
+        raise
+    status({'state': 'rejected', 'error': str(error)})
+"""
+
+
+def test_concurrent_preparations_cannot_overrun_aggregate_raw_spool_capacity(tmp_path):
+    # All five processes take the same initial empty snapshot. While successful
+    # packers hold their real, read-only SQLite inputs, subsequent writers must
+    # refresh capacity under admission, reject overload and preserve the inputs.
+    budget = 1 << 20
+    (tmp_path / "source.txt").write_text(
+        "".join(f"unique record {index}: " + "abcdefghij" * 76 + "\n" for index in range(240)),
+        encoding="utf-8",
+    )
+    processes = [
+        subprocess.Popen(
+            [sys.executable, "-I", "-c", _CONCURRENT_PREPARATION, str(tmp_path), str(index)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for index in range(5)
+    ]
+
+    def wait_for(prefix):
+        deadline = time.monotonic() + 30
+        while not all((tmp_path / f"{prefix}_{index}").exists() for index in range(5)):
+            for process in processes:
+                if process.poll() not in (None, 0):
+                    raise AssertionError(process.communicate(timeout=10)[1])
+            assert time.monotonic() < deadline, f"concurrent workers did not reach {prefix}"
+            time.sleep(0.01)
+
+    try:
+        wait_for("ready")
+        (tmp_path / "begin").touch()
+        wait_for("status")
+        statuses = [json.loads((tmp_path / f"status_{index}").read_text()) for index in range(5)]
+        packed = [index for index, status in enumerate(statuses) if status["state"] == "packed"]
+        rejected = [index for index, status in enumerate(statuses) if status["state"] == "rejected"]
+        physical_raw_bytes = sum(
+            path.stat().st_size for path in tmp_path.glob(".data_*/.scratch/*") if path.is_file()
+        )
+        assert physical_raw_bytes <= budget
+        assert packed and rejected and len(packed) + len(rejected) == 5
+        report = cleanup(tmp_path, {"max_bytes": budget}, ignore)
+        assert report["active"]["count"] == len(packed)
+        assert report["active"]["spool_bytes"] == physical_raw_bytes
+        assert not report["over_limit"]
+        (tmp_path / "finish").touch()
+        for process in processes:
+            _, stderr = process.communicate(timeout=30)
+            assert process.returncode == 0, stderr
+        for index in packed:
+            assert (
+                verify(tmp_path, {"dataset": f"data_{index}"}, ignore)["manifest"]["counts"][
+                    "retained"
+                ]
+                == 240
+            )
+        for index in rejected:
+            assert not (tmp_path / f"data_{index}").exists()
+        assert not list(tmp_path.glob(".data_*-*"))
+    finally:
+        for process in processes:
+            if process.poll() is None:
+                process.kill()
+            process.communicate(timeout=10)
+
+
+def test_spool_writer_wait_is_bounded_and_worker_death_releases_admission(tmp_path, monkeypatch):
+    active = hold_prepare(tmp_path)
+    try:
+        monkeypatch.setattr(dataset_data, "_SPOOL_WRITER_WAIT_SECONDS", 0.05)
+        with pytest.raises(ValueError, match="timed out waiting.*spool writer"):
+            prepare(tmp_path, options("waiting"), ignore)
+        assert cleanup(tmp_path, {}, ignore)["active"]["count"] == 1
+        assert not list(tmp_path.glob(".waiting-*"))
+        active.kill()
+        active.wait(timeout=10)
+        recovered = prepare(tmp_path, options("recovered"), ignore)
+        assert verify(tmp_path, {"dataset": "recovered"}, ignore) == recovered
+        assert not list(tmp_path.glob(".dataset-*"))
+        lock = tmp_path / ".prepare-writer.lock"
+        assert lock.stat().st_size == 0
+        assert lock.stat().st_mode & 0o077 == 0
+    finally:
+        if active.poll() is None:
+            active.kill()
+            active.wait(timeout=10)
+        active.stdout.close()
+        active.stderr.close()
+
+
+@pytest.mark.parametrize("unsafe", ["symlink", "directory"])
+def test_spool_writer_admission_rejects_unsafe_coordination_paths(tmp_path, unsafe):
+    (tmp_path / "source.txt").write_text("source record\n", encoding="utf-8")
+    lock = tmp_path / ".prepare-writer.lock"
+    unrelated = tmp_path / "preserve.txt"
+    unrelated.write_text("preserve this file", encoding="utf-8")
+    if unsafe == "symlink":
+        lock.symlink_to(unrelated)
+    else:
+        lock.mkdir()
+    with pytest.raises(ValueError, match="spool writer admission file"):
+        prepare(tmp_path, options(), ignore)
+    assert unrelated.read_text() == "preserve this file"
+    assert not (tmp_path / "dataset").exists() and not list(tmp_path.glob(".dataset-*"))
+
+
+def test_nearly_exhausted_retained_spool_budget_reports_actionable_rejection(tmp_path):
+    process = hold_prepare(tmp_path, retention=3600)
+    process.kill()
+    process.wait(timeout=10)
+    process.stdout.close()
+    process.stderr.close()
+    spool = next(tmp_path.glob(".dataset-*/.scratch/documents.sqlite3"))
+    retained_bytes = (1 << 20) - 4096
+    with spool.open("r+b") as output:
+        output.truncate(retained_bytes)
+    with pytest.raises(ValueError, match="max_spool_bytes"):
+        prepare(tmp_path, options("new", max_spool_bytes=1 << 20), ignore)
+    assert not (tmp_path / "new").exists() and not list(tmp_path.glob(".new-*"))
+    assert spool.stat().st_size == retained_bytes
+    assert cleanup(tmp_path, {}, ignore)["retained"]["count"] == 1
