@@ -51,7 +51,12 @@ Submit the original training request with `resume: true` to recover. Dataset, mo
 hyperparameters, total steps, CPU thread count and PyTorch version must match.
 The worker selects the latest verified checkpoint. If a newer checkpoint is corrupt,
 it reports the rejected path, quarantines it and resumes from the latest valid one.
-If a run has no checkpoint yet, resume starts from the original initialization.
+If a run has no committed checkpoint, resume starts from the original initialization
+and emits `recovery: original_initialization`, `resumed: false`, and step 0 before
+replaying updates. This can happen after interruption before the first publication
+or if an operator removes every checkpoint. If checkpoint files exist but all are
+corrupt, recovery fails explicitly and preserves those files; it never silently
+restarts from initialization.
 Checkpoint recovery is deterministic for the tested CPU and software configuration.
 
 ## Fine-tuning and LoRA

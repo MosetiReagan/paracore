@@ -396,6 +396,15 @@ def _run_training(
                         "resumed": True,
                     }
                 )
+        elif leader:
+            progress(
+                {
+                    "step": 0,
+                    "resumed": False,
+                    "recovery": "original_initialization",
+                    "recovery_reason": "No committed checkpoint exists; replaying the recorded initialization",
+                }
+            )
     batches = dataset.batches(
         "train",
         config.batch_size * world_size,

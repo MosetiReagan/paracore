@@ -170,3 +170,59 @@ def test_checkpoint_corruption_falls_back_to_last_valid_step(tmp_path):
     assert events[1]["step"] == 2
     assert events[1]["resumed"] is True
     assert len(list((tmp_path / "run/checkpoints").glob(".corrupt-step-00000003-*"))) == 1
+
+
+def test_no_committed_checkpoint_reports_replay_and_matches_initialization(tmp_path):
+    torch.set_num_threads(1)
+    prepared = dataset(tmp_path)
+    initial = initial_model(tmp_path, prepared)
+    spec = {
+        "dataset": "packed",
+        "output": "before-first-checkpoint",
+        "model": initial,
+        "steps": 3,
+        "checkpoint_every": 10,
+        "seed": 71,
+    }
+
+    def interrupt(event):
+        if event.get("step") == 1:
+            raise PauseTraining
+
+    with pytest.raises(PauseTraining):
+        train(tmp_path, spec, interrupt)
+    assert list((tmp_path / spec["output"] / "checkpoints").iterdir()) == []
+    events = []
+    resumed = train(tmp_path, spec | {"resume": True}, events.append)
+    reference = train(tmp_path, spec | {"output": "reference"}, lambda _: None)
+    assert events[0]["step"] == 0
+    assert events[0]["resumed"] is False
+    assert events[0]["recovery"] == "original_initialization"
+    assert "No committed checkpoint" in events[0]["recovery_reason"]
+    assert resumed["loss"] == reference["loss"]
+    actual = load_model(tmp_path / resumed["model"]).state_dict()
+    expected = load_model(tmp_path / reference["model"]).state_dict()
+    for name, weight in expected.items():
+        torch.testing.assert_close(actual[name], weight, rtol=0, atol=0)
+
+
+def test_all_corrupt_checkpoints_fail_without_replaying_from_scratch(tmp_path):
+    torch.set_num_threads(1)
+    prepared = dataset(tmp_path)
+    initial = initial_model(tmp_path, prepared)
+    spec = {
+        "dataset": "packed",
+        "output": "run",
+        "model": initial,
+        "steps": 1,
+    }
+    result = train(tmp_path, spec, lambda _: None)
+    checkpoint = tmp_path / result["checkpoint"] / "optimizer.safetensors"
+    with checkpoint.open("ab") as stream:
+        stream.write(b"corruption")
+    events = []
+    with pytest.raises(ValueError, match="no valid checkpoint"):
+        train(tmp_path, spec | {"resume": True}, events.append)
+    assert events[0]["checkpoint_rejected"] == result["checkpoint"]
+    assert not any(event.get("recovery") == "original_initialization" for event in events)
+    assert checkpoint.read_bytes().endswith(b"corruption")
