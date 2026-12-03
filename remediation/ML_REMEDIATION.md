@@ -47,7 +47,7 @@ Independent reviewer `/root/review` separately executed the 23 focused tests and
 
 The unchanged Gloo case passed eight dedicated repetitions and 16 repetitions with a diagnostic abort backtrace interceptor. A [full diagnostic worker run](evidence/ml/full-worker-diagnostic.log) passed all 57 tests. These later passes do not explain or close the earlier observed post-result SIGABRT; native teardown investigation and additional real-process stress remain open. The interceptor prints a C backtrace and preserves SIGABRT and test exit requirements. Its [source](evidence/ml/abort-trace.c) is diagnostic tooling, not product code. No arbitrary sleeps, hidden retries or test relaxation were added.
 
-## Native Gloo teardown investigation disposition
+## Native Gloo teardown investigation disposition before continuation
 
 The initial full run's post-result SIGABRT is a genuine unresolved observation. No product change was made to `distributed.py` or its acceptance tests: the current implementation already uses a final collective barrier and destroys the process group in `finally`, and the available evidence did not identify which native destructor aborted. Adding a sleep, accepting an abort after a result, or forcing a zero exit would conceal the failure and was rejected.
 
@@ -62,3 +62,13 @@ uv run --locked python remediation/evidence/ml/gloo_shutdown_stress.py \
 ```
 
 Omit `--abort-trace` to exercise ordinary native teardown. Every attempt must have both workers exit zero and return matching genuine training metrics; the harness aborts immediately on failure. The shared library is a generated diagnostic artifact and is not committed.
+
+## Continuation: deterministic native Gloo lifetime correction
+
+The continuation found a reproducible resource-lifetime defect behind the previously deferred native teardown. In pinned PyTorch `2.15.0+cpu`, the first AdamW construction lazily imports TorchDynamo, which imports `torch.distributed.nn.functional`. Ten functions in that public module have `group=group.WORLD` defaults evaluated at import time. Importing it after Gloo initialization captures the live process group in ten references. `destroy_process_group()` clears the default registration but cannot release that group: the Gloo TCP loop and two run-loop threads, plus rank zero's TCPStore thread, survive into interpreter finalization. Ordinary garbage collection does not release the function defaults.
+
+`train_rank` now imports this public module before creating the group. The defaults then contain `None`, and normal explicit teardown releases the group and joins its native threads before a successful result is published. This changes import ordering only; training arithmetic, gradients, checkpoint state, synchronization, model dimensions and exit-status requirements remain unchanged. There are no sleeps, hidden retries, forced zero exits or relaxed tests.
+
+The fresh-interpreter regression `test_success_releases_native_gloo_resources_before_publishing_result` executes real two-rank training through the worker protocol. It requires the group weak reference to disappear and its native thread names to be absent before allowing either rank's result. The [pre-fix run](evidence/ml/continuation/gloo-lifetime-before-fix.log) fails with `native process group remains live after teardown`. The [post-fix distributed suite](evidence/ml/continuation/gloo-lifetime-and-recovery-after-fix.log) passes all five tests, including native resource release, global token-weighted updates, rank loss with exact checkpoint recovery, configuration disagreement and checkpoint-identity disagreement.
+
+The [standalone import-order controls](evidence/ml/continuation/gloo_lifetime_probe.py) isolate the ten captured defaults in fresh real Gloo ranks and compare loading the module before and after initialization. The earlier post-result SIGABRT was not reproduced with a native backtrace; the verified correction removes the reproducible deferred-Gloo-destruction path, without claiming a captured C++ abort stack. Final stress, ordinary full-suite and independent-review results are recorded separately as they complete.

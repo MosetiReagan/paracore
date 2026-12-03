@@ -1,0 +1,12 @@
+{
+  "platform": "Linux-6.18.0+-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "affinity": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "llama_server": "/tmp/local-ai-llama/build/bin/llama-server",
+  "llama_server_sha256": "51c24bbccfe284c15b9b4d939ef59dcb5e1fa32a538bec6abf80ba0b5841e77d"
+}

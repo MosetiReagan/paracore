@@ -1,0 +1,70 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_success_releases_native_gloo_resources_before_publishing_result _____
+
+tmp_path = PosixPath('/tmp/pytest-of-boxd/pytest-84/test_success_releases_native_g0')
+
+    @pytest.mark.skipif(not torch.distributed.is_gloo_available(), reason="PyTorch lacks Gloo")
+    def test_success_releases_native_gloo_resources_before_publishing_result(tmp_path):
+        dataset(tmp_path)
+        # Use fresh interpreters: AdamW's first use imports additional PyTorch
+        # modules, so an in-process test could conceal their group-lifetime bug.
+        worker_code = r"""
+    import sys
+    import weakref
+    from pathlib import Path
+    import torch.distributed as dist
+    from local_ai_worker import distributed as worker
+    from local_ai_worker.__main__ import main
+    
+    original_init = dist.init_process_group
+    groups = []
+    def record_group(*args, **kwargs):
+        value = original_init(*args, **kwargs)
+        groups.append(weakref.ref(dist.group.WORLD))
+        return value
+    dist.init_process_group = record_group
+    original_rank = worker.train_rank
+    def require_released(*args, **kwargs):
+        value = original_rank(*args, **kwargs)
+        assert not dist.is_initialized()
+        assert len(groups) == 1 and groups[0]() is None, "native process group remains live after teardown"
+        native_names = {(task / "comm").read_text().strip() for task in Path("/proc/self/task").iterdir()}
+        assert not native_names & {"gloo_tcp_loop", "pt_gloo_runloop", "pt_tcpstore_uv"}, native_names
+        return value
+    worker.train_rank = require_released
+    sys.exit(main())
+    """
+        spec = {
+            "dataset": "packed",
+            "output": "released",
+            "config": _config(),
+            "steps": 3,
+            "batch_size": 7,
+            "grad_accum": 3,
+            "seed": 91,
+            "checkpoint_every": 2,
+        }
+        with _ranks([tmp_path, tmp_path], spec, worker_code=worker_code) as workers:
+            for worker in workers:
+>               assert _receive(worker)[-1]["data"]["step"] == 3
+                       ^^^^^^^^^^^^^^^^
+
+tests/test_distributed.py:158: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+worker = <Popen: returncode: 1 args: ['/home/boxd/local_ai-remediation-ml/.venv/bin/p...>
+succeeded = True
+
+    def _receive(worker, *, succeeded=True):
+        stdout, stderr = worker.communicate(timeout=35)
+        events = [json.loads(line) for line in stdout.splitlines()]
+>       assert (worker.returncode == 0) == succeeded, (stderr, events)
+E       AssertionError: ('', [{'version': 1, 'type': 'progress', 'data': {'step': 1, 'examples': 42, 'tokens': 252, 'loss': 4.162276616172185,...2605, ...}}, {'version': 1, 'type': 'error', 'data': {'message': 'native process group remains live after teardown'}}])
+E       assert (1 == 0) == True
+E        +  where 1 = <Popen: returncode: 1 args: ['/home/boxd/local_ai-remediation-ml/.venv/bin/p...>.returncode
+
+tests/test_distributed.py:67: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_distributed.py::test_success_releases_native_gloo_resources_before_publishing_result
+1 failed in 4.54s

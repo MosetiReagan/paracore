@@ -1,6 +1,7 @@
 """CPU Gloo rank transport for trusted training workers."""
 
 import hashlib
+import importlib
 import ipaddress
 import json
 import os
@@ -118,6 +119,11 @@ def train_rank(workspace: Path, spec: dict, progress: Callable[[dict], None]) ->
             raise ValueError("invalid local Gloo network interface")
         socket.if_nametoindex(interface)
         os.environ["GLOO_SOCKET_IFNAME"] = interface
+    # AdamW lazily imports this public module through TorchDynamo. In the
+    # pinned PyTorch its function defaults capture WORLD at import time. Load
+    # it before creating WORLD so those defaults cannot retain the live native
+    # group and its threads beyond destroy_process_group into interpreter exit.
+    importlib.import_module("torch.distributed.nn.functional")
     distributed.init_process_group(
         "gloo", init_method=endpoint, world_size=size, rank=rank, timeout=timedelta(seconds=timeout)
     )

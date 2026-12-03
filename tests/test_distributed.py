@@ -14,7 +14,7 @@ from test_training import dataset
 
 
 @contextmanager
-def _ranks(workspaces, spec, *, second_rank_overrides=None):
+def _ranks(workspaces, spec, *, second_rank_overrides=None, worker_code=None):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -37,8 +37,13 @@ def _ranks(workspaces, spec, *, second_rank_overrides=None):
                 }
                 | (second_rank_overrides or {} if rank == 1 else {}),
             }
+            command = (
+                [sys.executable, "-m", "local_ai_worker"]
+                if worker_code is None
+                else [sys.executable, "-c", worker_code]
+            )
             process = subprocess.Popen(
-                [sys.executable, "-m", "local_ai_worker"],
+                command,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -105,6 +110,57 @@ def test_distributed_updates_match_global_token_weighting(tmp_path):
     expected = load_model(tmp_path / local["model"]).state_dict()
     for key, tensor in expected.items():
         torch.testing.assert_close(actual[key], tensor, atol=2e-5, rtol=5e-4)
+
+
+@pytest.mark.skipif(not torch.distributed.is_gloo_available(), reason="PyTorch lacks Gloo")
+def test_success_releases_native_gloo_resources_before_publishing_result(tmp_path):
+    dataset(tmp_path)
+    # Use fresh interpreters: AdamW's first use imports additional PyTorch
+    # modules, so an in-process test could conceal their group-lifetime bug.
+    worker_code = r"""
+import sys
+import weakref
+from pathlib import Path
+import torch.distributed as dist
+from local_ai_worker import distributed as worker
+from local_ai_worker.__main__ import main
+
+original_init = dist.init_process_group
+groups = []
+def record_group(*args, **kwargs):
+    value = original_init(*args, **kwargs)
+    groups.append(weakref.ref(dist.group.WORLD))
+    return value
+dist.init_process_group = record_group
+original_rank = worker.train_rank
+def require_released(*args, **kwargs):
+    value = original_rank(*args, **kwargs)
+    assert not dist.is_initialized()
+    assert len(groups) == 1 and groups[0]() is None, "native process group remains live after teardown"
+    native_names = set()
+    for task in Path("/proc/self/task").iterdir():
+        try:
+            native_names.add((task / "comm").read_text().strip())
+        except FileNotFoundError:
+            pass  # An unrelated native thread may finish while /proc is read.
+    assert not native_names & {"gloo_tcp_loop", "pt_gloo_runloop", "pt_tcpstore_uv"}, native_names
+    return value
+worker.train_rank = require_released
+sys.exit(main())
+"""
+    spec = {
+        "dataset": "packed",
+        "output": "released",
+        "config": _config(),
+        "steps": 3,
+        "batch_size": 7,
+        "grad_accum": 3,
+        "seed": 91,
+        "checkpoint_every": 2,
+    }
+    with _ranks([tmp_path, tmp_path], spec, worker_code=worker_code) as workers:
+        for worker in workers:
+            assert _receive(worker)[-1]["data"]["step"] == 3
 
 
 @pytest.mark.skipif(not torch.distributed.is_gloo_available(), reason="PyTorch lacks Gloo")
