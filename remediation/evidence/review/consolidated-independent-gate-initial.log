@@ -1,0 +1,68 @@
+{"binary_sha256": "511d22f8963f0d21d6794d03a3756fef8271bf46da51d5d8ad33b400c099faaa", "python": "/home/boxd/local_ai/.venv/bin/python", "utc": "2026-12-03T19:34:29Z"}
+{"operation": "prepare_dataset", "spec": {"sources": ["records.jsonl", "catalog.csv", "notes.txt", "archive.parquet"], "output": "sets/reference", "text_column": "body", "seed": 139, "min_chars": 2, "block_size": 9, "vocab_size": 384, "validation_fraction": 0.34}, "exit": 0}
+PASS original mixed-source cleaning and source counts remain exact
+PASS original failing document independently encodes to 95 tokens
+{"operation": "prepare_dataset", "spec": {"sources": ["reuse.txt"], "output": "sets/full", "validation_fraction": 0.0, "tokenizer": "sets/reference/tokenizer.json", "block_size": 8, "vocab_size": 16}, "exit": 0}
+PASS 95 content tokens survive every sequence boundary without truncation
+PASS compatible reuse preserves exact tokenizer bytes
+{"operation": "verify_dataset", "spec": {"dataset": "sets/full"}, "exit": 0}
+PASS dataset reload independently revalidates the full-content artifact
+{"operation": "prepare_dataset", "spec": {"sources": ["reuse.txt"], "output": "sets/trimmed", "validation_fraction": 0.0, "tokenizer": "truncated.json", "block_size": 8, "vocab_size": 16}, "exit": 1}
+PASS prepare_dataset rejects incompatible input
+PASS embedded truncation is rejected explicitly before publication
+{"operation": "prepare_dataset", "spec": {"sources": ["reuse.txt"], "output": "sets/padded", "validation_fraction": 0.0, "tokenizer": "padded.json", "block_size": 8, "vocab_size": 16}, "exit": 1}
+PASS prepare_dataset rejects incompatible input
+PASS embedded padding cannot silently change the document stream
+{"operation": "prepare_dataset", "spec": {"sources": ["boundaries.txt"], "output": "sets/boundaries", "validation_fraction": 0.4, "tokenizer": "sets/reference/tokenizer.json", "block_size": 8, "vocab_size": 16}, "exit": 0}
+PASS short, long, special-token and Unicode content is conserved across both splits
+PASS empty and duplicate documents have explicit accounting
+{"operation": "prepare_dataset", "spec": {"sources": ["boundaries.txt"], "output": "sets/reprocessed", "validation_fraction": 0.4, "tokenizer": "sets/reference/tokenizer.json", "block_size": 8, "vocab_size": 16}, "exit": 0}
+PASS dataset reprocessing preserves tokenizer identity and manifest fingerprint
+{"operation": "verify_dataset", "spec": {"dataset": "sets/forged"}, "exit": 1}
+PASS verify_dataset rejects incompatible input
+PASS fresh fingerprints cannot conceal inconsistent derivable document counts
+PASS cancel reports actual interrupted preparation
+PASS cancel never publishes incomplete dataset
+PASS cancel leaves no raw text or SQLite journal after recovery
+PASS worker-kill reports actual interrupted preparation
+PASS worker-kill never publishes incomplete dataset
+PASS worker-kill leaves no raw text or SQLite journal after recovery
+PASS supervisor-kill reports actual interrupted preparation
+PASS supervisor-kill never publishes incomplete dataset
+{"operation": "cleanup_dataset_spools", "spec": {}, "exit": 0}
+PASS post-crash cleanup removes abandoned raw-text spool
+PASS supervisor-kill leaves no raw text or SQLite journal after recovery
+{"operation": "cleanup_dataset_spools", "spec": {}, "exit": 0}
+PASS cleanup observes active spool ownership
+PASS cleanup preserves the active training-input spool
+PASS active-cleanup reports actual interrupted preparation
+PASS active-cleanup never publishes incomplete dataset
+PASS active-cleanup leaves no raw text or SQLite journal after recovery
+PASS authentication denials have durable credential-free audit events
+PASS dataset preparation cannot bypass staged-upload registration
+PASS noncanonical source alias './sources/audit-fault.txt' cannot execute ingestion
+PASS source alias cannot publish a dataset from an unregistered upload
+PASS noncanonical source alias 'sources/../sources/audit-fault.txt' is rejected before execution
+PASS source alias cannot publish a dataset from an unregistered upload
+PASS audit persistence fault cannot expose a published source
+PASS failed finalization cannot create a false success audit event
+PASS restart reconciles staged bytes and one accurate success event
+PASS upload audit event identifies exact finalized content and lifecycle state
+PASS same-size source corruption cannot bypass content integrity
+PASS explicit idempotent retries preserve completed source contents
+PASS concurrent uploads publish one complete source without overwrite
+PASS concurrent winner preserves exact complete input bytes
+PASS invalid invalid.txt content is rejected before registration
+PASS invalid invalid.jsonl content is rejected before registration
+PASS invalid invalid.parquet content is rejected before registration
+PASS interrupted HTTP body never appears as a registered artifact
+PASS queue saturation applies explicit backpressure without accepting excess work
+PASS queue metrics reflect actual durable and active jobs
+PASS duplicate concurrent resume requests identify one durable execution
+PASS duplicate resume is idempotent in the audit trail
+PASS reduced CPU limit rejects original two-thread resume
+PASS restart makes incompatible historical queue entries actionable
+PASS database lease loss exits observably and reaps the actual worker
+PASS database restart restores checkpointed training to successful completion
+PASS server diagnostics contain neither accepted nor rejected bearer values
+PASS independent remediation acceptance checks

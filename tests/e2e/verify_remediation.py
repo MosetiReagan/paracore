@@ -510,6 +510,56 @@ def api_regressions(args, root):
             )
             api.expect(500, "PUT", endpoint, body)
             api.expect(404, "GET", download)
+            not_ready = api.expect(
+                400,
+                "POST",
+                f"{prefix}/jobs",
+                {
+                    "operation": "prepare_dataset",
+                    "threads": 1,
+                    "spec": {
+                        "sources": ["sources/audit-fault.txt"],
+                        "output": "datasets/unregistered",
+                    },
+                },
+            )
+            check(
+                "ready" in not_ready["error"].lower(),
+                "dataset preparation cannot bypass staged-upload registration",
+            )
+            for index, alias in enumerate(
+                ("./sources/audit-fault.txt", "sources/../sources/audit-fault.txt")
+            ):
+                output = f"datasets/alias-{index}"
+                status, alias_job = api.request(
+                    "POST",
+                    f"{prefix}/jobs",
+                    {
+                        "operation": "prepare_dataset",
+                        "threads": 1,
+                        "spec": {"sources": [alias], "output": output},
+                    },
+                )
+                if status == 202:
+                    rejected = wait_until(
+                        lambda alias_job=alias_job: api.expect(
+                            200, "GET", f"/api/v1/jobs/{alias_job['id']}"
+                        ),
+                        lambda current: current["state"] in {"succeeded", "failed"},
+                    )
+                    check(
+                        rejected["state"] == "failed" and bool(rejected["error"]),
+                        f"noncanonical source alias {alias!r} cannot execute ingestion",
+                    )
+                else:
+                    check(
+                        status in {400, 404, 409},
+                        f"noncanonical source alias {alias!r} is rejected before execution",
+                    )
+                check(
+                    not (api.workspace / "projects" / project["id"] / output).exists(),
+                    "source alias cannot publish a dataset from an unregistered upload",
+                )
             listing = api.expect(200, "GET", f"{prefix}/artifacts")
             check(
                 not any(item["path"] == "sources/audit-fault.txt" for item in listing),
@@ -530,7 +580,44 @@ def api_regressions(args, root):
                 int(sql("SELECT count(*) FROM audit_log WHERE action='source.upload'")) == 1,
                 "restart reconciles staged bytes and one accurate success event",
             )
+            details = json.loads(sql("SELECT details FROM audit_log WHERE action='source.upload'"))
+            check(
+                details["filename"] == "audit-fault.txt"
+                and details["state"] == "ready"
+                and details["bytes"] == len(body)
+                and details["sha256"] == sha256(body)
+                and bool(details["upload_id"]),
+                "upload audit event identifies exact finalized content and lifecycle state",
+            )
             api.expect(409, "PUT", endpoint, b"different contents\n")
+
+            managed_file = api.workspace / "projects" / project["id"] / "sources/audit-fault.txt"
+            managed_file.write_bytes(b"X" * len(body))
+            try:
+                api.expect(409, "GET", download)
+                api.expect(
+                    409,
+                    "POST",
+                    f"{prefix}/jobs",
+                    {
+                        "operation": "prepare_dataset",
+                        "threads": 1,
+                        "spec": {
+                            "sources": ["sources/audit-fault.txt"],
+                            "output": "datasets/corrupt",
+                        },
+                    },
+                )
+                check(True, "same-size source corruption cannot bypass content integrity")
+            finally:
+                managed_file.write_bytes(body)
+
+            idempotent = f"{prefix}/sources/idempotent.txt"
+            headers = {"Idempotency-Key": "independent-operation-identity"}
+            api.expect(201, "PUT", idempotent, body, headers=headers)
+            api.expect(200, "PUT", idempotent, body, headers=headers)
+            api.expect(409, "PUT", idempotent, b"different contents\n", headers=headers)
+            check(True, "explicit idempotent retries preserve completed source contents")
 
             concurrent_upload = f"{prefix}/sources/concurrent.txt"
             payloads = (b"First complete content.\n", b"Second complete content.\n")

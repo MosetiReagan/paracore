@@ -1,0 +1,11 @@
+{
+  "binary_sha256": "511d22f8963f0d21d6794d03a3756fef8271bf46da51d5d8ad33b400c099faaa",
+  "files": {
+    "python/local_ai_worker/gguf_runtime.py": "05bf991ed345f8f45aff42d4d3f7cc18e5aef64cde81f70202f9511a80ea8afd",
+    "tests/test_gguf_export.py": "1bf5f9e22ca2dc8731b1892b532183ecdc7a8b6af5792c98f0dd515cb68509be"
+  },
+  "ld_audit_present": false,
+  "ld_preload_present": false,
+  "revision": "2ad72f36794d187d5d1cc7d4594f031b34a979ff",
+  "worker_source": "/home/boxd/.cache/local-ai-independent-cors.mLgZWgj6/source/python/local_ai_worker/__init__.py"
+}

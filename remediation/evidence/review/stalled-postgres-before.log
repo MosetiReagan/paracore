@@ -1,0 +1,12 @@
+Negative probe candidate: b3ee1412d0e5a2293b49a26ed9dca3798d2d6266
+511d22f8963f0d21d6794d03a3756fef8271bf46da51d5d8ad33b400c099faaa  /home/boxd/.cache/local-ai-independent-candidate.OgHOnleR/local-ai
+978c377545dc2ec8cada3470980b50b25cc028528e2fd38b975d65d2a6aab2e1  remediation/evidence/review/verify_stalled_postgres.py
+Stopped real PG progress backend; service_pid=285674; backend_pid=285680; worker_pid=285695; checkpoint_published=true
+FAIL service still waits after 12.000s; worker_alive=True; server-side statement_timeout cannot fire while its backend is stopped
+Traceback (most recent call last):
+  File "/home/boxd/local_ai-remediation-review/remediation/evidence/review/verify_stalled_postgres.py", line 159, in <module>
+    main()
+  File "/home/boxd/local_ai-remediation-review/remediation/evidence/review/verify_stalled_postgres.py", line 155, in main
+    assert not stalled, "scheduler/shutdown lacks a client deadline for a stalled PG backend"
+           ^^^^^^^^^^^
+AssertionError: scheduler/shutdown lacks a client deadline for a stalled PG backend

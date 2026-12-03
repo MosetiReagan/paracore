@@ -1,0 +1,46 @@
+PRESERVED_INPUT {"original_gguf_sha256": "4424cda2600e426064ce7cb1f2376109f98595cb94f83206dafd644127b53b42", "original_weights_sha256": "1f71ace02601a3bca5418ba23ca4232dad4f211c3077e70568c55c13191aa8ff"}
+PASS exact historical model tensor parity {"config": {"block_size": 16, "d_ff": 48, "d_model": 24, "dropout": 0.0, "n_heads": 4, "n_layers": 1, "vocab_size": 320}, "export": {"artifact": "export", "bytes": 90220, "cpu_runtime": {"flash_attention": "off", "head_dimension": 6, "llama_cpp_revision": "f727eab9afb29fbf6a8a0f1aed30c369a1949bbc", "q_row_stride_bytes": 24, "reason": "FP32 Q row stride is not aligned to 16 bytes; use unfused attention"}, "file": "export/model.gguf", "format": "gguf", "runtime_manifest": "export/model.runtime.json"}, "tensors_compared": 17}
+PASS exact audited model default CPU generation and probability parity {"maximum_logprob_error": 0.00012826919555664062, "prompt": "Emma", "tokens": [92, 224, 274]}
+PASS exact audited model default CPU generation and probability parity {"maximum_logprob_error": 0.0001087188720703125, "prompt": "The", "tokens": [85, 76, 71]}
+PASS exact audited model default CPU generation and probability parity {"maximum_logprob_error": 0.00010967254638671875, "prompt": "I", "tokens": [87, 224, 274]}
+SERVER_TRANSCRIPT Local AI CPU GGUF policy: {"flash_attention": "off", "head_dimension": 6, "llama_cpp_revision": "f727eab9afb29fbf6a8a0f1aed30c369a1949bbc", "q_row_stride_bytes": 24, "reason": "FP32 Q row stride is not aligned to 16 bytes; use unfused attention"}
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.002.289 I srv  llama_server: initializing ...
+0.00.002.313 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.003.681 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.005.332 I srv    load_model: loading model '/tmp/local-ai-exact-original-gguf-djqimayt/export/model.gguf'
+0.00.008.728 W llama_context: n_ctx_seq (256) > n_ctx_train (16) -- possible training context overflow
+0.00.009.501 I cmn          init: llama threadpool init, n_threads = 1
+0.00.009.554 W srv    load_model: the slot context (256) exceeds the training context of the model (16) - capping
+0.00.009.930 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 16, kv_unified = 'false'
+0.00.011.266 I srv  server_run_i: model loaded
+0.00.011.321 I srv  server_on_li: listening on http://127.0.0.1:52797
+0.00.022.015 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.00.022.075 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.00.022.798 I slot print_timing: id  0 | task 0 | prompt eval time =       0.35 ms /     4 tokens (    0.09 ms per token, 11428.57 tokens per second)
+0.00.022.803 I slot print_timing: id  0 | task 0 |        eval time =       0.30 ms /     3 tokens (    0.15 ms per token,  6600.66 tokens per second)
+0.00.022.804 I slot print_timing: id  0 | task 0 |       total time =       0.65 ms /     7 tokens
+0.00.022.806 I slot print_timing: id  0 | task 0 |    graphs reused =          1
+0.00.022.806 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.00.022.848 I slot      release: id  0 | task 0 | stop processing: n_tokens = 6, truncated = 0
+0.00.030.768 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 6, t_last = 2576219554817
+0.00.030.835 I slot launch_slot_: id  0 | task 4 | processing task, is_child = 0
+0.00.031.302 I slot print_timing: id  0 | task 4 | prompt eval time =       0.17 ms /     2 tokens (    0.09 ms per token, 11494.25 tokens per second)
+0.00.031.310 I slot print_timing: id  0 | task 4 |        eval time =       0.24 ms /     3 tokens (    0.12 ms per token,  8298.76 tokens per second)
+0.00.031.310 I slot print_timing: id  0 | task 4 |       total time =       0.41 ms /     5 tokens
+0.00.031.311 I slot print_timing: id  0 | task 4 |    graphs reused =          2
+0.00.031.312 I slot print_timing: id  0 | task 4 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.00.031.360 I slot      release: id  0 | task 4 | stop processing: n_tokens = 4, truncated = 0
+0.00.037.710 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 4, t_last = 2576219563330
+0.00.037.757 I slot launch_slot_: id  0 | task 8 | processing task, is_child = 0
+0.00.038.140 I slot print_timing: id  0 | task 8 | prompt eval time =       0.15 ms /     1 tokens (    0.15 ms per token,  6849.32 tokens per second)
+0.00.038.145 I slot print_timing: id  0 | task 8 |        eval time =       0.19 ms /     3 tokens (    0.10 ms per token, 10309.28 tokens per second)
+0.00.038.146 I slot print_timing: id  0 | task 8 |       total time =       0.34 ms /     4 tokens
+0.00.038.147 I slot print_timing: id  0 | task 8 |    graphs reused =          5
+0.00.038.147 I slot print_timing: id  0 | task 8 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.00.038.184 I slot      release: id  0 | task 8 | stop processing: n_tokens = 3, truncated = 0
+0.00.043.597 I srv    operator(): operator(): cleaning up before exit...
+
+PASS original audit inputs unchanged

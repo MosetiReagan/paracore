@@ -1,0 +1,10 @@
+{
+  "cuda": null,
+  "environment_readback_after_focused_run": true,
+  "hip": null,
+  "ld_audit_present": false,
+  "ld_preload_present": false,
+  "python": "3.12.3",
+  "torch": "2.15.0+cpu",
+  "worker_source": "/home/boxd/.cache/local-ai-independent-candidate.OgHOnleR/source/python/local_ai_worker/__init__.py"
+}

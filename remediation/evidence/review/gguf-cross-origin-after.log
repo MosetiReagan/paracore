@@ -1,0 +1,16 @@
+Candidate: 2ad72f36794d187d5d1cc7d4594f031b34a979ff
+{"binary_sha256": "511d22f8963f0d21d6794d03a3756fef8271bf46da51d5d8ad33b400c099faaa", "llama_server_sha256": "51c24bbccfe284c15b9b4d939ef59dcb5e1fa32a538bec6abf80ba0b5841e77d", "python": "/home/boxd/.cache/local-ai-independent-cors.mLgZWgj6/source/.venv/bin/python"}
+PASS untrusted preflight grants no origin permission: https://untrusted.example
+PASS untrusted preflight grants no origin permission: null
+PASS trusted CPU generation: Origin-less local client
+PASS trusted CPU generation: {'Origin': 'http://127.0.0.1:57637'}
+PASS actual HTTP403 before generation: {"Origin": "https://untrusted.example"}
+PASS actual HTTP403 before generation: {"Origin": "https://untrusted.example", "Content-Type": "text/plain"}
+PASS actual HTTP403 before generation: {"Origin": "null"}
+PASS actual HTTP403 before generation: {"Origin": "http://127.0.0.1:1"}
+PASS actual HTTP403 before generation: {"Sec-Fetch-Site": "cross-site"}
+PASS actual HTTP403 before generation: {"Sec-Fetch-Site": "same-site"}
+PASS actual HTTP403 before generation: {"Host": "untrusted.example"}
+PASS actual HTTP403 before generation: {"Host": "127.0.0.1.untrusted.example:57637"}
+PASS actual HTTP403 before generation: {"Host": "untrusted.example:57637", "Origin": "http://untrusted.example:57637"}
+PASS independent GGUF request-origin and Host boundary
