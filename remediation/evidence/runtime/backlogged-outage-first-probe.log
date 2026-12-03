@@ -1,0 +1,3 @@
+Observed genuine checkpoint updates while PG blocked: 128 -> 512
+PASS full progress backlog has bounded PostgreSQL-outage shutdown; elapsed=0.102s; worker reaped
+PASS backlogged outage retains resumable checkpoint and observable cancellation

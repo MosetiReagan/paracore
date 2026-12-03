@@ -1,0 +1,9 @@
+All checks passed!
+2 files already formatted
+2026-12-03T19:41:01+00:00
+Production source commit: b9e0b48b1175a52443ddc6f268ded7e5db1068ec
+511d22f8963f0d21d6794d03a3756fef8271bf46da51d5d8ad33b400c099faaa  /home/boxd/.cache/local-ai-runtime-continuation.3yQlqudK/local-ai
+e74535852e9e94240df4fcd4b93f13f1e7fa91e0c5c998a0216e921fe424a577  tests/e2e/verify_runtime_backlog.py
+Observed genuine checkpoint updates while PG blocked: 128 -> 512
+PASS full progress backlog has bounded PostgreSQL-outage shutdown; elapsed=0.102s; worker reaped
+PASS backlogged outage retains resumable checkpoint and observable cancellation

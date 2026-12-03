@@ -8,6 +8,7 @@ with the matching database backup rather than a binary-only rollback.
 import argparse
 import concurrent.futures
 import hashlib
+import http.client
 import os
 import shutil
 import signal
@@ -279,8 +280,65 @@ def execute(args, root, db):
                 expected=400,
             )["error"].lower()
         )
-        service.request(fault_path, method="PUT", payload=plain, expected=500)
-        db.sql("ALTER TABLE audit_log DROP CONSTRAINT reject_source_success")
+        for index, alias in enumerate(
+            (
+                "./sources/audit-fault.txt",
+                "sources/../sources/audit-fault.txt",
+                "sources//audit-fault.txt",
+            )
+        ):
+            specification = {
+                "sources": [alias],
+                "output": f"datasets/unregistered-alias-{index}",
+            }
+            if alias.startswith("sources/"):
+                assert "ready" in submit("prepare_dataset", specification, expected=400)["error"]
+            else:
+                rejected = state(submit("prepare_dataset", specification), {"failed", "succeeded"})
+                assert rejected["state"] == "failed" and "traversal" in rejected["error"], rejected
+            assert not (disk / specification["output"]).exists()
+        print("PASS noncanonical source aliases cannot consume an unregistered upload", flush=True)
+
+        # An overlapping retry may complete while another still streams its
+        # independent private file. Reconciliation may publish only the already
+        # validated original; it must never remove the active stream's bytes.
+        sources_dir = disk / "sources"
+        existing_stages = set(sources_dir.glob(".upload-*"))
+        stream = socket.create_connection(("127.0.0.1", service.port), timeout=10)
+        try:
+            stream.sendall(
+                (
+                    f"PUT {fault_path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {service.token}\r\n"
+                    f"Content-Length: {len(plain)}\r\nConnection: close\r\n\r\n"
+                ).encode()
+                + plain[:9]
+            )
+
+            def active_stage():
+                for path in set(sources_dir.glob(".upload-*")) - existing_stages:
+                    if path.read_bytes() == plain[:9]:
+                        return path
+                return None
+
+            streaming_stage = wait_until(active_stage, "overlapping staged retry is streaming")
+            service.request(fault_path, method="PUT", payload=plain, expected=500)
+            assert streaming_stage.read_bytes() == plain[:9]
+            db.sql("ALTER TABLE audit_log DROP CONSTRAINT reject_source_success")
+            time.sleep(5.3)
+            assert streaming_stage.read_bytes() == plain[:9]
+            observed = db.sql("SELECT state FROM source_uploads WHERE filename='audit-fault.txt'")
+            assert observed in {"staged", "ready"}, observed
+            if observed == "staged":
+                service.request(f"{prefix}/artifacts/sources/audit-fault.txt", expected=404)
+            else:
+                assert service.request(f"{prefix}/artifacts/sources/audit-fault.txt") == plain
+            stream.sendall(plain[9:])
+            response = http.client.HTTPResponse(stream)
+            response.begin()
+            response.read()
+            assert response.status == 201, response.status
+        finally:
+            stream.close()
         wait_until(
             lambda: (
                 db.sql("SELECT state FROM source_uploads WHERE filename='audit-fault.txt'")
@@ -298,6 +356,11 @@ def execute(args, root, db):
         )
         print(
             "PASS original audit-insert fault yields500/hidden404/retry500; no data-preparation bypass; restoration commits one exact source audit",
+            flush=True,
+        )
+        assert not list(sources_dir.glob(".upload-*"))
+        print(
+            "PASS overlapping staged retries preserve active private bytes across sweep and publish exactly one original source",
             flush=True,
         )
 

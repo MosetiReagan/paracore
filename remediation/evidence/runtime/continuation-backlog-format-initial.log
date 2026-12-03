@@ -1,0 +1,21 @@
+All checks passed!
+unformatted: File would be reformatted
+   --> tests/e2e/verify_runtime_backlog.py:147:21
+    |
+146 |         wait_until(
+    -             lambda: db.sql(
+    -                 "SELECT count(*) FROM job_events "
+    -                 f"WHERE job_id='{training['id']}' AND data->>'resumed'='true'"
+    -             )
+    -             != "0",
+147 +             lambda: (
+148 +                 db.sql(
+149 +                     "SELECT count(*) FROM job_events "
+150 +                     f"WHERE job_id='{training['id']}' AND data->>'resumed'='true'"
+151 +                 )
+152 +                 != "0"
+153 +             ),
+154 |             "checkpoint resume after backlogged outage",
+    |
+
+1 file would be reformatted, 1 file already formatted
