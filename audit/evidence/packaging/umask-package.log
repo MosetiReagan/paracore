@@ -1,0 +1,33 @@
+$ bash -exc scratch=\$1\;\ \(umask\ 077\;\ \"\$scratch/repository/scripts/package.sh\"\ \"\$scratch/private\"\)\;\ file_name=\$\(find\ \"\$scratch/private\"\ -name\ \"\*.tar.gz\"\ -printf\ \"%f\"\)\;\ sha256sum\ \"\$scratch/packages/\$file_name\"\ \"\$scratch/private/\$file_name\"\;\ for\ mode\ in\ packages\ private\;\ do\ tar\ --numeric-owner\ -tvzf\ \"\$scratch/\$mode/\$file_name\"\ \|\ sed\ -n\ \"1\,5p\"\;\ done\;\ cmp\ \"\$scratch/packages/\$file_name\"\ \"\$scratch/private/\$file_name\" sh /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI
+working_directory=/home/boxd
+start_utc=2026-12-03T17:43:40Z
++ scratch=/home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI
++ umask 077
++ /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/repository/scripts/package.sh /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/private
+/home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/private/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
+++ find /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/private -name '*.tar.gz' -printf %f
++ file_name=local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
++ sha256sum /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/packages/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/private/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
+854e39c478b557c59d5a16fe4d66bd4b78ab5a965d858cc6d1ced5bd9095ad90  /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/packages/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
+0e84a552f1c1b397fb2661f280204e2a92fb1741b5fd01b64d7871a8970bac7e  /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/private/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
++ for mode in packages private
++ sed -n 1,5p
++ tar --numeric-owner -tvzf /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/packages/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
+drwxr-xr-x 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/
+drwxr-xr-x 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/
+drwxr-xr-x 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/
+-rw-r--r-- 0/0            3840 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/ci.yml
+-rw-r--r-- 0/0            2652 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/install.yml
++ for mode in packages private
++ tar --numeric-owner -tvzf /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/private/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
++ sed -n 1,5p
+drwx------ 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/
+drwx------ 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/
+drwx------ 0/0               0 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/
+-rw------- 0/0            3840 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/ci.yml
+-rw------- 0/0            2652 2026-12-03 16:40 local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d/.github/workflows/install.yml
++ cmp /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/packages/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/private/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz
+/home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/packages/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz /home/boxd/.cache/local-ai-independent-audit/packaging.eoEZbLjI/private/local-ai-37e31c35ac0330b1dfb8ef3467b50e10ab66e20d.tar.gz differ: byte 76, line 1
+
+exit_code=1
+end_utc=2026-12-03T17:43:40Z

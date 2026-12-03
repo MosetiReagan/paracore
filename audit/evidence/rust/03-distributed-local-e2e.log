@@ -1,0 +1,10 @@
+$ env OMP_NUM_THREADS=1 TMPDIR=/home/boxd/.cache/local-ai-independent-audit/rust-scratch .venv/bin/python tests/e2e/verify_distributed.py --binary target/debug/local-ai
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:40:44Z
+{"loopback_comparison": {"steps": 12, "tokens": 1536, "single_cli_wall_seconds": 3.173943026922643, "two_rank_cli_wall_seconds": 4.447389369830489, "wall_speedup": 0.7136643012310876, "wall_scaling_efficiency": 0.3568321506155438, "single_update_tokens_per_second": 15314.669786910776, "two_rank_update_tokens_per_second": 3461.504444074508, "update_scaling_efficiency": 0.11301270259947116}}
+PASS distributed gradient updates match an equivalent global batch
+PASS coordinator stops on worker loss and resumes bit-exactly
+PASS ranks reject incompatible artifact fingerprints
+
+exit_code=0
+end_utc=2026-12-03T17:41:14Z

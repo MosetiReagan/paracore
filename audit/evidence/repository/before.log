@@ -1,0 +1,189 @@
+$ git status --porcelain=v1 --untracked-files=no
+$ git rev-parse HEAD
+37e31c35ac0330b1dfb8ef3467b50e10ab66e20d
+$ git show-ref
+fecb00d8de8a3d6c2efdfb6e6daa7c93918b2679 refs/heads/engineering/data
+5518599385069b89143a28d55befa1edae6ee1fa refs/heads/engineering/database-hardening
+33ec9ed9d6c3b4f16467b1d92523e09f2bcf4794 refs/heads/engineering/foundation
+fee5e9978b94f5443001acb0ad4a25a060925b1e refs/heads/engineering/frontend
+065d95c61c68a10589aa5c487870705ed7ccfb9a refs/heads/engineering/ml
+00be3725d36520815bc2f10ab8ff6bdee66c87ec refs/heads/engineering/qa
+7d2d52a360f5a2f9862b47da070dec2e9a275f5f refs/heads/engineering/runtime
+37e31c35ac0330b1dfb8ef3467b50e10ab66e20d refs/heads/main
+31f8a99bc9637717bba27e2fed06a22fdc82ade9 refs/remotes/origin/HEAD
+31f8a99bc9637717bba27e2fed06a22fdc82ade9 refs/remotes/origin/main
+$ git worktree list --porcelain
+worktree /home/boxd/local_ai
+HEAD 37e31c35ac0330b1dfb8ef3467b50e10ab66e20d
+branch refs/heads/main
+
+worktree /home/boxd/local_ai-data
+HEAD fecb00d8de8a3d6c2efdfb6e6daa7c93918b2679
+branch refs/heads/engineering/data
+
+worktree /home/boxd/local_ai-foundation
+HEAD 5518599385069b89143a28d55befa1edae6ee1fa
+branch refs/heads/engineering/database-hardening
+
+worktree /home/boxd/local_ai-frontend
+HEAD fee5e9978b94f5443001acb0ad4a25a060925b1e
+branch refs/heads/engineering/frontend
+
+worktree /home/boxd/local_ai-ml
+HEAD 065d95c61c68a10589aa5c487870705ed7ccfb9a
+branch refs/heads/engineering/ml
+
+worktree /home/boxd/local_ai-qa
+HEAD 00be3725d36520815bc2f10ab8ff6bdee66c87ec
+branch refs/heads/engineering/qa
+
+worktree /home/boxd/local_ai-runtime
+HEAD 7d2d52a360f5a2f9862b47da070dec2e9a275f5f
+branch refs/heads/engineering/runtime
+
+$ git log -45 --oneline
+37e31c3 Record final x86 Linux verification and repeated CPU benchmarks
+b0ca1bc Record two-VM SSH training recovery and scaling measurements
+cdaeac1 Measure repeated CPU workflows on an eight-vCPU VM with 16 GiB cap
+b575572 Record milestone verification and outstanding release gates
+7e4a627 Validate deployment tokenizers and run coordinated recovery in CI
+b33fb47 Expire SSH worker leases when coordinator heartbeats stop
+47cd85a Require Gloo ranks to restore the same checkpoint manifest
+5ffc167 Record benchmark worker revision and temporary storage
+aed3a09 Build only PostgreSQL driver dependencies and preserve migrations
+fb257d5 Verify distributed CPU worker loss and exact restart through Rust
+02e380f Verify TLS access and API token rotation
+abbe227 Record measured CPU pipeline smoke benchmarks on Ubuntu
+5f9ecb7 Coordinate authenticated local and SSH CPU training ranks
+708ea6b Record measured same-host Gloo scaling on the development VM
+c5c5dda Exercise the PostgreSQL API in CI and document CPU collectives
+8da32ed Include sampled resident memory in the reported peak
+70302df Document installed workflows and management API
+9aaacbf Manage local deployments and verify durable API recovery
+4f92f29 Audit Rust and dashboard dependency locks in CI
+de87bcc Add a reproducible fixed-batch Gloo scaling benchmark
+a32eb81 Manage local model deployments and bounded artifact downloads
+895fe48 Synchronize CPU training and checkpoint recovery across Gloo ranks
+02c282f Verify causal loss, checkpoint alignment, tuning and exports independently
+8dd268a Verify model creation through the installed worker launcher
+8cc4edf Stabilize llama-server probability comparisons on byte token fixtures
+fc03eaa Serve authenticated PostgreSQL projects and supervised job workflows
+7421657 Verify integrated CPU jobs and harden install recovery
+da600c8 Package and manage per-user Linux installations
+85dc5b1 Build the authenticated CPU training dashboard
+d2bf71c Evaluate, quantize, export and run model inference on CPU
+0a1cfd5 Export CPU decoders to llama.cpp-compatible GGUF v3
+6625914 Adapt pretrained models with full-weight and LoRA training
+d1fc723 Recover CPU training from atomic verified checkpoints
+efab651 Add independent CPU workflow checks and benchmark harness
+d6ff3f1 Train CPU language models with streamed batches and AdamW
+8ddbbf6 Build the CPU Transformer model factory and versioned worker entry point
+e93dab7 Prepare and verify reproducible packed training datasets
+f66c895 Lock the Rust workspace dependencies
+f208d93 Implement Linux hardware profiling and isolated CPU worker runtime
+1254e5b Add shared worker artifact path and publication helpers
+14001ca Configure pinned toolchains and cross-architecture CI
+ecaa7ca Document Local AI architecture and milestone gates
+31f8a99 Initial commit
+$ git ls-files -s
+100644 a688a719413c6fc56efa7e21e0acb2f69aa69635 0	.github/workflows/ci.yml
+100644 809a245ee8c2be04b88342bee1a249a1d6c73958 0	.github/workflows/install.yml
+100644 681e815fde019cd21e7a0cf91d83e2123c79d8a8 0	.gitignore
+100644 b87d5fad3a2026b1d4f6eb330090af28f7d9beae 0	AGENTS.md
+100644 0420cc4de117a22b320d1a30043b41ae79571cb7 0	ARCHITECTURE.md
+100644 b632933e311591dd37681407fe685c9b62c9d81a 0	CONTRIBUTING.md
+100644 2e5131a656b9010fc98c1f6e32b4e1b7fd2df433 0	Cargo.lock
+100644 9f4a25cc21d1131c659dce64fc9fa61b834a9d7e 0	Cargo.toml
+100644 d645695673349e3947e8e5ae42332d0ac3164cd7 0	LICENSE
+100644 951b4397e044dd3deb62d4aa7051893dc5e5a501 0	README.md
+100644 d86f6934de76d4a81d12e7bc2cdc4d676f68d6e1 0	ROADMAP.md
+100644 ddc848ad56b246a774c5e6ff04c4d4e8acdf63a7 0	TASKS.md
+100644 f6abac5dec81910417f08cd85aa846f9c4fe1a33 0	crates/local-ai/Cargo.toml
+100644 0374d1c3278b9f5af86987ae86855439e8ad1be1 0	crates/local-ai/migrations/0001_registry.sql
+100644 9cf5f8dd690949c1a6626e7768493524a40148b1 0	crates/local-ai/migrations/0002_workspace.sql
+100644 5c38a3079c83e2b0d8c0d557b1904291da044acd 0	crates/local-ai/migrations/0003_deployments.sql
+100644 8f2ec59b4971cc74df419265c9e98eab8031b350 0	crates/local-ai/src/api.rs
+100644 f6a2d25246e5f1107653c776d040ac362ed908d3 0	crates/local-ai/src/api/db.rs
+100644 121bab7e6619ac1a944429f83855271a1b556366 0	crates/local-ai/src/api/deployments.rs
+100644 86b4e8102b60604fdfef6b83a86766146d4ce5df 0	crates/local-ai/src/distributed.rs
+100644 9be4a3f9d151d78114daf8b7f5963182fc4de938 0	crates/local-ai/src/hardware.rs
+100644 1cb0d75f55d5dd3ee6f400b2d20ad046bc85812d 0	crates/local-ai/src/lib.rs
+100644 13f094faa9133d1101ffbfddee1dd97844a17643 0	crates/local-ai/src/main.rs
+100644 876a382c85dd87f1d6c643404b57433de772c491 0	crates/local-ai/src/worker.rs
+100644 27e9059e1151497f2ee042723df026aad21d3a8d 0	crates/local-ai/tests/worker_lifecycle.rs
+100644 f30c687b7819b001a61ed9a3914591f7ea5d72ee 0	dashboard/README.md
+100644 9975f31af7fe2a963c8e05a411a750bb04b6aeab 0	dashboard/eslint.config.js
+100644 2e5a6689c2489a2708b5bf92b435ef710a76ae97 0	dashboard/index.html
+100644 cd5f1e82e16aede442d3eede9068ff38ff486474 0	dashboard/package-lock.json
+100644 628a8080aea48916a79e1a4158685b2b8a6e27c8 0	dashboard/package.json
+100644 dfbfc28588e200ee70286d8a92d41256cfabda05 0	dashboard/src/App.test.tsx
+100644 9af535d94b09206de37d0a03fb6a2981e62e2053 0	dashboard/src/App.tsx
+100644 bf258ae2bfc6319a5f248090df19c66618edd393 0	dashboard/src/api.ts
+100644 a64d186a116ae5fd302f4b16307113497aa90700 0	dashboard/src/main.tsx
+100644 b7a9183cdeb4647ba945e80c4d1402b589c5d839 0	dashboard/src/poll.ts
+100644 1a02d86e176284264fff92b245faa9a94897ebc0 0	dashboard/src/runs.tsx
+100644 90eae02a3c1eb2d2bcfec4da8f3b8d2e4da21e4c 0	dashboard/src/style.css
+100644 ecafe74efffde9f8aee068f1d157ad39ab1a08fc 0	dashboard/src/ui.tsx
+100644 9cfc2a4a6b97bda71b06aea73be493afa8fc859b 0	dashboard/src/workflows.tsx
+100644 32762d1c3e530a9c183372fd0f876cccb83897b4 0	dashboard/tsconfig.json
+100644 0969519b1e62f70b7472cd7699501a1046c14ec9 0	dashboard/vite.config.ts
+100644 56100cf5682d61c1a566f05bebf293404b6233fe 0	docs/architecture/datasets.md
+100644 a9695bf9ac2683f87311ebfb06b1a714c41665b2 0	docs/architecture/http-api.md
+100644 018d98fcb70cc6f971eb2c6a45621fe36a2241cf 0	docs/architecture/worker.md
+100644 3ec68efafc8b0e9640940882311f3040205223d4 0	docs/benchmarking/README.md
+100644 d012ea5dcbc8fa3f066e5106b78d3cdc8f4ce9fe 0	docs/benchmarking/cpu-backends.md
+100644 20db8d388cb02ae8b98eafda35d4e28203655cc6 0	docs/benchmarking/distributed.md
+100644 9d985e5a9c62f910a08fd1085c93f5733818a1dc 0	docs/benchmarking/results/ubuntu-24.04-x86_64-4vcpu-8g-repeated.json
+100644 63f5e8d3b9128e1d86b4a15b478c5ff80604ca28 0	docs/benchmarking/results/ubuntu-24.04-x86_64-8vcpu-16g-scope.json
+100644 d0a8bdc2874bd6be4667f84d8224c15d3948d331 0	docs/benchmarking/results/ubuntu-24.04-x86_64-smoke-8g-scope.json
+100644 7ccf25b430a1a2f428f41375f9b78cb3749166cb 0	docs/benchmarking/results/ubuntu-24.04-x86_64-smoke-native.json
+100644 e5a7909600e7c61bc68177de907d926e87b4c240 0	docs/benchmarking/two-vm-gloo.md
+100644 353505e415118c446f8182cd9e2fab700fe7121a 0	docs/benchmarking/ubuntu-24.04-x86_64-8vcpu-16g.md
+100644 9ec595a599e9cfa338cdfe05f9ab2a3102878bd7 0	docs/benchmarking/ubuntu-24.04-x86_64-smoke.md
+100644 eab12142a1e5f28323b4ce8850202e6317a44dca 0	docs/decisions/0001-worker-process.md
+100644 b500a3d64d4ee51e7981c0260264ff9f4c52520f 0	docs/decisions/0002-locked-linux-toolchains.md
+100644 8c88d30d33a9765b89d655cb9917c03cf156c5ec 0	docs/decisions/0003-cpu-collectives.md
+100644 97093110babcf97a9136a9639f405b6cc9d8422e 0	docs/deployment/README.md
+100644 5e319af764f457ea5c42e554492999d0a8c857a5 0	docs/deployment/distributed.md
+100644 a9d8e06788ae5896ae73fd4239f82a5d31e20dfd 0	docs/implementation/README.md
+100644 db7177ad2d38a4160708b4be9ae6a4387e629e58 0	docs/implementation/distributed-worker.md
+100644 16ec99eee4808f5d4a041b824d0f5d23247f9ee7 0	docs/implementation/gguf.md
+100644 15ce3e32cbc626c638214a6b516ca81f5fdf3a82 0	docs/implementation/ml.md
+100644 e656cce47c58ea2df814737d6db8e0f207ffaf5d 0	docs/implementation/operations.md
+100644 a52b00c763989feee51dae7edb7f7437aa89d562 0	docs/implementation/runtime.md
+100644 b5ee952699be414ea6f79af6cedb4c39d3f813d8 0	docs/security/README.md
+100644 6793d20919747dd92cfb5c9bc5e91cb747333d63 0	docs/security/dependency-audit.md
+100644 46659674cf9a6f838a70b54823649c1a85e2e4c1 0	docs/testing/README.md
+100644 5fdb9f830c132caf784b40ed8d5be4dceb96ebb4 0	docs/testing/distributed.md
+100644 d762f210ab5968e642ae9dc561ed4df98885c1f8 0	pyproject.toml
+100644 f4f0848315c598c1396c0e36ba56801698c606ec 0	python/local_ai_worker/__init__.py
+100644 24ef85b9d97b14437d2e3c384f5aba80fb8e13a7 0	python/local_ai_worker/__main__.py
+100644 eb8bf61581bee5685931bf24e1ada1a761315fa3 0	python/local_ai_worker/adapters.py
+100644 22918e754fdebe63dba6ef885436f9f92e83c0a0 0	python/local_ai_worker/batches.py
+100644 a589e4042d6b09b09ed9e0174d7678d699fdde23 0	python/local_ai_worker/checkpoints.py
+100644 7d0419e7fb5abe0b80ea3718446b2d3126df3043 0	python/local_ai_worker/config.py
+100644 d1c7d64d38879dfe2ec0977ba2ac9c54b63080aa 0	python/local_ai_worker/data.py
+100644 c9d244d6c474ba2c99c68971d03d7ffc1164978c 0	python/local_ai_worker/distributed.py
+100644 569ddcbfe696ca088862e9061334e8644b28b98f 0	python/local_ai_worker/gguf_export.py
+100644 89d0bcdc4f1ff2065a528670fed95c0399e89be2 0	python/local_ai_worker/model.py
+100644 b9f1786e7748472ff249a790cc058645c851a330 0	python/local_ai_worker/operations.py
+100644 67c6483c89a946073329e91b102bc990ee326d94 0	python/local_ai_worker/paths.py
+100644 78cf782cd6f43082e6df6d26f40550f2e4e8c936 0	python/local_ai_worker/resources.py
+100644 5b7231ef93e9b82928821d71dcfbb4a6ef47d844 0	python/local_ai_worker/training.py
+100644 1c40d703deadc8e90c2ad99f2ea0024e99fad401 0	rust-toolchain.toml
+100755 ee0e3c4057a10f64357f77b628abc6088bf6257c 0	scripts/install.sh
+100755 52e243faaa70003433227dc0ca9554e5f9c8426e 0	scripts/local-ai-launch.sh
+100755 ee22c47aa02fbb09baa0ca0be9964f1219c2c3ab 0	scripts/package.sh
+100755 534b5dc334e6e885f495c1e14bc8ce8fcc49a654 0	scripts/test-install.sh
+100644 93bdadbc5e54ddac627a8396fc5dd251fdb0832c 0	tests/e2e/benchmark_cli.py
+100644 80aeb8212d67d32d5b253a803041fc330070027d 0	tests/e2e/benchmark_distributed.py
+100644 c9f8af6a34463a0b42bcf555ff5b2443d296d6cc 0	tests/e2e/verify_api.py
+100644 738c485bf94d81afffe872d677613c11faa5141a 0	tests/e2e/verify_cli.py
+100644 bbedad97e149bddee2da9f824300714add92a695 0	tests/e2e/verify_distributed.py
+100644 1a7b55b44e1bc9190c64c7586c59506dd38e6f50 0	tests/test_adapters.py
+100644 2bb4db52e948e39c0b8c6d26ea0ba7eedd3d3f17 0	tests/test_data.py
+100644 3b4945b00d2fa7ffab5dba3cc1a5ddcd2689f6dc 0	tests/test_distributed.py
+100644 8c216c8b0b11598306c0dc6269a9c93e2dac455f 0	tests/test_gguf_export.py
+100644 531243f9b8a4d2a57a5113b8700e666d028d7141 0	tests/test_model.py
+100644 a1479859e4ec37eedbe8727146108e9b62718fba 0	tests/test_training.py
+100644 db80b7baf05a376c721a31dd554e6b9f414bc459 0	uv.lock

@@ -1,0 +1,10 @@
+[
+  ["B05","Actual browser artifact download","dashboard/src/workflows.tsx:405–445; dashboard/src/api.ts",
+   "After browser login with the existing audit project, use agent-browser download on the real GGUF download control, then compare bytes with the worker artifact.",
+   "Downloaded bytes matched the workspace export exactly. SHA-256 4424cda2600e426064ce7cb1f2376109f98595cb94f83206dafd644127b53b42.",
+   ["browser/browser-ancillary.log","browser/verify_ancillary.py","browser/deployment.png"],"PASS"],
+  ["B06","Mobile navigation and observed browser diagnostics","dashboard/src/App.tsx:261–307; dashboard/src/style.css",
+   "Switch Chromium to 390×844, open the mobile menu, navigate to Hardware, measure DOM width and collect browser errors/console.",
+   "Hardware navigation and real x86_64 fields worked. Document width 375 px in the 390 px viewport. No browser errors or console messages in this follow-up session.",
+   ["browser/browser-ancillary.log","browser/verify_ancillary.py","browser/hardware-mobile.png"],"PASS"]
+]

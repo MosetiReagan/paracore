@@ -1,0 +1,161 @@
+{
+  "workload": {
+    "dataset": "data",
+    "steps": 24,
+    "batch_size": 8,
+    "grad_accum": 2,
+    "seed": 2026,
+    "checkpoint_every": 24,
+    "config": {
+      "d_model": 64,
+      "n_heads": 4,
+      "n_layers": 2,
+      "d_ff": 128
+    }
+  },
+  "logical_cpus": 8,
+  "threads_per_rank": 2,
+  "repetitions": 3,
+  "median_single_tokens_per_second": 53573.52491952517,
+  "median_two_ranks_tokens_per_second": 46060.7376766542,
+  "speedup": 0.8597667923819422,
+  "parallel_efficiency": 0.4298833961909711,
+  "runs": {
+    "single": [
+      {
+        "wall_seconds": 3.1829693899999256,
+        "training_seconds": 0.45724077399790986,
+        "tokens": 24496,
+        "tokens_per_second": 53573.52491952517,
+        "steps_per_second": 52.48875726929311,
+        "rank_peak_rss_bytes": [
+          462069760
+        ],
+        "rank_average_rss_bytes": [
+          461106954.3589233
+        ],
+        "checkpoint_seconds": 0.008418174998951145,
+        "rank_average_cpu_percent": [
+          199.39852061491035
+        ],
+        "rank_cpu_seconds": [
+          0.9117313389999979
+        ]
+      },
+      {
+        "wall_seconds": 3.117898336997314,
+        "training_seconds": 0.4578135060000932,
+        "tokens": 24496,
+        "tokens_per_second": 53506.50358487898,
+        "steps_per_second": 52.42309299628901,
+        "rank_peak_rss_bytes": [
+          462766080
+        ],
+        "rank_average_rss_bytes": [
+          461820925.8431605
+        ],
+        "checkpoint_seconds": 0.007422720002068672,
+        "rank_average_cpu_percent": [
+          198.17834863085375
+        ],
+        "rank_cpu_seconds": [
+          0.9072872459999992
+        ]
+      },
+      {
+        "wall_seconds": 2.9380264110004646,
+        "training_seconds": 0.3009801849912037,
+        "tokens": 24496,
+        "tokens_per_second": 81387.41758270867,
+        "steps_per_second": 79.73946856568452,
+        "rank_peak_rss_bytes": [
+          461811712
+        ],
+        "rank_average_rss_bytes": [
+          461050694.2831126
+        ],
+        "checkpoint_seconds": 0.007273538001754787,
+        "rank_average_cpu_percent": [
+          201.72305197358514
+        ],
+        "rank_cpu_seconds": [
+          0.6071464149999986
+        ]
+      }
+    ],
+    "two_ranks": [
+      {
+        "wall_seconds": 3.210100602998864,
+        "training_seconds": 0.5318195329818991,
+        "tokens": 24496,
+        "tokens_per_second": 46060.7376766542,
+        "steps_per_second": 45.128090473534485,
+        "rank_peak_rss_bytes": [
+          460840960,
+          460742656
+        ],
+        "rank_average_rss_bytes": [
+          460277703.210802,
+          459895161.5919402
+        ],
+        "checkpoint_seconds": 0.008074643999862019,
+        "rank_average_cpu_percent": [
+          192.3347147978512,
+          174.7485242033907
+        ],
+        "rank_cpu_seconds": [
+          1.022873582,
+          0.9329866729999998
+        ]
+      },
+      {
+        "wall_seconds": 3.824561173998518,
+        "training_seconds": 0.5505654859807692,
+        "tokens": 24496,
+        "tokens_per_second": 44492.43663787458,
+        "steps_per_second": 43.5915447137896,
+        "rank_peak_rss_bytes": [
+          460320768,
+          460582912
+        ],
+        "rank_average_rss_bytes": [
+          459795121.06347215,
+          459856376.51779187
+        ],
+        "checkpoint_seconds": 0.008890370001608972,
+        "rank_average_cpu_percent": [
+          182.38949853734118,
+          168.10047581787168
+        ],
+        "rank_cpu_seconds": [
+          1.0041736290000003,
+          0.9316577399999995
+        ]
+      },
+      {
+        "wall_seconds": 3.217281589000777,
+        "training_seconds": 0.5185964980046265,
+        "tokens": 24496,
+        "tokens_per_second": 47235.18206206913,
+        "steps_per_second": 46.27875446969542,
+        "rank_peak_rss_bytes": [
+          460550144,
+          460144640
+        ],
+        "rank_average_rss_bytes": [
+          459985646.56724375,
+          459632550.5469731
+        ],
+        "checkpoint_seconds": 0.008604957998613827,
+        "rank_average_cpu_percent": [
+          189.39162504549674,
+          189.2474622516884
+        ],
+        "rank_cpu_seconds": [
+          0.9821783349999991,
+          0.986779761000002
+        ]
+      }
+    ]
+  }
+}

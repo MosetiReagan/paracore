@@ -1,0 +1,76 @@
+$ bash -c git\ rev-parse\ HEAD\ \&\&\ rg\ -n\ \"\^def\ \|\^class\ \|\^_MAX\"\ python/local_ai_worker/\{data\,paths\,batches\}.py\ \&\&\ rg\ -n\ \"prepare_dataset\|verify_dataset\|artifact_path\|starts_with\"\ crates/local-ai/src/\{api\,worker\}.rs\ dashboard/src/workflows.tsx\ \&\&\ git\ ls-files\ python/local_ai_worker\ tests/test_data.py\ docs/architecture/datasets.md
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:31Z
+37e31c35ac0330b1dfb8ef3467b50e10ab66e20d
+python/local_ai_worker/batches.py:17:class PackedDataset:
+python/local_ai_worker/batches.py:103:def open_dataset(workspace: Path, relative: object) -> PackedDataset:
+python/local_ai_worker/paths.py:14:_MAX_JSON_BYTES = 1 << 20
+python/local_ai_worker/paths.py:17:def workspace_path(workspace: Path, value: object, *, must_exist: bool = True) -> Path:
+python/local_ai_worker/paths.py:39:def file_path(directory: Path, name: str) -> Path:
+python/local_ai_worker/paths.py:46:def read_json(path: Path) -> object:
+python/local_ai_worker/paths.py:54:def _invalid_constant(constant: str) -> None:
+python/local_ai_worker/paths.py:58:def write_json(path: Path, value: object) -> None:
+python/local_ai_worker/paths.py:65:def sha256_file(path: Path) -> str:
+python/local_ai_worker/paths.py:70:def sync_directory(directory: Path) -> None:
+python/local_ai_worker/paths.py:78:def _rename_new(source: Path, destination: Path) -> None:
+python/local_ai_worker/paths.py:101:def _create_durable_parents(directory: Path) -> None:
+python/local_ai_worker/paths.py:113:def atomic_directory(path: Path) -> Iterator[Path]:
+python/local_ai_worker/data.py:37:_MAX_RECORD_BYTES = 1 << 20
+python/local_ai_worker/data.py:38:_MAX_SAMPLE_BYTES = 8 << 20
+python/local_ai_worker/data.py:39:_MAX_ROW_GROUP_BYTES = 256 << 20
+python/local_ai_worker/data.py:40:_MAX_TOKENIZER_BYTES = 128 << 20
+python/local_ai_worker/data.py:41:_MAX_SOURCE_PATH_JSON_BYTES = 768 << 10
+python/local_ai_worker/data.py:46:class Preparation:
+python/local_ai_worker/data.py:101:def _integer(value: object, field: str, minimum: int, maximum: int) -> int:
+python/local_ai_worker/data.py:107:def _lines(stream: BinaryIO) -> Iterator[tuple[str, int]]:
+python/local_ai_worker/data.py:116:class _CsvLines:
+python/local_ai_worker/data.py:132:def _csv_records(stream: BinaryIO, column: str) -> Iterator[str]:
+python/local_ai_worker/data.py:152:def _parquet_file(source: BinaryIO | Path) -> pq.ParquetFile:
+python/local_ai_worker/data.py:160:def _check_row_groups(parquet: pq.ParquetFile) -> None:
+python/local_ai_worker/data.py:167:def _parquet_records(stream: BinaryIO, column: str) -> Iterator[object]:
+python/local_ai_worker/data.py:185:def _records(stream: BinaryIO, suffix: str, column: str) -> Iterator[object]:
+python/local_ai_worker/data.py:206:def _clean(value: object) -> str:
+python/local_ai_worker/data.py:216:def _file_identity(file: os.stat_result) -> tuple[int, int, int, int, int]:
+python/local_ai_worker/data.py:220:def _spool(
+python/local_ai_worker/data.py:289:def _assign_validation(database: sqlite3.Connection, total: int, fraction: float) -> int:
+python/local_ai_worker/data.py:305:def _texts(database: sqlite3.Connection, validation: bool) -> Iterator[str]:
+python/local_ai_worker/data.py:313:def _sample(database: sqlite3.Connection) -> list[str]:
+python/local_ai_worker/data.py:327:def _read_tokenizer(path: Path) -> tuple[Tokenizer, bytes]:
+python/local_ai_worker/data.py:348:def _train_tokenizer(database: sqlite3.Connection, vocab_size: int) -> Tokenizer:
+python/local_ai_worker/data.py:383:def _schema(width: int) -> pa.Schema:
+python/local_ai_worker/data.py:395:def _write_split(path: Path, texts: Iterator[str], tokenizer: Tokenizer, block_size: int) -> dict:
+python/local_ai_worker/data.py:441:def _canonical_hash(data: dict) -> str:
+python/local_ai_worker/data.py:447:def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+python/local_ai_worker/data.py:512:def _verify_manifest(data: object) -> dict:
+python/local_ai_worker/data.py:549:def load_manifest(dataset: Path, *, verify_files: bool = True) -> dict:
+python/local_ai_worker/data.py:563:def _verify_split(path: Path, split: str, manifest: dict) -> None:
+python/local_ai_worker/data.py:612:def verify(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+dashboard/src/workflows.tsx:130:        <OperationForm props={props} operation="verify_dataset" describe={(data) => ({ dataset: path(data, 'dataset') })}>
+dashboard/src/workflows.tsx:136:      <OperationForm props={props} operation="prepare_dataset" describe={(data) => {
+dashboard/src/workflows.tsx:201:    if (job.operation !== 'prepare_dataset' && job.operation !== 'verify_dataset') continue;
+crates/local-ai/src/worker.rs:45:            Self::PrepareDataset => "prepare_dataset",
+crates/local-ai/src/worker.rs:46:            Self::VerifyDataset => "verify_dataset",
+crates/local-ai/src/api.rs:606:        if entry.file_name().as_encoded_bytes().starts_with(b".") {
+crates/local-ai/src/api.rs:663:async fn artifact_path(root: &Path, relative: &str) -> HttpResult<PathBuf> {
+crates/local-ai/src/api.rs:669:        if part.is_empty() || part.starts_with('.') || part.contains('\\') {
+crates/local-ai/src/api.rs:692:    let path = artifact_path(&root, &relative).await?;
+crates/local-ai/src/api.rs:714:    !name.starts_with('.')
+docs/architecture/datasets.md
+python/local_ai_worker/__init__.py
+python/local_ai_worker/__main__.py
+python/local_ai_worker/adapters.py
+python/local_ai_worker/batches.py
+python/local_ai_worker/checkpoints.py
+python/local_ai_worker/config.py
+python/local_ai_worker/data.py
+python/local_ai_worker/distributed.py
+python/local_ai_worker/gguf_export.py
+python/local_ai_worker/model.py
+python/local_ai_worker/operations.py
+python/local_ai_worker/paths.py
+python/local_ai_worker/resources.py
+python/local_ai_worker/training.py
+tests/test_data.py
+
+exit_code=0
+end_utc=2026-12-03T17:41:31Z

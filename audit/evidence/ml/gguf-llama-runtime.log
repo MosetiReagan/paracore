@@ -1,0 +1,8 @@
+$ env PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 LOCAL_AI_LLAMA_SERVER=/tmp/local-ai-llama/build/bin/llama-server .venv/bin/python -B -m pytest -p no:cacheprovider -q tests/test_gguf_export.py
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:43:46Z
+.....                                                                    [100%]
+5 passed in 1.34s
+
+exit_code=0
+end_utc=2026-12-03T17:43:48Z

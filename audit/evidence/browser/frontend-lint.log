@@ -1,0 +1,10 @@
+$ npm run lint
+working_directory=/home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/frontend/dashboard
+start_utc=2026-12-03T17:43:03Z
+
+> @local-ai/dashboard@0.1.0 lint
+> eslint . && tsc --noEmit
+
+
+exit_code=0
+end_utc=2026-12-03T17:43:09Z

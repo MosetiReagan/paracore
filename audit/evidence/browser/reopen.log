@@ -1,0 +1,8 @@
+$ agent-browser --session localai-audit-2713168c08a1 --headed open http://127.0.0.1:8056
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:24:28Z
+✓ Local AI | Workbench
+  http://127.0.0.1:8056/
+
+exit_code=0
+end_utc=2026-12-03T18:24:28Z

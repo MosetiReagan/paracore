@@ -1,0 +1,7 @@
+$ agent-browser --session localai-audit-2713168c08a1 snapshot -i
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:23:48Z
+(no interactive elements)
+
+exit_code=0
+end_utc=2026-12-03T18:23:49Z

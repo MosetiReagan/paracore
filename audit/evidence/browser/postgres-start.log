@@ -1,0 +1,8 @@
+$ /usr/lib/postgresql/16/bin/pg_ctl -D /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/db -l /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/postgres.log -o -k\ /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/sock\ -p\ 55472\ -c\ listen_addresses=\ -c\ fsync=on -w start
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:44Z
+waiting for server to start.... done
+server started
+
+exit_code=0
+end_utc=2026-12-03T17:41:44Z

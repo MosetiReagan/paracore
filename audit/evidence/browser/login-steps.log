@@ -1,0 +1,12 @@
+$ agent-browser fill input[name=token] invalid-audit-token
+✓ Done
+$ agent-browser find role button click --name "Connect to API" --exact
+✓ Done
+$ agent-browser wait --text "The server rejected this access token."
+The server rejected this access token.
+$ agent-browser fill input[name=token] "$(cat PRIVATE_TOKEN_FILE)"
+✓ Done
+$ agent-browser find role button click --name "Connect to API" --exact
+✓ Done
+$ agent-browser wait --text "Create a project"
+✗ Wait timed out after 25000ms

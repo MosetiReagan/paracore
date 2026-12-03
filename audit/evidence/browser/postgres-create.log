@@ -1,0 +1,6 @@
+$ createdb -h /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/sock -p 55472 local_ai_browser
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:44Z
+
+exit_code=0
+end_utc=2026-12-03T17:41:44Z

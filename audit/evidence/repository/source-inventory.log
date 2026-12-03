@@ -1,0 +1,200 @@
+$ bash -euc $'\ngit ls-files\ngit status --short --ignored\nrg -n "TODO|FIXME|placeholder|unimplemented!|todo!" crates python dashboard/src .github scripts || test "$?" = 1\nrg -n "\\.route\\(|^pub enum Operation|^async fn schedule|^fn rank|^def _dispatch|^pub async fn run" crates/local-ai/src python/local_ai_worker/__main__.py\nrg -n "^name:|^  [a-z-]+:|image:|runner:|install|audit|test" .github/workflows\nsource "$HOME/.cargo/env"\ncargo tree --locked --depth 1\n'
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:28:07Z
+.github/workflows/ci.yml
+.github/workflows/install.yml
+.gitignore
+AGENTS.md
+ARCHITECTURE.md
+CONTRIBUTING.md
+Cargo.lock
+Cargo.toml
+LICENSE
+README.md
+ROADMAP.md
+TASKS.md
+crates/local-ai/Cargo.toml
+crates/local-ai/migrations/0001_registry.sql
+crates/local-ai/migrations/0002_workspace.sql
+crates/local-ai/migrations/0003_deployments.sql
+crates/local-ai/src/api.rs
+crates/local-ai/src/api/db.rs
+crates/local-ai/src/api/deployments.rs
+crates/local-ai/src/distributed.rs
+crates/local-ai/src/hardware.rs
+crates/local-ai/src/lib.rs
+crates/local-ai/src/main.rs
+crates/local-ai/src/worker.rs
+crates/local-ai/tests/worker_lifecycle.rs
+dashboard/README.md
+dashboard/eslint.config.js
+dashboard/index.html
+dashboard/package-lock.json
+dashboard/package.json
+dashboard/src/App.test.tsx
+dashboard/src/App.tsx
+dashboard/src/api.ts
+dashboard/src/main.tsx
+dashboard/src/poll.ts
+dashboard/src/runs.tsx
+dashboard/src/style.css
+dashboard/src/ui.tsx
+dashboard/src/workflows.tsx
+dashboard/tsconfig.json
+dashboard/vite.config.ts
+docs/architecture/datasets.md
+docs/architecture/http-api.md
+docs/architecture/worker.md
+docs/benchmarking/README.md
+docs/benchmarking/cpu-backends.md
+docs/benchmarking/distributed.md
+docs/benchmarking/results/ubuntu-24.04-x86_64-4vcpu-8g-repeated.json
+docs/benchmarking/results/ubuntu-24.04-x86_64-8vcpu-16g-scope.json
+docs/benchmarking/results/ubuntu-24.04-x86_64-smoke-8g-scope.json
+docs/benchmarking/results/ubuntu-24.04-x86_64-smoke-native.json
+docs/benchmarking/two-vm-gloo.md
+docs/benchmarking/ubuntu-24.04-x86_64-8vcpu-16g.md
+docs/benchmarking/ubuntu-24.04-x86_64-smoke.md
+docs/decisions/0001-worker-process.md
+docs/decisions/0002-locked-linux-toolchains.md
+docs/decisions/0003-cpu-collectives.md
+docs/deployment/README.md
+docs/deployment/distributed.md
+docs/implementation/README.md
+docs/implementation/distributed-worker.md
+docs/implementation/gguf.md
+docs/implementation/ml.md
+docs/implementation/operations.md
+docs/implementation/runtime.md
+docs/security/README.md
+docs/security/dependency-audit.md
+docs/testing/README.md
+docs/testing/distributed.md
+pyproject.toml
+python/local_ai_worker/__init__.py
+python/local_ai_worker/__main__.py
+python/local_ai_worker/adapters.py
+python/local_ai_worker/batches.py
+python/local_ai_worker/checkpoints.py
+python/local_ai_worker/config.py
+python/local_ai_worker/data.py
+python/local_ai_worker/distributed.py
+python/local_ai_worker/gguf_export.py
+python/local_ai_worker/model.py
+python/local_ai_worker/operations.py
+python/local_ai_worker/paths.py
+python/local_ai_worker/resources.py
+python/local_ai_worker/training.py
+rust-toolchain.toml
+scripts/install.sh
+scripts/local-ai-launch.sh
+scripts/package.sh
+scripts/test-install.sh
+tests/e2e/benchmark_cli.py
+tests/e2e/benchmark_distributed.py
+tests/e2e/verify_api.py
+tests/e2e/verify_cli.py
+tests/e2e/verify_distributed.py
+tests/test_adapters.py
+tests/test_data.py
+tests/test_distributed.py
+tests/test_gguf_export.py
+tests/test_model.py
+tests/test_training.py
+uv.lock
+?? audit/
+!! .pytest_cache/
+!! .ruff_cache/
+!! .venv/
+!! dashboard/dist/
+!! dashboard/node_modules/
+!! dist/
+!! python/local_ai_worker/__pycache__/
+!! target/
+!! tests/__pycache__/
+!! tests/e2e/__pycache__/
+dashboard/src/workflows.tsx:58:    <input name={name} required={!optional} list={list} placeholder="Project-relative path" autoComplete="off" />
+dashboard/src/App.tsx:155:        <label className="field"><span>Project name</span><input name="name" required maxLength={100} placeholder="e.g. Research corpus" /></label>
+python/local_ai_worker/__main__.py:53:def _dispatch() -> dict:
+crates/local-ai/src/distributed.rs:587:pub async fn run(
+crates/local-ai/src/api.rs:416:        .route("/hardware", get(get_hardware))
+crates/local-ai/src/api.rs:417:        .route("/settings", get(get_settings))
+crates/local-ai/src/api.rs:418:        .route("/projects", get(list_projects).post(create_project))
+crates/local-ai/src/api.rs:419:        .route("/projects/{id}/artifacts", get(list_artifacts))
+crates/local-ai/src/api.rs:420:        .route("/projects/{id}/sources/{filename}", put(upload_source))
+crates/local-ai/src/api.rs:421:        .route("/projects/{id}/jobs", get(list_jobs).post(create_job))
+crates/local-ai/src/api.rs:422:        .route("/projects/{id}/artifacts/{*path}", get(download_artifact))
+crates/local-ai/src/api.rs:423:        .route(
+crates/local-ai/src/api.rs:427:        .route(
+crates/local-ai/src/api.rs:431:        .route("/deployments/{id}/generate", post(deployments::generate))
+crates/local-ai/src/api.rs:432:        .route("/jobs/{id}", get(get_job))
+crates/local-ai/src/api.rs:433:        .route("/jobs/{id}/events", get(list_events))
+crates/local-ai/src/api.rs:434:        .route("/jobs/{id}/cancel", post(cancel_job))
+crates/local-ai/src/api.rs:435:        .route("/jobs/{id}/resume", post(resume_job))
+crates/local-ai/src/api.rs:440:        .route(
+crates/local-ai/src/api.rs:966:async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationToken) -> Result<()> {
+crates/local-ai/src/worker.rs:29:pub enum Operation {
+crates/local-ai/src/worker.rs:131:pub async fn run(
+.github/workflows/install.yml:1:name: Linux release installation
+.github/workflows/install.yml:5:  push:
+.github/workflows/install.yml:11:      - ".github/workflows/install.yml"
+.github/workflows/install.yml:18:  contents: read
+.github/workflows/install.yml:21:  package:
+.github/workflows/install.yml:38:  install:
+.github/workflows/install.yml:44:        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+.github/workflows/install.yml:45:        image: ["ubuntu:22.04", "ubuntu:24.04", "debian:12", "debian:13"]
+.github/workflows/install.yml:55:          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+.github/workflows/install.yml:72:      - name: Verify and exercise the installation
+.github/workflows/install.yml:78:          shellcheck "$source_dir"/scripts/{install,local-ai-launch,package,test-install}.sh
+.github/workflows/install.yml:79:          "$source_dir/scripts/test-install.sh" "$source_dir"
+.github/workflows/ci.yml:1:name: CI
+.github/workflows/ci.yml:4:  push:
+.github/workflows/ci.yml:8:  contents: read
+.github/workflows/ci.yml:11:  runtime:
+.github/workflows/ci.yml:15:        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+.github/workflows/ci.yml:19:        image: postgres:16
+.github/workflows/ci.yml:22:          POSTGRES_PASSWORD: local_ai_test
+.github/workflows/ci.yml:23:          POSTGRES_DB: local_ai_test
+.github/workflows/ci.yml:26:          --health-cmd "pg_isready -U local_ai -d local_ai_test"
+.github/workflows/ci.yml:35:        run: rustup toolchain install --profile minimal --component rustfmt --component clippy
+.github/workflows/ci.yml:41:        run: cargo test --locked --workspace
+.github/workflows/ci.yml:47:      - name: Verify the CPU workflow through the installed worker interface
+.github/workflows/ci.yml:48:        run: uv run --locked --python 3.12 python tests/e2e/verify_cli.py --binary target/debug/local-ai
+.github/workflows/ci.yml:51:          DATABASE_URL: postgresql://local_ai:local_ai_test@127.0.0.1:5432/local_ai_test
+.github/workflows/ci.yml:52:        run: uv run --locked --python 3.12 python tests/e2e/verify_api.py --binary target/debug/local-ai --verify-tls
+.github/workflows/ci.yml:54:        run: uv run --locked --python 3.12 python tests/e2e/verify_distributed.py --binary target/debug/local-ai
+.github/workflows/ci.yml:56:  worker:
+.github/workflows/ci.yml:60:        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+.github/workflows/ci.yml:76:        run: uv audit --locked --preview-features audit-command
+.github/workflows/ci.yml:77:      - name: Verify CPU PyTorch and run tests
+.github/workflows/ci.yml:80:          uv run --locked pytest
+.github/workflows/ci.yml:82:  rust-dependencies:
+.github/workflows/ci.yml:90:          rustup toolchain install --profile minimal
+.github/workflows/ci.yml:91:          cargo install cargo-audit --locked --version 0.23.0
+.github/workflows/ci.yml:92:          cargo audit
+.github/workflows/ci.yml:94:  dashboard:
+.github/workflows/ci.yml:109:      - run: npm audit
+.github/workflows/ci.yml:111:      - run: npm test
+local-ai v0.1.0 (/home/boxd/local_ai/crates/local-ai)
+├── anyhow v1.0.105
+├── axum v0.8.9
+├── axum-server v0.8.0
+├── clap v4.6.10
+├── futures-util v0.3.34
+├── libc v0.2.191
+├── rustls v0.23.47
+├── serde v1.0.229
+├── serde_json v1.0.154
+├── sha2 v0.10.9
+├── sqlx-core v0.8.6
+├── sqlx-postgres v0.8.6
+├── subtle v2.6.1
+├── tempfile v3.27.0
+├── time v0.3.55
+├── tokio v1.54.1
+├── tokio-util v0.7.20
+├── tower-http v0.6.11
+└── uuid v1.29.3
+
+exit_code=0
+end_utc=2026-12-03T18:28:08Z

@@ -1,0 +1,8 @@
+$ python3 -c $'\nfrom collections import Counter\nimport json,re\nfrom pathlib import Path\nroot=Path("audit")\nrequired={"EXECUTIVE_SUMMARY","FEATURE_VERIFICATION","ARCHITECTURE_AUDIT","END_TO_END_RESULTS","SECURITY_AUDIT","PERFORMANCE_AUDIT","TEST_QUALITY","DOCUMENTATION_AUDIT","RELEASE_READINESS"}\nassert required == {f.stem for f in root.glob("*.md")}\nreport=json.loads((root/"evidence/findings.json").read_text())\ncnt=Counter(item["status"] for item in report["findings"])\nassert all(cnt[key]==value for key,value in report["counts"].items())\nassert all((root/"evidence"/e).is_file() for row in report["findings"] for e in row["evidence"])\nfor path in root.glob("*.md"):\n    for target in re.findall(r"\\[[^\\[\\]\\n]+\\]\\(([^()\\n ]+)\\)",path.read_text()):\n        rel=target.split("#")[0]\n        if rel and ":" not in rel and rel!="evidence/repository/preservation.log":\n            assert (path.parent/rel).exists(),(path,target)\nsecret=Path("/home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/token").read_bytes().strip()\nassert all(secret not in f.read_bytes() for f in root.rglob("*") if f.is_file())\nprint("All nine reports, linked evidence, finding counts and browser-token redaction verified.")\nprint(report["counts"])\n'
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:33:00Z
+All nine reports, linked evidence, finding counts and browser-token redaction verified.
+{'PASS': 46, 'PARTIAL': 6, 'FAIL': 7, 'NOT VERIFIED': 4, 'NOT APPLICABLE': 0}
+
+exit_code=0
+end_utc=2026-12-03T18:33:00Z

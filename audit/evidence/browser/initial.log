@@ -1,0 +1,10 @@
+$ agent-browser snapshot -i
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:43:31Z
+- generic "Local AIWorkbenchConnect to Local AIEnter the API access token configured on this host.API access to" [ref=e1] clickable [onclick]
+  - heading "Connect to Local AI" [level=1, ref=e2]
+  - textbox "API access token" [required, ref=e4]
+  - button "Connect to API" [ref=e3]
+
+exit_code=0
+end_utc=2026-12-03T17:43:31Z

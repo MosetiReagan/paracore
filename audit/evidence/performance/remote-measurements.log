@@ -1,0 +1,7 @@
+$ bash -euc $'\nboxd machine exec local-ai-independent-audit8 --timeout 330 -- \'cd independent-audit/source && mkdir -p scratch && env TMPDIR="$PWD/scratch" systemd-run --user --scope --quiet -p CPUQuota=400% -p MemoryMax=8G taskset -c 0-3 .venv/bin/python tests/e2e/benchmark_cli.py --binary target/release/local-ai --revision 37e31c35ac0330b1dfb8ef3467b50e10ab66e20d --threads 4 --repeats 3 --with-evaluation > 4cpu.json && env TMPDIR="$PWD/scratch" systemd-run --user --scope --quiet -p CPUQuota=800% -p MemoryMax=16G .venv/bin/python tests/e2e/benchmark_cli.py --binary target/release/local-ai --revision 37e31c35ac0330b1dfb8ef3467b50e10ab66e20d --threads 4 8 --repeats 3 --with-evaluation > 8cpu.json && env TMPDIR="$PWD/scratch" .venv/bin/python tests/e2e/benchmark_distributed.py --steps 24 --threads-per-rank 2 --repetitions 3 > distributed.json\'\nfor file in 4cpu 8cpu distributed; do\n  boxd machine cp "local-ai-independent-audit8:independent-audit/source/$file.json" "audit/evidence/performance/$file.json"\ndone\n'
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:22:20Z
+error: no machine "local-ai-independent-audit8" in nyc
+
+exit_code=1
+end_utc=2026-12-03T18:22:20Z

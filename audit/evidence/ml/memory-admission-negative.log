@@ -1,0 +1,7 @@
+$ target/debug/local-ai run create_model --workspace /home/boxd/.cache/local-ai-independent-audit/ml-37e31c35/run.H5cysfR5 --spec /home/boxd/.cache/local-ai-independent-audit/ml-37e31c35/run.H5cysfR5/overbudget.json --python /home/boxd/local_ai/.venv/bin/python --threads 1
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:44:39Z
+Error: worker failed (exit status: 1): estimated model allocation (158348581011456 bytes) exceeds available RAM (10552856576 bytes)
+
+exit_code=1
+end_utc=2026-12-03T17:44:41Z

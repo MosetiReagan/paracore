@@ -1,0 +1,9 @@
+$ bash -euc $'\nroot=/home/boxd/.cache/local-ai-independent-audit\ngit clone --local --no-hardlinks /home/boxd/local_ai "$root/source"\ngit -C "$root/source" rev-parse HEAD\ngit -C "$root/source" status --porcelain=v1\nmkdir -p "$root/scratch"\n'
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:40Z
+Cloning into '/home/boxd/.cache/local-ai-independent-audit/source'...
+done.
+37e31c35ac0330b1dfb8ef3467b50e10ab66e20d
+
+exit_code=0
+end_utc=2026-12-03T17:41:40Z

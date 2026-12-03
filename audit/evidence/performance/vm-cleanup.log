@@ -1,0 +1,7 @@
+$ boxd machine remove local-ai-independent-audit8 -y
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:28:07Z
+destroyed local-ai-independent-audit8
+
+exit_code=0
+end_utc=2026-12-03T18:28:07Z

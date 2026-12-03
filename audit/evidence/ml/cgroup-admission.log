@@ -1,0 +1,8 @@
+$ systemd-run --user --scope --quiet -p MemoryMax=1G -p CPUQuota=100% .venv/bin/python -B -c from\ local_ai_worker.resources\ import\ available_memory\;\ from\ pathlib\ import\ Path\;\ group\ =\ Path\(\"/sys/fs/cgroup\"\)\ /\ Path\(\"/proc/self/cgroup\"\).read_text\(\).strip\(\).partition\(\"::/\"\)\[2\]\;\ print\(\"scope_limit_bytes\"\,\ \(group\ /\ \"memory.max\"\).read_text\(\).strip\(\)\)\;\ value\ =\ available_memory\(\)\;\ print\(\"admissible_bytes\"\,\ value\)\;\ assert\ 0\ \<\ value\ \<=\ 2\*\*30
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:44:39Z
+scope_limit_bytes 1073741824
+admissible_bytes 1068515328
+
+exit_code=0
+end_utc=2026-12-03T17:44:39Z

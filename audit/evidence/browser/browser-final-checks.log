@@ -1,0 +1,8 @@
+$ bash -euc $'\nexport AGENT_BROWSER_SESSION=localai-audit-2713168c08a1\nroot=/home/boxd/.cache/local-ai-independent-audit\nexport AUDIT_BROWSER_DOWNLOAD="$root/browser-audit-model.gguf"\nset -x\nagent-browser download "[aria-label=\\"Download exports/gguf/model.gguf\\"]" "$AUDIT_BROWSER_DOWNLOAD"\nexpected=$(find /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/workspace -path "*/exports/gguf/model.gguf" -print -quit)\ncmp "$expected" "$AUDIT_BROWSER_DOWNLOAD"\nsha256sum "$expected" "$AUDIT_BROWSER_DOWNLOAD"\nagent-browser screenshot /home/boxd/local_ai/audit/evidence/browser/deployment.png\nagent-browser set viewport 390 844\nagent-browser click "[aria-label=\\"Open navigation\\"]"\nagent-browser find role button click --name Hardware --exact\nagent-browser wait --text "x86_64"\nagent-browser eval "JSON.stringify({width:document.documentElement.scrollWidth,inner:innerWidth,heading:document.querySelector(\\"main h1\\").textContent})"\nagent-browser screenshot /home/boxd/local_ai/audit/evidence/browser/hardware-mobile.png\nagent-browser errors\nagent-browser console\n'
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:29:28Z
++ agent-browser download '[aria-label="Download exports/gguf/model.gguf"]' /home/boxd/.cache/local-ai-independent-audit/browser-audit-model.gguf
+✗ Element not found: [aria-label="Download exports/gguf/model.gguf"]. Verify the selector, role, or name is correct and the element exists in the DOM.
+
+exit_code=1
+end_utc=2026-12-03T18:29:29Z

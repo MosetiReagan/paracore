@@ -1,0 +1,913 @@
+{
+  "counts": {
+    "PASS": 46,
+    "PARTIAL": 6,
+    "FAIL": 7,
+    "NOT VERIFIED": 4,
+    "NOT APPLICABLE": 0
+  },
+  "findings": [
+    {
+      "id": "A01",
+      "feature": "Clean build and Rust\u2013Python\u2013React ownership",
+      "source": "Cargo.toml; crates/local-ai/src/{api,worker,distributed}.rs; python/local_ai_worker/__main__.py; dashboard/src/api.ts",
+      "method": "Fresh local clone at the recorded SHA. Run cargo build --locked --workspace, uv sync --locked, npm ci and npm run build; compare process and live HTTP evidence.",
+      "result": "All three components built from locked inputs. Rust owns lifecycles, HTTP and PostgreSQL; its supervised Python process handles the versioned operations; the React client used live API responses.",
+      "evidence": [
+        "repository/clean-checkout.log",
+        "repository/build-rust.log",
+        "repository/build-python.log",
+        "repository/build-dashboard.log",
+        "rust/10-live-worker-and-queue-probe.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "A02",
+      "feature": "Implementation inventory, dependency relationships and placeholders",
+      "source": "crates/local-ai; python/local_ai_worker; dashboard/src; Cargo.lock; uv.lock; dashboard/package-lock.json",
+      "method": "git ls-files; rg for TODO/FIXME/placeholder/unimplemented paths, registry/routes; cargo tree --locked --depth 1; trace dashboard client and worker dispatch.",
+      "result": "Tracked components and locks were present. No placeholder feature handlers or component-level dependency cycle was identified. Healthz is a static liveness response. The audit did not exhaustively prove dependency minimality or dead-code absence.",
+      "evidence": [
+        "repository/source-inventory.log",
+        "security/architecture-defenses.log"
+      ],
+      "status": "PARTIAL",
+      "severity": "",
+      "closure": "Use language-specific unused-code/dependency analysis in CI; confirm each candidate by reachability review."
+    },
+    {
+      "id": "A03",
+      "feature": "Hosted CI execution",
+      "source": ".github/workflows/{ci,install}.yml",
+      "method": "Read both workflows and match commands to locally executed invocations.",
+      "result": "Workflow definitions include Rust, worker, npm, PG E2E and distro/runner matrices. No hosted run of this exact commit was verified.",
+      "evidence": [
+        "repository/source-inventory.log"
+      ],
+      "status": "NOT VERIFIED",
+      "severity": "",
+      "closure": "Run and retain hosted workflow results for the release commit."
+    },
+    {
+      "id": "ML-01",
+      "feature": "Transformer configuration, parameter initialization, serialization and reload",
+      "source": "model.py:30\u2013175, model.py:190\u2013204",
+      "method": "`model.py:30\u2013175`, `model.py:190\u2013204`. CLI `prepare_dataset`, `create_model` twice with seed 92, malformed 5-head config, Safetensors inspection, an independent attention graph, and downstream reload.",
+      "result": "9,738 scalar parameters in 29 tensors, matching serialized tensor element counts. Same-seed tensors bitwise equal. Verified bias, normalization and initialized weight behavior. Invalid head count rejected and no artifact published.",
+      "evidence": [
+        "ml/fresh-build-workflow.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-02",
+      "feature": "CPU training, AdamW, accumulation, LR schedule, activation checkpointing and telemetry",
+      "source": "training.py:45\u2013220,269\u2013296, model.py:115\u2013131, __main__.py:74\u201396",
+      "method": "`training.py:45\u2013220,269\u2013296`, `model.py:115\u2013131`, `__main__.py:74\u201396`. Real CLI `train` with two threads, two items per batch, three microbatches per update, activation checkpointing and warmup. Reference computes masked causal attention explicitly and uses one equivalent pooled token loss.",
+      "result": "First update covers 48 targets with reference loss 5.688211918 versus worker loss 5.688212236. Largest first-update parameter difference was 1.05e-6. Final telemetry included three updates and 144 targets. AdamW checkpoint counters, the LR sequence and configured thread count were observed. AdamW is the implemented optimizer.",
+      "evidence": [
+        "ml/fresh-build-workflow.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-03",
+      "feature": "Scratch, continued pretraining and full fine-tuning",
+      "source": "training.py:227\u2013281",
+      "method": "`training.py:227\u2013281`. CLI `train` from a seeded configuration and both existing-weight mode names. Compared original, scratch, full and continued Safetensors.",
+      "result": "Scratch updated parameters from seed. Full and continued produced equivalent tensors with identical inputs and settings. Both resume from an initialized model and use the same causal target objective, as the current training docs describe. Base tensor bytes remained unchanged.",
+      "evidence": [
+        "ml/fresh-build-workflow.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-04",
+      "feature": "LoRA training, adapter and merge",
+      "source": "adapters.py:39\u201384,88\u2013158, training.py:443\u2013479",
+      "method": "`adapters.py:39\u201384,88\u2013158`, `training.py:443\u2013479`. CLI `train` in LoRA mode and `merge_adapter`, then inspect trainable count and all merged tensor names.",
+      "result": "Rank-2 adapter trained 288 of 9,738 parameters. Only the QKV and attention output matrices in two layers changed on merge. Base weights remained unchanged.",
+      "evidence": [
+        "ml/fresh-build-workflow.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-05",
+      "feature": "Atomic checkpoint and safe persisted state",
+      "source": "checkpoints.py:32\u2013134,137\u2013206, paths.py:78\u2013129",
+      "method": "`checkpoints.py:32\u2013134,137\u2013206`, `paths.py:78\u2013129`. Follow one real CLI training with `strace -f -s 256 -e trace=fsync,renameat2`. Separately verify manifest digests and inspect model tensors, AdamW moments and step counters, RNG, optimizer groups, LR scheduler and example cursor.",
+      "result": "File and directory fsyncs succeeded before non-overwriting atomic checkpoint publication and parent fsync. Checkpoint state held model weights, 88 optimizer/RNG tensors and the expected cursor, optimizer and scheduler values. This is process and filesystem-path evidence without simulated power loss.",
+      "evidence": [
+        "ml/checkpoint-syscalls.log",
+        "ml/fresh-build-workflow.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-06",
+      "feature": "Cancellation, resume, digest checking and retention",
+      "source": "training.py:331\u2013440, checkpoints.py:97\u2013104,209\u2013270, batches.py:40\u2013100",
+      "method": "`training.py:331\u2013440`, `checkpoints.py:97\u2013104,209\u2013270`, `batches.py:40\u2013100`. SIGTERM the real CLI at durable checkpoint step 2. Resume with dropout and activation checkpointing, compare to uninterrupted run, then add a byte to the latest checkpoint state and rerun resume.",
+      "result": "CLI interruption returned status 1. Recovery was bitwise equal to uninterrupted tensors with identical final loss. Digest corruption triggered rejection and fallback, reproducing the same weights and loss. Two active checkpoints were retained.",
+      "evidence": [
+        "ml/fresh-build-workflow.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-07",
+      "feature": "Evaluation loss, perplexity, repeatability and metrics",
+      "source": "operations.py:95\u2013151, batches.py:40\u2013107",
+      "method": "`operations.py:95\u2013151`, `batches.py:40\u2013107`. Evaluate twice against physical Parquet validation rows, then reconstruct mask and probabilities with independently written math.",
+      "result": "Independent loss 5.680571079 over 479 targets, worker loss 5.680571682, perplexity from its exponential. Repeat returned identical loss. Throughput and memory fields measured a small smoke workload.",
+      "evidence": [
+        "ml/fresh-build-workflow.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-08",
+      "feature": "Comparative regression evaluation",
+      "source": "operations.py:95\u2013108, __main__.py:14\u201324, crates/local-ai/src/worker.rs:25\u201355",
+      "method": "`operations.py:95\u2013108`; operation registry in `__main__.py:14\u201324` and `crates/local-ai/src/worker.rs:25\u201355`. CLI `evaluate` with a baseline and max loss increase, plus source inventory for an equivalent comparator.",
+      "result": "Evaluate measures each model separately. The comparative request returned status 1, `unknown fields: baseline, max_loss_increase`. No backend or dashboard regression comparator, threshold gate or comparable result pair was found. Ordinary evaluation and reproducibility checks still work.",
+      "evidence": [
+        "ml/fresh-build-workflow.log",
+        "ml/source-index.log"
+      ],
+      "status": "FAIL",
+      "severity": "Medium",
+      "closure": "Medium. Close with a supported workflow for evaluation against a pinned baseline on a matching dataset/tokenizer and an automated passing and failing delta gate, or explicitly remove this acceptance requirement."
+    },
+    {
+      "id": "ML-09",
+      "feature": "Safetensors, INT8 weight export, reload and independent reconstruction",
+      "source": "operations.py:44\u201392,154\u2013218, model.py:134\u2013176",
+      "method": "`operations.py:44\u201392,154\u2013218`, `model.py:134\u2013176`. Run both exports, compare Safetensors tensors bitwise, dequantize all two-dimensional tensors independently and inspect scale shape/half-scale rounding bound. (FP32, INT8) evaluate and infer.",
+      "result": "Safetensors re-export was tensor-identical. INT8 container reported 25,462 bytes compared with 49,769 for FP32, including manifests and tokenizer. Largest reconstruction error was 0.000291526, within half-scale plus numeric tolerance. INT8 loss 5.680581015 and FP32 loss 5.680571682. Runtime loads INT8 weights into FP32.",
+      "evidence": [
+        "ml/fresh-build-workflow.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-10",
+      "feature": "GGUF Tensor layout and llama.cpp compatibility",
+      "source": "gguf_export.py:55\u2013210, tests/test_gguf_export.py",
+      "method": "`gguf_export.py:55\u2013210`. CLI export actual trained model, direct GGUF reader, CPU `llama-completion` on that file, and `tests/test_gguf_export.py` with actual `LOCAL_AI_LLAMA_SERVER`.",
+      "result": "46,560-byte export, SHA-256 `d296e6b75e719637f6f19243f38f844f6e6b3da9916918a67266a891f0d80f36`. F32 embedding/QKV tensors matched source. llama.cpp loaded it and completed generation. All five GGUF tests passed, including real server tokenizer and next-token probability parity for the two supported test vocabularies.",
+      "evidence": [
+        "ml/fresh-build-workflow.log",
+        "ml/llama-trained-export.log",
+        "ml/gguf-llama-runtime.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-11",
+      "feature": "Local inference",
+      "source": "operations.py:221\u2013283",
+      "method": "`operations.py:221\u2013283`. Real CLI inference on both exports plus independent first-token selection.",
+      "result": "Returned four generated token IDs for each format; first greedy FP32 token matched the separate reference graph. The tiny synthetic model generates arbitrary text, and serves as pipeline evidence.",
+      "evidence": [
+        "ml/fresh-build-workflow.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-12",
+      "feature": "Numerical memory admission",
+      "source": "training.py:123\u2013145, model.py:179\u2013187, resources.py:8\u201339",
+      "method": "`training.py:123\u2013145`, `model.py:179\u2013187`, `resources.py:8\u201339`. CLI `create_model` with a model far exceeding host memory, and a real systemd memory-limited cgroup v2 scope calling the production helper.",
+      "result": "Worker rejected a requested estimate of 158,348,581,011,456 bytes before allocation. In the 1 GiB scope, helper read 1,068,515,328 admissible bytes. The Python estimator reads conventional-path cgroup v2 and RLIMIT_AS. Rust separately profiles cgroup v1; no native cgroup v1 numerical execution was verified in this audit.",
+      "evidence": [
+        "ml/memory-admission-negative.log",
+        "ml/cgroup-admission.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "ML-13",
+      "feature": "Gloo numerical training, resume and integrity on loopback",
+      "source": "distributed.py:39\u2013128, training.py:313\u2013320,351\u2013424, tests/test_distributed.py",
+      "method": "`distributed.py:39\u2013128`, `training.py:313\u2013320,351\u2013424`; independently re-executed `tests/test_distributed.py` under CPU PyTorch.",
+      "result": "Four real-process tests passed. They check equivalent global-batch gradient math, peer kill and bitwise replay, rank-config disagreement, and different verified checkpoint contents at the same step. These use two processes over loopback; separate-machine evidence is a separate audit.",
+      "evidence": [
+        "ml/gloo-worker.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "R01",
+      "feature": "Linux x86-64 hardware, affinity, core and thread counts, instruction flags, RAM, swap and NUMA",
+      "source": "`crates/local-ai/src/hardware.rs:38\u201391,138\u2013228`",
+      "method": "Independent Rust specialist performed the commands recorded in the linked transcript or harness.",
+      "result": "`python3 check_hardware.py <fresh-bin>` ran the real executable and compared its JSON with independently read procfs, sysfs and scheduler affinity. CPUs, core siblings, flag intersection and single NUMA node matched. RAM and total swap matched exactly, and changing free counters agreed within stated sampling tolerance.",
+      "evidence": [
+        "rust/07-host-kernel-comparison.log",
+        "rust/check_hardware.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "R02",
+      "feature": "Real Linux cgroup v2 and quota-aware configuration",
+      "source": "`hardware.rs:63\u2013109,249\u2013362`",
+      "method": "Independent Rust specialist performed the commands recorded in the linked transcript or harness.",
+      "result": "`systemd-run --user --scope --quiet -p CPUQuota=150% -p MemoryMax=4G -p MemorySwapMax=0 /usr/bin/python3 check_hardware.py <fresh-bin> scoped` compared kernel scope controller files against the CLI. Report showed CPU quota 1.5, effective threads 1, RAM maximum 4,294,967,296 bytes and swap maximum zero.",
+      "evidence": [
+        "rust/08-cgroup-kernel-comparison.log",
+        "rust/check_hardware.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "R03",
+      "feature": "Native ARM64 hardware and native legacy cgroup v1",
+      "source": "`hardware.rs:70,138\u2013194,297\u2013321,439\u2013461`",
+      "method": "Independent Rust specialist performed the commands recorded in the linked transcript or harness.",
+      "result": "`file target/aarch64-unknown-linux-gnu/debug/local-ai` identified an aarch64 ELF; the available kernel is x86-64 and cgroup v2. The v1 coverage is a filesystem fixture and cannot verify native controller mounting or real ARM flags and NUMA.",
+      "evidence": [
+        "rust/04-runtime-interface.log",
+        "rust/01-protocol-hardware-source.log"
+      ],
+      "status": "NOT VERIFIED",
+      "severity": "",
+      "closure": "Run the same procfs/sysfs assertions on native ARM64 and cgroup v1 hosts"
+    },
+    {
+      "id": "R04",
+      "feature": "Separate CPU worker, thread controls, configured virtual memory and environment boundary",
+      "source": "`worker.rs:131\u2013172,193\u2013269`, `api.rs:1116\u20131142`, `python/local_ai_worker/__main__.py`",
+      "method": "Independent Rust specialist performed the commands recorded in the linked transcript or harness.",
+      "result": "`bash run_queue_probe.sh <fresh-bin> <clean-source> <scratch>` drove actual CPU training through HTTP and PostgreSQL and observed `/proc` before cancellation. The worker ran `python -I -u -m local_ai_worker` under the same UID in a private process group and project cwd, with `NoNewPrivs=1`, empty CUDA visibility, configured two-thread OMP/MKL controls and 4 GiB kernel RLIMIT_AS. A dummy environment variable and PostgreSQL URL were absent. A checkpoint was committed.",
+      "evidence": [
+        "rust/10-live-worker-and-queue-probe.log",
+        "rust/check_queue_transition.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "R05",
+      "feature": "Versioned worker IPC, size and ordering limits, error propagation",
+      "source": "`worker.rs:99\u2013120,150\u2013161,272\u2013381`, `main.rs:130\u2013145`",
+      "method": "Independent Rust specialist performed the commands recorded in the linked transcript or harness.",
+      "result": "`cargo test --locked -p local-ai --test worker_lifecycle -- --nocapture` passed eight tests. Controlled test workers cover wrong versions and status, data framing, event flood bounds, cancellation and malformed leases. The real Gloo and HTTP train runs corroborate the successful numerical path.",
+      "evidence": [
+        "rust/05-rust-lifecycle-tests.log",
+        "rust/02-distributed-lifecycle-source.log",
+        "rust/10-live-worker-and-queue-probe.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "R06",
+      "feature": "Cancellation, reaping and same-database restart",
+      "source": "`api.rs:354\u2013371,907\u2013928,1010\u20131022,1059\u20131068,1165\u20131198`, `worker.rs:163\u2013179,377\u2013385`",
+      "method": "Independent Rust specialist performed the commands recorded in the linked transcript or harness.",
+      "result": "The same live PostgreSQL probe canceled checkpointed training through HTTP and observed the Python process disappear while the DB recorded `canceled`. After stop/restart, restoring the compatible quota resumed the old checkpoint. Rust tests separately check process cancellation, CLI abrupt exit and invalid/terminated SSH leases with test workers.",
+      "evidence": [
+        "rust/10-live-worker-and-queue-probe.log",
+        "rust/05-rust-lifecycle-tests.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "R07",
+      "feature": "Oversize historical job under changed scheduler config",
+      "source": "`api.rs:844\u2013848,931\u2013953,1023\u20131042,1093\u20131106`",
+      "method": "Independent Rust specialist performed the commands recorded in the linked transcript or harness.",
+      "result": "After real checkpointed two-thread training was canceled, restart with `--max-threads-per-job 1` correctly rejected a new two-thread submission with HTTP 400. The old job's `POST /resume` returned HTTP 200 and left it `queued`, `threads=2`, and `error=null` after a later one-thread job completed and an additional two seconds elapsed. Restoring the former two-thread budget caused the original job to resume. The persisted job is silently unschedulable at the reduced setting because the claim query never selects it.",
+      "evidence": [
+        "rust/10-live-worker-and-queue-probe.log",
+        "rust/check_queue_transition.py"
+      ],
+      "status": "FAIL",
+      "severity": "Medium",
+      "closure": "Close by enforcing configured capacity on resume and explicitly handling already-queued oversize work across restart, with a real DB regression that verifies a clear rejection or actionable blocked status"
+    },
+    {
+      "id": "R08",
+      "feature": "Local Gloo registration, gradient agreement, rank failure and exact recovery",
+      "source": "`distributed.rs:587\u2013656`, `python/local_ai_worker/distributed.py`, `tests/e2e/verify_distributed.py`",
+      "method": "Independent Rust specialist performed the commands recorded in the linked transcript or harness.",
+      "result": "`OMP_NUM_THREADS=1 .venv/bin/python tests/e2e/verify_distributed.py --binary target/debug/local-ai` passed all three checkpoints. Two real ranks matched a single reference global batch within stated tensor tolerances, canceled on a worker SIGKILL and resumed with bit-exact final weights, and rejected a divergent dataset fingerprint. The example's measured wall speedup was 0.714\u00d7 with startup and checkpoints included.",
+      "evidence": [
+        "rust/03-distributed-local-e2e.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "R09",
+      "feature": "Cross-VM pinned SSH and Gloo, remote worker failure and distributed checkpoint recovery",
+      "source": "`distributed.rs:336\u2013405,432\u2013466,530\u2013656,699\u2013806`, `distributed.py`, `training.py`",
+      "method": "Independent Rust specialist performed the commands recorded in the linked transcript or harness.",
+      "result": "`python check_two_vm.py local-ai-independent-audit8 <clean-source> <scratch> 26431` drove two x86-64 VMs on private eth0 addresses with different boot IDs. An audit-only SSH listener required a restricted ephemeral client key and a pinned known-host key. After SIGKILL of the remote Python rank following durable step 1, the coordinator reported the expected remote failure. Copied rank-zero run state to the peer, resumed through step 72, and matched both the exact loss (2.191247045993805) and SHA-256 of the final Safetensors file with uninterrupted training. Both completed 18,168 target tokens. The run tested the documented operator copy procedure.",
+      "evidence": [
+        "rust/09-ssh-setup.log",
+        "rust/11-two-vm-gloo.log",
+        "rust/check_two_vm.py",
+        "rust/12-ssh-cleanup.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "R10",
+      "feature": "Two-VM scaling comparison",
+      "source": "`tests/e2e/verify_distributed.py`, `python/local_ai_worker/training.py`, `audit/evidence/rust/check_two_vm.py`",
+      "method": "Independent Rust specialist performed the commands recorded in the linked transcript or harness.",
+      "result": "The same run trained 72 steps on the same 18,168 targets with one thread per rank and the same global batch. Single rank was 3.974 s wall and 20,140 update tokens/s. Two VMs were 5.968 s wall, with 7,639 update tokens/s at rank zero and 6,368 at rank one. Wall speedup was 0.666\u00d7 and wall parallel efficiency 33.3%. The rank-zero update-rate efficiency was 19.0%. Single-rank versus two-rank loss was not equated because the dropout streams differ.",
+      "evidence": [
+        "rust/11-two-vm-gloo.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "D01",
+      "feature": "Four real ingestion formats and cleaning/filter/dedup",
+      "source": "python/local_ai_worker/data.py:75\u2013266",
+      "method": "Run audit_data_cli.py with real JSONL, CSV, TXT and PyArrow Parquet files through Rust prepare_dataset.",
+      "result": "All four formats retained the expected records. BOM, CRLF, NFC, NUL removal, cross-format dedup and filtering matched independent fixture counts.",
+      "evidence": [
+        "data/data-cli.log",
+        "data/audit_data_cli.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "D02",
+      "feature": "Streaming behavior and record limits",
+      "source": "python/local_ai_worker/data.py:36\u2013195,221\u2013273,447\u2013493",
+      "method": "Run the 82,000-record, 16.15 MB fixture and malformed/bound cases through actual CLI prepare and verify.",
+      "result": "Finished in 8.66 s on the exploratory host. Peak children RSS reported 216,632 KiB across the harness. Invalid limits/records failed without publication. This is bounded-path execution evidence rather than an asymptotic memory proof.",
+      "evidence": [
+        "data/data-cli.log",
+        "data/audit_data_cli.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "D03",
+      "feature": "Seeded splitting, token IDs, adjacent packing and repeatability",
+      "source": "python/local_ai_worker/data.py:277\u2013444; python/local_ai_worker/batches.py",
+      "method": "Prepare duplicate workspaces in separate worker invocations, inspect manifests and PyArrow values, repeat with preserved tokenizer bytes and empty validation split.",
+      "result": "Same seed produced identical fingerprints and expected fixed windows. Standard tokenizer reuse preserved artifact bytes and vocabulary. Empty validation was handled when requested.",
+      "evidence": [
+        "data/data-cli.log",
+        "data/audit_data_cli.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "D04",
+      "feature": "Dataset manifest hashes and no-clobber publication",
+      "source": "python/local_ai_worker/data.py:447\u2013630; python/local_ai_worker/paths.py:102\u2013130",
+      "method": "Verify prepared datasets, mutate bytes and check rejection; concurrently submit two prepare processes against the same output directory.",
+      "result": "Digest changes were rejected. One concurrent publish succeeded and the loser did not replace it or leave a published artifact.",
+      "evidence": [
+        "data/data-cli.log",
+        "data/audit_data_cli.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "D05",
+      "feature": "Manifest semantic verification",
+      "source": "python/local_ai_worker/data.py:501\u2013630",
+      "method": "Change document metadata in the audit fixture and check verifier behavior with stale and refreshed fingerprints.",
+      "result": "Changed bytes and stale fingerprint were rejected; with a refreshed fingerprint the verifier accepted inconsistent document metadata.",
+      "evidence": [
+        "data/data-cli.log",
+        "data/audit_data_cli.py"
+      ],
+      "status": "PARTIAL",
+      "severity": "Low",
+      "closure": "Validate all derivable counts and clearly define which metadata cannot be independently checked without sources."
+    },
+    {
+      "id": "D06",
+      "feature": "Byte-compatible tokenizer reuse without silent data loss",
+      "source": "python/local_ai_worker/data.py:327\u2013345,395\u2013429",
+      "method": "Prepare and verify a fixture with a valid external tokenizer configured for truncation. Compare packed IDs to untruncated reference IDs.",
+      "result": "A 95-token document was written as three content tokens. Prepare and verify both succeeded. The data pipeline accepts the tokenizer's embedded truncation behavior.",
+      "evidence": [
+        "data/data-cli.log",
+        "data/audit_data_cli.py"
+      ],
+      "status": "FAIL",
+      "severity": "High",
+      "closure": "Disable or reject truncation/padding options for reused tokenizers and require full-token parity on long documents in both splits."
+    },
+    {
+      "id": "D07",
+      "feature": "Ingestion cancellation and temporary data cleanup",
+      "source": "python/local_ai_worker/data.py:447\u2013493; crates/local-ai/src/worker.rs:163\u2013179,378\u2013387",
+      "method": "Interrupt actual prepare_dataset with SIGINT after the logged 10,000-record ingestion event. Inspect output and hidden scratch artifacts.",
+      "result": "The CLI exited canceled without a published dataset. A hidden directory retained a 3.39 MB raw-text SQLite spool and a journal.",
+      "evidence": [
+        "data/data-cli.log",
+        "data/audit_data_cli.py"
+      ],
+      "status": "FAIL",
+      "severity": "Medium",
+      "closure": "Exercise cancellation and hard-crash recovery, then prove all orphaned scratch files are removed without deleting active work."
+    },
+    {
+      "id": "E01",
+      "feature": "Clean PostgreSQL migrations, runtime job API and persistence",
+      "source": "crates/local-ai/src/api{.rs,/db.rs,/deployments.rs}; crates/local-ai/migrations",
+      "method": "Run verify_api.py --verify-tls in a fresh Unix-socket PostgreSQL database and query live migration/catalog records.",
+      "result": "Projects, sources, deployment records and jobs persisted. Migrations 1, 2 and 3 applied. Standard API suite passed auth, TLS, rotation, source limits, crash recovery, cancel, download and deployment checks.",
+      "evidence": [
+        "integration/postgresql-and-corpus-v2.log",
+        "integration/run_postgres_v2.sh",
+        "integration/verify_real_v2.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "E02",
+      "feature": "Published corpus end-to-end, genuine updates and bitwise restart",
+      "source": "crates/local-ai/src/api.rs; python/local_ai_worker/{data,model,training,operations}.py",
+      "method": "Run verify_real_v2.py using an independently downloaded NLTK Gutenberg copy of Jane Austen's Emma, log HTTP actions and compare serialized tensors and file hashes.",
+      "result": "887,071 bytes uploaded; 14,174 distinct retained input records; 20,856 model parameters. All 17 serialized tensors changed during 160 updates. Canceled/resumed and uninterrupted weights matched SHA-256. Validation and FP32/INT8 reload/inference succeeded.",
+      "evidence": [
+        "integration/postgresql-and-corpus-v2.log",
+        "integration/run_postgres_v2.sh",
+        "integration/verify_real_v2.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "E03",
+      "feature": "Concurrent HTTP inference submissions and deployment lifecycle",
+      "source": "crates/local-ai/src/api/deployments.rs; crates/local-ai/src/api.rs:992\u20131136",
+      "method": "Register a real INT8 deployment and concurrently submit two generate requests via ThreadPoolExecutor; poll distinct persisted job IDs.",
+      "result": "Both requests returned accepted, distinct jobs and both completed with token output. Scheduler serializes work within one project. This is a concurrent-client smoke check.",
+      "evidence": [
+        "integration/postgresql-and-corpus-v2.log",
+        "integration/run_postgres_v2.sh",
+        "integration/verify_real_v2.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "E04",
+      "feature": "GGUF acceptance and default llama.cpp compatibility for a valid decoder",
+      "source": "python/local_ai_worker/gguf_export.py:55\u2013210; model.py:30\u201366; docs/implementation/gguf.md",
+      "method": "Export valid d_model=24, n_heads=4 models from real CLI/API and browser jobs. Run pinned llama-completion with default, explicit context, one-token prompt, and flash-attention off.",
+      "result": "Export reported success. CPU llama.cpp default/auto flash attention aborted on a 16-byte Q stride assertion at head dimension 6. Explicit context and a one-token prompt still aborted. Flash attention off generated successfully.",
+      "evidence": [
+        "integration/postgresql-and-corpus-v2.log",
+        "integration/run_postgres_v2.sh",
+        "integration/verify_real_v2.py",
+        "integration/gguf-context-matrix.log"
+      ],
+      "status": "FAIL",
+      "severity": "High",
+      "closure": "Enforce and document the supported shape/runtime matrix, or make default CPU inference work for every accepted export; cover head dimension 6 and an aligned control."
+    },
+    {
+      "id": "B01",
+      "feature": "Browser login, overview, hardware, settings and project creation",
+      "source": "dashboard/src/App.tsx:11\u2013165,238\u2013324; dashboard/src/api.ts",
+      "method": "Real Chromium login with invalid and valid tokens. Create and select a project in the served app, navigate Overview, Hardware and Settings.",
+      "result": "Expected authentication error rendered; valid token enabled workflows; x86_64 and PostgreSQL details rendered, and the created project appeared as active.",
+      "evidence": [
+        "browser/browser-workflow-v2.log",
+        "browser/verify_browser_v2.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "B02",
+      "feature": "Browser dataset preparation, validation feedback, model factory and registry",
+      "source": "dashboard/src/workflows.tsx:107\u2013244",
+      "method": "Upload actual Emma text with browser file input, submit with missing sources, select source, prepare/verify, and create a model.",
+      "result": "Missing-source feedback rendered, real prepare/verify and create jobs succeeded, and prepared dataset/model artifacts appeared in lists.",
+      "evidence": [
+        "browser/browser-workflow-v2.log",
+        "browser/verify_browser_v2.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "B03",
+      "feature": "Browser training, live monitoring, cancel/resume, checkpoints and evaluation",
+      "source": "dashboard/src/workflows.tsx:246\u2013344,532\u2013end; dashboard/src/runs.tsx:29\u2013222",
+      "method": "Submit actual full fine-tuning, wait on the real loss canvas, use Cancel and Resume controls, open Checkpoints and evaluate.",
+      "result": "Chart rendered updates through step 178. Training canceled and resumed to step 1,500. Checkpoint appeared and validation results included perplexity.",
+      "evidence": [
+        "browser/browser-workflow-v2.log",
+        "browser/verify_browser_v2.py",
+        "browser/experiment.png"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "B04",
+      "feature": "Browser export, deployment controls and generated text",
+      "source": "dashboard/src/workflows.tsx:346\u2013529",
+      "method": "Submit all three export formats in Chromium, register INT8 model, disable/enable it, select it and generate text.",
+      "result": "All export jobs completed. The enable/disable control changed state and enabled deployment produced six token IDs in the UI.",
+      "evidence": [
+        "browser/browser-workflow-v2.log",
+        "browser/verify_browser_v2.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "B05",
+      "feature": "Actual browser artifact download",
+      "source": "dashboard/src/workflows.tsx:405\u2013445; dashboard/src/api.ts",
+      "method": "After browser login with the existing audit project, use agent-browser download on the real GGUF download control, then compare bytes with the worker artifact.",
+      "result": "Downloaded bytes matched the workspace export exactly. SHA-256 4424cda2600e426064ce7cb1f2376109f98595cb94f83206dafd644127b53b42.",
+      "evidence": [
+        "browser/browser-ancillary.log",
+        "browser/verify_ancillary.py",
+        "browser/deployment.png"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "B06",
+      "feature": "Mobile navigation and observed browser diagnostics",
+      "source": "dashboard/src/App.tsx:261\u2013307; dashboard/src/style.css",
+      "method": "Switch Chromium to 390\u00d7844, open the mobile menu, navigate to Hardware, measure DOM width and collect browser errors/console.",
+      "result": "Hardware navigation and real x86_64 fields worked. Document width 375 px in the 390 px viewport. No browser errors or console messages in this follow-up session.",
+      "evidence": [
+        "browser/browser-ancillary.log",
+        "browser/verify_ancillary.py",
+        "browser/hardware-mobile.png"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "S01",
+      "feature": "Secure binding, token file and TLS policy",
+      "source": "crates/local-ai/src/api.rs:235\u2013341,390\u2013478",
+      "method": "Run runtime_checks.py against independent PG/API. Test permissive token file, symbolic link, plaintext nonloopback, missing TLS flags, wrong token, correct token and rotation.",
+      "result": "Insecure startup settings were refused. Verified HTTPS worked. Rotation invalidated the old token after restart, and authenticated routes rejected missing/incorrect tokens.",
+      "evidence": [
+        "security/live-defenses.log",
+        "security/runtime_checks.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "S02",
+      "feature": "Authorization scope and namespace isolation",
+      "source": "crates/local-ai/src/api.rs:454\u2013478,547\u2013724; docs/security/README.md",
+      "method": "Live unnamed and authenticated artifact requests, cross-project path reads and locally planted benign symlink fixtures.",
+      "result": "Unauthorized requests and cross-project paths were rejected or absent. One bearer token is intentionally an administrative credential for the entire instance. Multi-user ACLs are outside the described single-operator scope.",
+      "evidence": [
+        "security/live-defenses.log",
+        "security/runtime_checks.py"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "S03",
+      "feature": "Audit records and secret boundaries",
+      "source": "crates/local-ai/migrations/0001_registry.sql:36; crates/local-ai/src/api.rs:797\u2013820; crates/local-ai/src/worker.rs:193\u2013269",
+      "method": "Inspect PG audit_log for successful project/source/job actions; observe the actual worker environment and privilege flags using a disposable non-secret marker.",
+      "result": "Success events were present and worker omitted parent marker and database credentials. Authentication denials do not produce durable audit events.",
+      "evidence": [
+        "security/live-defenses.log",
+        "security/runtime_checks.py"
+      ],
+      "status": "PARTIAL",
+      "severity": "Low",
+      "closure": "State the security-event logging policy explicitly and verify any required rejection events without persisting tokens."
+    },
+    {
+      "id": "S04",
+      "feature": "Transactional consistency of uploaded artifacts and audit records",
+      "source": "crates/local-ai/src/api.rs:727\u2013790",
+      "method": "Use real PostgreSQL to inject a disposable audit-insert fault while uploading a benign file. Query artifact and audit state, then retry.",
+      "result": "Upload returned HTTP 500 although the artifact remained readable (200), retry returned 409, and zero upload audit rows were present.",
+      "evidence": [
+        "security/live-defenses.log",
+        "security/runtime_checks.py"
+      ],
+      "status": "FAIL",
+      "severity": "Medium",
+      "closure": "Prove retries and reconciliation are correct for publish/audit/fsync failures, with audited state or a clear recoverable status."
+    },
+    {
+      "id": "S05",
+      "feature": "Supply-chain advisory checks",
+      "source": "Cargo.lock; uv.lock; dashboard/package-lock.json",
+      "method": "Run Python OSV querybatch scanner on Cargo.lock, uv audit --locked, and npm audit --package-lock-only --json.",
+      "result": "Zero known affected entries among 229 Rust versions, 36 scanned Python dependencies, and the npm lock. These are advisory checks at audit time.",
+      "evidence": [
+        "security/osv-audit.log",
+        "security/uv-audit.log",
+        "security/npm-audit.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "S06",
+      "feature": "Remote rank authentication and Gloo data plane",
+      "source": "crates/local-ai/src/distributed.rs:336\u2013405,530\u2013656,699\u2013806; docs/deployment/distributed.md",
+      "method": "Execute fresh two-VM training over a private interface using pinned SSH host key and an ephemeral restricted client key; run lease and heartbeat tests.",
+      "result": "Authenticated SSH registration and lease/reaping checks passed. Gloo traffic requires the documented trusted private network and supplies no independent channel authentication or encryption.",
+      "evidence": [
+        "rust/09-ssh-setup.log",
+        "rust/11-two-vm-gloo.log",
+        "repository/rust-quality.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "P01",
+      "feature": "Ubuntu 24.04 x86-64 installer and removal",
+      "source": "scripts/{install,local-ai-launch,test-install}.sh; .github/workflows/install.yml",
+      "method": "Run the unprivileged x86-64 Docker installer audit suite from the verified archive using run_container_v3.sh.",
+      "result": "Fresh native-architecture userspace build and installed CPU model creation succeeded. Verified dashboard activation, failed upgrade preservation, rollback and uninstall with data retained.",
+      "evidence": [
+        "packaging/install-ubuntu-24.04-v3.log",
+        "packaging/run_container_v3.sh",
+        "packaging/container_install_probe_v3.sh"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "P02",
+      "feature": "Debian 12 x86-64 installer and removal",
+      "source": "scripts/{install,local-ai-launch,test-install}.sh; .github/workflows/install.yml",
+      "method": "Run the unprivileged x86-64 Docker installer audit suite from the verified archive using run_container_v3.sh.",
+      "result": "Fresh native-architecture userspace build and installed CPU model creation succeeded. Verified dashboard activation, failed upgrade preservation, rollback and uninstall with data retained.",
+      "evidence": [
+        "packaging/install-debian-12-v3.log",
+        "packaging/run_container_v3.sh",
+        "packaging/container_install_probe_v3.sh"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "P03",
+      "feature": "Ubuntu 22.04 x86-64 installer and removal",
+      "source": "scripts/{install,local-ai-launch,test-install}.sh; .github/workflows/install.yml",
+      "method": "Run the unprivileged x86-64 Docker installer audit suite from the verified archive using run_container_v3.sh.",
+      "result": "Fresh native-architecture userspace build and installed CPU model creation succeeded. Verified dashboard activation, failed upgrade preservation, rollback and uninstall with data retained.",
+      "evidence": [
+        "packaging/install-ubuntu-22.04-v3.log",
+        "packaging/run_container_v3.sh",
+        "packaging/container_install_probe_v3.sh"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "P04",
+      "feature": "Debian 13 x86-64 installer and removal",
+      "source": "scripts/{install,local-ai-launch,test-install}.sh; .github/workflows/install.yml",
+      "method": "Run the unprivileged x86-64 Docker installer audit suite from the verified archive using run_container_v3.sh.",
+      "result": "Fresh native-architecture userspace build and installed CPU model creation succeeded. Verified dashboard activation, failed upgrade preservation, rollback and uninstall with data retained.",
+      "evidence": [
+        "packaging/install-debian-13-v3.log",
+        "packaging/run_container_v3.sh",
+        "packaging/container_install_probe_v3.sh"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "P05",
+      "feature": "Upgrade migrations and database-compatible rollback procedure",
+      "source": "scripts/install.sh; crates/local-ai/migrations; docs/deployment/README.md",
+      "method": "Build and install ancestor 8dd268a then audit HEAD on Ubuntu with disposable PostgreSQL. Upgrade and restore database backup during rollback.",
+      "result": "Migrations changed from 1/2 to 1/2/3 and project/source data persisted. Old executable refused schema v3 after binary-only rollback. Restoring the backup returned old service health and retained data; this requirement is documented.",
+      "evidence": [
+        "packaging/revision-upgrade.log",
+        "packaging/revision_upgrade_probe.sh"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "P06",
+      "feature": "Source archive checksum and reproducibility",
+      "source": "scripts/package.sh:10\u201330; docs/deployment/README.md:29\u201332",
+      "method": "Rebuild two packages from the same clean revision, verify ZIP/tar inventory and SHA-256, repeat package.sh under umask 077; cmp archives.",
+      "result": "Normal-umask packages matched the delivered archive. Restrictive umask changed member modes and bytes; byte-for-byte reproducibility across supported shell contexts failed.",
+      "evidence": [
+        "packaging/source-package.log",
+        "packaging/umask-package.log",
+        "packaging/package_probe.sh"
+      ],
+      "status": "FAIL",
+      "severity": "Medium",
+      "closure": "Normalize emitted modes and prove identical SHA-256 under normal and restrictive umasks."
+    },
+    {
+      "id": "P07",
+      "feature": "Native ARM64 installation and runtime",
+      "source": "rust-toolchain.toml; pyproject.toml; .github/workflows/install.yml",
+      "method": "Cross-build/link aarch64-unknown-linux-gnu and identify binary with file. Check VM host architecture and installed distro userspaces.",
+      "result": "Cross-linking verifies the Rust artifact target only. Available executable environments for the audit were x86-64. Native ARM64 installation, worker numerics, API, recovery and performance remain open.",
+      "evidence": [
+        "repository/aarch64-link.log",
+        "rust/04-runtime-interface.log"
+      ],
+      "status": "NOT VERIFIED",
+      "severity": "",
+      "closure": "Use native ARM64 Ubuntu and Debian release runners to run installer, end-to-end, resource and performance suites."
+    },
+    {
+      "id": "F01",
+      "feature": "4-vCPU/8 GiB and 8-vCPU/16 GiB workloads",
+      "source": "tests/e2e/benchmark_cli.py; docs/benchmarking/ubuntu-24.04-x86_64-8vcpu-16g.md",
+      "method": "Fresh release build at 37e31c3; three repeats per setting under taskset/systemd CPU and memory limits on an eight-vCPU x86-64 VM.",
+      "result": "Measured dataset, train/eval, CPU utilization, peak/average RSS and checkpoint wall time. Median train totals 3,220 / 3,305 / 3,274 tokens/s for (4/8,4 threads), (8/16,4 threads), and (8/16,8 threads).",
+      "evidence": [
+        "performance/remote-retry.log",
+        "performance/4cpu.json",
+        "performance/8cpu.json"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "F02",
+      "feature": "Single-rank versus two-rank CPU scaling",
+      "source": "tests/e2e/benchmark_distributed.py; crates/local-ai/src/distributed.rs",
+      "method": "Run repeated fixed-global-batch Gloo bench with two threads per rank; independently run a toy Rust-coordinated comparison on two VMs.",
+      "result": "Same-VM medians 53,574 and 46,061 train tokens/s, yielding 0.860\u00d7 speedup and 43.0% efficiency. Two-VM end-to-end wall efficiency 33.3% in one sample.",
+      "evidence": [
+        "performance/remote-retry.log",
+        "performance/distributed.json",
+        "rust/11-two-vm-gloo.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "F03",
+      "feature": "16-core / 32 GiB and native ARM64 performance",
+      "source": "tests/e2e/{benchmark_cli,benchmark_distributed}.py; ROADMAP.md",
+      "method": "Check available cloud sizes; fresh benchmark uses maximum eight x86-64 vCPUs and native host is x86-64.",
+      "result": "No usable native ARM64 or 16-core machine was present. There is no performance evidence for those tiers.",
+      "evidence": [
+        "performance/remote-retry.log",
+        "repository/aarch64-link.log"
+      ],
+      "status": "NOT VERIFIED",
+      "severity": "",
+      "closure": "Run the fixed and scaled workloads under dedicated 16-core/32 GiB and native ARM64 environments and publish raw samples."
+    },
+    {
+      "id": "F04",
+      "feature": "Benchmark representativeness and estimators",
+      "source": "tests/e2e/{benchmark_cli,benchmark_distributed}.py; docs/benchmarking",
+      "method": "Compare sample configs, timing boundaries, raw histograms and RSS/CPU formulas with docs and repeat sample sizes.",
+      "result": "Implementation reports real measurements. Older contended smokes and mixed-revision/scope results cannot isolate hardware scaling. RSS is sampled and can count shared pages; startup is included in CLI totals; rank-zero rate differs from slower peer timing.",
+      "evidence": [
+        "performance/4cpu.json",
+        "performance/8cpu.json",
+        "performance/distributed.json",
+        "rust/11-two-vm-gloo.log"
+      ],
+      "status": "PARTIAL",
+      "severity": "",
+      "closure": "Keep scoped results, and add repeated controlled measurements using the same data, commits, backend, affinity and timing boundary."
+    },
+    {
+      "id": "Q01",
+      "feature": "Static analysis and tests at the audited commit",
+      "source": "crates/local-ai/tests; tests; dashboard/src/App.test.tsx",
+      "method": "Run cargo fmt, Clippy -D warnings, cargo test; uv lock, Ruff lint/format and pytest with live llama-server; npm lint/test/build.",
+      "result": "24 Rust, 39 Python and five dashboard tests passed. Browser Vitest fixtures and some protocol test workers simulate boundaries; fresh binary/DB/browser runs independently covered the real paths.",
+      "evidence": [
+        "repository/rust-quality.log",
+        "repository/python-quality.log",
+        "repository/build-dashboard.log",
+        "integration/fresh-cli.log"
+      ],
+      "status": "PASS",
+      "severity": "",
+      "closure": ""
+    },
+    {
+      "id": "Q02",
+      "feature": "Coverage and blind spots",
+      "source": "tests; crates/local-ai/tests; dashboard/src/App.test.tsx; .github/workflows",
+      "method": "Map source and existing test assertions to audited negative probes and compare coverage evidence.",
+      "result": "Found meaningful numerical, recovery and process tests. Green suites missed tokenizer truncation, hidden ingestion data, resumed job capacity, upload fault consistency, packaging umask and unaligned GGUF compatibility. No line/branch-artifact evidence supported a coverage percentage.",
+      "evidence": [
+        "security/test-inventory.log",
+        "data/data-cli.log",
+        "security/live-defenses.log",
+        "integration/gguf-context-matrix.log"
+      ],
+      "status": "PARTIAL",
+      "severity": "",
+      "closure": "Add independent negative regression checks for the documented defect list and retain actual coverage artifacts if reporting coverage."
+    },
+    {
+      "id": "DOC01",
+      "feature": "Documentation accuracy and scope",
+      "source": "README.md; ARCHITECTURE.md; ROADMAP.md; docs/{architecture,implementation,deployment,benchmarking,security}",
+      "method": "Compare build/install/CLI/API and profiling chapters against observed runs and source. Inspect GGUF and tokenizer compatibility notes and package repeatability wording.",
+      "result": "Principal architecture and operating procedures matched. Docs need the accepted-but-truncated tokenizer case, default GGUF constraint, scope of verification, and packaging reproducibility condition. Native ARM64 and largest benchmark remain explicitly open.",
+      "evidence": [
+        "repository/source-inventory.log",
+        "integration/gguf-context-matrix.log",
+        "data/data-cli.log",
+        "packaging/umask-package.log"
+      ],
+      "status": "PARTIAL",
+      "severity": "",
+      "closure": "Update the affected contracts after defect corrections and distinguish tested configurations in the release documentation."
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+$ /home/boxd/.cache/local-ai-independent-audit/source/.venv/bin/python audit/evidence/browser/verify_browser.py
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:25:47Z
+$ agent-browser --session localai-audit-2713168c08a1 open http://127.0.0.1:8056
+WAIT DOM login controls document.body.innerText.includes("Connect to Local AI")
+OBSERVED login controls True
+$ agent-browser eval (()=>{const n=document.querySelector('input[name=token]');
+       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(n,"invalid-audit-token");
+       n.form.requestSubmit();})()
+WAIT DOM unauthorized form feedback !!document.querySelector('[role=alert]')
+OBSERVED unauthorized form feedback True
+$ agent-browser eval [ephemeral token input redacted]
+WAIT DOM Overview after authentication document.querySelector('main h1')?.textContent.trim()==='Overview'
+Traceback (most recent call last):
+  File "/home/boxd/local_ai/audit/evidence/browser/verify_browser.py", line 113, in <module>
+    wait("Overview after authentication", "document.querySelector('main h1')?.textContent.trim()==='Overview'")
+  File "/home/boxd/local_ai/audit/evidence/browser/verify_browser.py", line 43, in wait
+    raise TimeoutError(label + " DOM was " + js("document.body.innerText.slice(-2000)", quiet=True))
+TimeoutError: Overview after authentication DOM was Local AI
+Workbench
+Active project
+No projects yet
+Overview
+Projects
+Datasets
+Models
+Training
+Experiments
+Checkpoints
+Evaluation
+Export & deploy
+Hardware
+Settings
+Local AI API
+Workbench
+Projects
+Create project
+Project name
+Create project
+Project list
+No projects have been created.
+
+exit_code=1
+end_utc=2026-12-03T18:26:53Z

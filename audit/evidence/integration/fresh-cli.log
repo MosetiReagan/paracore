@@ -1,0 +1,18 @@
+$ bash -euc $'\ncd /home/boxd/.cache/local-ai-independent-audit/source\nexport OMP_NUM_THREADS=1\n.venv/bin/python tests/e2e/verify_cli.py --binary target/debug/local-ai --llama-completion /tmp/local-ai-llama/build/bin/llama-completion\n.venv/bin/python tests/e2e/verify_distributed.py --binary target/debug/local-ai\n'
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:23:48Z
+PASS runtime
+PASS datasets
+PASS model initialization and reload
+PASS CPU training, parameter changes and causal loss
+PASS interruption, integrity, and deterministic recovery
+PASS continued pretraining, full fine-tuning and LoRA merge
+PASS llama.cpp CPU load and generation
+PASS evaluation, inference, quantization and export
+{"loopback_comparison": {"steps": 12, "tokens": 1536, "single_cli_wall_seconds": 2.7968125846236944, "two_rank_cli_wall_seconds": 3.2767575406469405, "wall_speedup": 0.853530525200687, "wall_scaling_efficiency": 0.4267652626003435, "single_update_tokens_per_second": 18109.844802429037, "two_rank_update_tokens_per_second": 7832.211957715792, "update_scaling_efficiency": 0.21624182987656726}}
+PASS distributed gradient updates match an equivalent global batch
+PASS coordinator stops on worker loss and resumes bit-exactly
+PASS ranks reject incompatible artifact fingerprints
+
+exit_code=0
+end_utc=2026-12-03T18:25:09Z

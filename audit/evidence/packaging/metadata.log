@@ -1,0 +1,21 @@
+$ bash -exc docker\ version\ --format\ \"\{\{.Server.Os\}\}/\{\{.Server.Arch\}\}\"\;\ docker\ image\ inspect\ --format\ \"\{\{join\ .RepoDigests\ \\\"\ \\\"\}\}\ \{\{.Architecture\}\}\"\ ubuntu:24.04\ debian:12\ ubuntu:22.04\ debian:13\;\ uname\ -a\;\ ls\ -l\ /proc/sys/fs/binfmt_misc\;\ command\ -v\ qemu-aarch64\ \|\|\ true\;\ command\ -v\ aarch64-linux-gnu-gcc\ \|\|\ true
+working_directory=/home/boxd
+start_utc=2026-12-03T17:43:40Z
++ docker version --format '{{.Server.Os}}/{{.Server.Arch}}'
+linux/amd64
++ docker image inspect --format '{{join .RepoDigests " "}} {{.Architecture}}' ubuntu:24.04 debian:12 ubuntu:22.04 debian:13
+ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 amd64
+debian@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75 amd64
+ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb amd64
+debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 amd64
++ uname -a
+Linux localai 6.18.0+ #1 SMP PREEMPT_DYNAMIC Fri Oct 16 14:27:07 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
++ ls -l /proc/sys/fs/binfmt_misc
+total 0
++ command -v qemu-aarch64
++ true
++ command -v aarch64-linux-gnu-gcc
+/usr/bin/aarch64-linux-gnu-gcc
+
+exit_code=0
+end_utc=2026-12-03T17:43:40Z

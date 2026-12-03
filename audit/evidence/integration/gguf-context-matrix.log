@@ -1,0 +1,75 @@
+$ bash -euc $'\np=$(find /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/workspace -path "*/exports/gguf/model.gguf" -print -quit)\ntest -f "$p"\nulimit -c 0\ngit -C /tmp/local-ai-llama rev-parse HEAD\nsha256sum /tmp/local-ai-llama/build/bin/llama-completion "$p"\nfor mode in auto off; do\n  echo "\\$ llama-completion -m exported GGUF -p Emma -n 2 -ngl 0 -fa $mode"\n  set +e\n  /tmp/local-ai-llama/build/bin/llama-completion -m "$p" -p Emma -n 2 -t 1 -ngl 0 -fa "$mode" --no-display-prompt --no-warmup --no-conversation\n  status=$?\n  set -e\n  echo "llama_status=$status flash_attention=$mode"\ndone\n'
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:28:38Z
+f727eab9afb29fbf6a8a0f1aed30c369a1949bbc
+ab195f711c0cdca7a832aaa3083d7058d25264308ea190d76973f2ede34888a5  /tmp/local-ai-llama/build/bin/llama-completion
+4424cda2600e426064ce7cb1f2376109f98595cb94f83206dafd644127b53b42  /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/workspace/projects/a1707d93-7597-4141-8e0b-ca1328922060/exports/gguf/model.gguf
+$ llama-completion -m exported GGUF -p Emma -n 2 -ngl 0 -fa auto
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.002.489 I llama_completion: llama backend init
+0.00.002.497 I llama_completion: load the model and apply lora adapter, if any
+/tmp/local-ai-llama/ggml/src/ggml.c:5535: GGML_ASSERT(q->nb[1] % 16 == 0 && q->nb[2] % 16 == 0 && q->nb[3] % 16 == 0) failed
+/tmp/local-ai-llama/build/bin/libggml-base.so.1(+0x16d0b)[0x7f29fe91bd0b]
+/tmp/local-ai-llama/build/bin/libggml-base.so.1(+0x1718c)[0x7f29fe91c18c]
+/tmp/local-ai-llama/build/bin/libggml-base.so.1(ggml_abort+0x15b)[0x7f29fe91c36b]
+/tmp/local-ai-llama/build/bin/libggml-base.so.1(ggml_flash_attn_ext+0x23a)[0x7f29fe92875a]
+/tmp/local-ai-llama/build/bin/libllama.so.1(_ZNK17llm_graph_context14build_attn_mhaEP11ggml_tensorS1_S1_S1_S1_S1_S1_S1_S1_lfiS1_S1_+0x8c6)[0x7f29fde64ed6]
+/tmp/local-ai-llama/build/bin/libllama.so.1(_ZNK17llm_graph_context10build_attnEP23llm_graph_input_attn_kvP11ggml_tensorS3_S3_S3_S3_S3_S3_S3_fi+0x3a5)[0x7f29fde65585]
+/tmp/local-ai-llama/build/bin/libllama.so.1(_ZN16llama_model_gpt25graphC1ERK16llm_graph_params+0x319)[0x7f29fdd83279]
+/tmp/local-ai-llama/build/bin/libllama.so.1(_ZNK16llama_model_gpt216build_arch_graphERK16llm_graph_params+0x26)[0x7f29fdd83416]
+/tmp/local-ai-llama/build/bin/libllama.so.1(_ZNK11llama_model11build_graphERK16llm_graph_params+0x2f)[0x7f29fdf16a2f]
+/tmp/local-ai-llama/build/bin/libllama.so.1(_ZN13llama_context13graph_reserveEjjjPK22llama_memory_context_ibPm+0x4dd)[0x7f29fde18b6d]
+/tmp/local-ai-llama/build/bin/libllama.so.1(_ZN13llama_context17resolve_fused_opsEPK22llama_memory_context_ij+0x2fa)[0x7f29fde1a7ca]
+/tmp/local-ai-llama/build/bin/libllama.so.1(_ZN13llama_context13sched_reserveEv+0x1e9)[0x7f29fde1b079]
+/tmp/local-ai-llama/build/bin/libllama.so.1(_ZN13llama_contextC1ERK11llama_model20llama_context_params+0x16d7)[0x7f29fde1cec7]
+/tmp/local-ai-llama/build/bin/libllama.so.1(llama_init_from_model+0x420)[0x7f29fde1df90]
+/tmp/local-ai-llama/build/bin/libllama-common.so.1(+0x2e93cf)[0x7f29fe36c3cf]
+/tmp/local-ai-llama/build/bin/libllama-common.so.1(+0x2eac03)[0x7f29fe36dc03]
+/tmp/local-ai-llama/build/bin/libllama-common.so.1(_Z17common_fit_paramsRKSt6vectorINSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESaIS5_EEP18llama_model_paramsP20llama_context_paramsPfP32llama_model_tensor_buft_overridePmjPK22common_fit_extra_model14ggml_log_level+0x59)[0x7f29fe371da9]
+/tmp/local-ai-llama/build/bin/libllama-common.so.1(_Z16common_fit_applyR13common_paramsR18llama_model_paramsR20llama_context_params+0x2c5)[0x7f29fe336d25]
+/tmp/local-ai-llama/build/bin/libllama-common.so.1(_ZN18common_init_resultC1ER13common_paramsb+0x85)[0x7f29fe339615]
+/tmp/local-ai-llama/build/bin/libllama-common.so.1(_Z23common_init_from_paramsR13common_paramsb+0x4c)[0x7f29fe33b1ac]
+/tmp/local-ai-llama/build/bin/libllama-completion-impl.so(_Z16llama_completioniPPc+0x1e7)[0x7f29fe9fa3f7]
+/lib/x86_64-linux-gnu/libc.so.6(+0x2a1ca)[0x7f29fe62a1ca]
+/lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x8b)[0x7f29fe62a28b]
+/tmp/local-ai-llama/build/bin/llama-completion(+0x1095)[0x564b372c0095]
+bash: line 7: 199574 Aborted                 /tmp/local-ai-llama/build/bin/llama-completion -m "$p" -p Emma -n 2 -t 1 -ngl 0 -fa "$mode" --no-display-prompt --no-warmup --no-conversation
+llama_status=134 flash_attention=auto
+$ llama-completion -m exported GGUF -p Emma -n 2 -ngl 0 -fa off
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+0.00.002.990 I llama_completion: llama backend init
+0.00.003.003 I llama_completion: load the model and apply lora adapter, if any
+0.00.007.213 W llama_context: n_ctx_seq (256) > n_ctx_train (16) -- possible training context overflow
+0.00.008.116 I cmn          init: llama threadpool init, n_threads = 1
+0.00.009.566 W llama_completion: model was trained on only 16 context tokens (256 specified)
+0.00.009.576 I 
+0.00.009.640 I system_info: n_threads = 1 (n_threads_batch = 1) / 4 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.00.009.645 I 
+0.00.009.669 I sampler seed: 599498473
+0.00.009.681 I sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.950, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.800
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.00.009.690 I sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.00.009.691 I generate: n_ctx = 256, n_batch = 2048, n_predict = 2, n_keep = 0
+0.00.009.691 I 
+ll h
+
+0.00.010.399 I common_perf_print:    sampling time =       0.05 ms
+0.00.010.399 I common_perf_print:    samplers time =       0.02 ms /     6 tokens
+0.00.010.402 I common_perf_print:        load time =       0.63 ms
+0.00.010.404 I common_perf_print: prompt eval time =       0.45 ms /     4 tokens (    0.11 ms per token,  8968.61 tokens per second)
+0.00.010.405 I common_perf_print:        eval time =       0.11 ms /     1 runs   (    0.11 ms per token,  9009.01 tokens per second)
+0.00.010.406 I common_perf_print:       total time =       0.84 ms /     5 tokens
+0.00.010.406 I common_perf_print: unaccounted time =       0.23 ms /  27.8 %      (total - sampling - prompt eval - eval) / (total)
+0.00.010.407 I common_perf_print:    graphs reused =          0
+0.00.010.407 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)
+llama_status=0 flash_attention=off
+
+exit_code=0
+end_utc=2026-12-03T18:28:38Z

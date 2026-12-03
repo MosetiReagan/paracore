@@ -1,0 +1,8 @@
+$ env PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python -B -m pytest -p no:cacheprovider -q tests/test_distributed.py
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:45:53Z
+....                                                                     [100%]
+4 passed in 33.05s
+
+exit_code=0
+end_utc=2026-12-03T17:46:27Z

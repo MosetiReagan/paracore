@@ -1,0 +1,6 @@
+$ env DATABASE_URL=postgresql:///local_ai_browser\?host=/home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/sock\&port=55472\&user=boxd target/debug/local-ai serve --bind 127.0.0.1:8056 --workspace /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/workspace --token-file /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/token --python /home/boxd/local_ai/.venv/bin/python --max-jobs 2 --max-threads-per-job 2 --dashboard /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/frontend/dashboard/dist
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:43:03Z
+
+exit_code=0
+end_utc=2026-12-03T18:33:00Z

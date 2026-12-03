@@ -1,0 +1,38 @@
+$ /home/boxd/.cache/local-ai-independent-audit/source/.venv/bin/python audit/evidence/browser/verify_ancillary.py
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:30:49Z
+$ agent-browser --session localai-audit-2713168c08a1 set viewport 1280 900
+$ agent-browser --session localai-audit-2713168c08a1 open http://127.0.0.1:8056
+WAIT DOM login controls document.body.innerText.includes("Connect to Local AI")
+OBSERVED login controls True
+$ agent-browser eval [ephemeral token input redacted]
+WAIT DOM restored workspace document.body.innerText.includes("Independent desktop QA")
+OBSERVED restored workspace True
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Export & deploy").click()
+WAIT DOM navigation Export & deploy document.querySelector('main h1')?.textContent.trim()==="Export & deploy"
+OBSERVED navigation Export & deploy True
+WAIT DOM download control !!document.querySelector("[aria-label=\"Download exports/gguf/model.gguf\"]")
+OBSERVED download control True
+$ agent-browser --session localai-audit-2713168c08a1 download [aria-label="Download exports/gguf/model.gguf"] /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/verified-browser-model.gguf
+DOWNLOAD OUTCOME {'lifecycle': {'effectiveLaunch': {'browserLaunched': True, 'engine': 'chrome', 'launchHash': 5342194392370577587}, 'launched': False, 'relaunchedBrowser': False, 'restartedBackground': False, 'restoreStatus': 'not_configured', 'reused': True, 'saveStatus': 'not_configured'}, 'path': '/home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/verified-browser-model.gguf'}
+BYTE IDENTICAL DOWNLOAD 4424cda2600e426064ce7cb1f2376109f98595cb94f83206dafd644127b53b42
+$ agent-browser --session localai-audit-2713168c08a1 screenshot /home/boxd/local_ai/audit/evidence/browser/deployment.png
+$ agent-browser --session localai-audit-2713168c08a1 set viewport 390 844
+WAIT DOM mobile nav !!document.querySelector('[aria-label="Open navigation"]')
+OBSERVED mobile nav True
+$ agent-browser eval document.querySelector('[aria-label="Open navigation"]').click()
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Hardware").click()
+WAIT DOM navigation Hardware document.querySelector('main h1')?.textContent.trim()==="Hardware"
+OBSERVED navigation Hardware True
+WAIT DOM live hardware on mobile document.body.innerText.includes("x86_64")
+OBSERVED live hardware on mobile True
+$ agent-browser eval ({viewport:innerWidth,width:document.documentElement.scrollWidth})
+MOBILE DIMENSIONS {'viewport': 390, 'width': 375}
+$ agent-browser --session localai-audit-2713168c08a1 screenshot /home/boxd/local_ai/audit/evidence/browser/hardware-mobile.png
+$ agent-browser --session localai-audit-2713168c08a1 errors
+BROWSER ERRORS {'errors': [], 'lifecycle': {'effectiveLaunch': {'browserLaunched': True, 'engine': 'chrome', 'launchHash': 5342194392370577587}, 'launched': False, 'relaunchedBrowser': False, 'restartedBackground': False, 'restoreStatus': 'not_configured', 'reused': True, 'saveStatus': 'not_configured'}}
+$ agent-browser --session localai-audit-2713168c08a1 console
+BROWSER CONSOLE {'lifecycle': {'effectiveLaunch': {'browserLaunched': True, 'engine': 'chrome', 'launchHash': 5342194392370577587}, 'launched': False, 'relaunchedBrowser': False, 'restartedBackground': False, 'restoreStatus': 'not_configured', 'reused': True, 'saveStatus': 'not_configured'}, 'messages': []}
+
+exit_code=0
+end_utc=2026-12-03T18:30:51Z

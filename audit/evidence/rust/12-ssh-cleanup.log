@@ -1,0 +1,7 @@
+$ bash -euc $'\n  boxd machine exec local-ai-independent-audit8 -- \'sudo kill -TERM "$(cat /home/boxd/independent-audit/rust-ssh/sshd.pid)" && echo Dedicated audit sshd stopped\'\n  rm -f /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/client\n'
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:27:26Z
+Dedicated audit sshd stopped
+
+exit_code=0
+end_utc=2026-12-03T18:27:26Z

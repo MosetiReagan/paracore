@@ -1,0 +1,8 @@
+$ agent-browser --headed --download-path /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/downloads open http://127.0.0.1:8056
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:43:03Z
+✓ Local AI | Workbench
+  http://127.0.0.1:8056/
+
+exit_code=0
+end_utc=2026-12-03T17:43:04Z

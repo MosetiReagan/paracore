@@ -1,0 +1,612 @@
+$ /home/boxd/.cache/local-ai-independent-audit/source/.venv/bin/python audit/evidence/browser/verify_browser_v2.py
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:27:18Z
+$ agent-browser --session localai-audit-2713168c08a1 open http://127.0.0.1:8056
+WAIT DOM login controls document.body.innerText.includes("Connect to Local AI")
+OBSERVED login controls True
+$ agent-browser eval (()=>{const n=document.querySelector('input[name=token]');
+       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(n,"invalid-audit-token");
+       n.form.requestSubmit();})()
+WAIT DOM unauthorized form feedback !!document.querySelector('[role=alert]')
+OBSERVED unauthorized form feedback True
+$ agent-browser eval [ephemeral token input redacted]
+WAIT DOM Project setup after authentication document.querySelector('main h1')?.textContent.trim()==='Projects'
+OBSERVED Project setup after authentication True
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Hardware").click()
+WAIT DOM navigation Hardware document.querySelector('main h1')?.textContent.trim()==="Hardware"
+OBSERVED navigation Hardware True
+WAIT DOM live hardware document.body.innerText.includes("x86_64")
+OBSERVED live hardware True
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Settings").click()
+WAIT DOM navigation Settings document.querySelector('main h1')?.textContent.trim()==="Settings"
+OBSERVED navigation Settings True
+WAIT DOM settings document.body.innerText.includes("PostgreSQL") || document.body.innerText.includes("postgresql")
+OBSERVED settings True
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Projects").click()
+WAIT DOM navigation Projects document.querySelector('main h1')?.textContent.trim()==="Projects"
+OBSERVED navigation Projects True
+$ agent-browser eval (()=>{const n=document.querySelector('input[name=name]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(n, 'Independent desktop QA');
+    n.form.requestSubmit();})()
+WAIT DOM created project document.querySelector('#active-project')?.selectedOptions[0]?.textContent.includes('Independent desktop QA')
+OBSERVED created project True
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Overview").click()
+WAIT DOM navigation Overview document.querySelector('main h1')?.textContent.trim()==="Overview"
+OBSERVED navigation Overview True
+WAIT DOM active project overview document.body.innerText.includes("Configure training")
+OBSERVED active project overview True
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Datasets").click()
+WAIT DOM navigation Datasets document.querySelector('main h1')?.textContent.trim()==="Datasets"
+OBSERVED navigation Datasets True
+$ agent-browser --session localai-audit-2713168c08a1 upload input[type=file] /home/boxd/.cache/local-ai-independent-audit/data/austen-emma.txt
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Upload source").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM source upload document.body.innerText.includes("sources/austen-emma.txt")
+OBSERVED source upload True
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Prepare dataset").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM no selected dataset source error document.body.innerText.includes("Select at least one uploaded source")
+OBSERVED no selected dataset source error True
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Prepare dataset").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({"sources": true, "output": "datasets/desktop", "vocab_size": 320, "block_size": 16, "seed": 17, "min_chars": 10})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM real prepare dataset document.querySelector('.job-actions')?.closest('section')?.querySelector('.status')?.textContent.trim().toLowerCase()==="succeeded"
+OBSERVED real prepare dataset True
+JOB PANEL Prepare dataset
+Succeeded
+Job ID
+e0c00c38-935f-4737-87b6-633be59d99ae
+Started
+Dec 3, 2026, 6:27 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 6:27 PM
+Latest progress
+documents
+1,417
+phase
+pack
+rows
+3,666
+split
+validation
+target tokens
+58,649
+Result
+{
+  "dataset": "datasets/desktop",
+  "manifest": {
+    "block_size": 16,
+    "bos_token_id": 1,
+    "counts": {
+      "duplicates": 40,
+      "filtered": 2609,
+      "retained": 14174,
+      "seen": 16823
+    },
+    "eos_token_id": 2,
+    "files": {
+      "tokenizer.json": {
+        "bytes": 9236,
+        "sha256": "2454d2a5b3825a632162174fab0b6e7c3e11fce4538734e94f92b59783b0bd7b"
+      },
+      "train
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Datasets").click()
+WAIT DOM navigation Datasets document.querySelector('main h1')?.textContent.trim()==="Datasets"
+OBSERVED navigation Datasets True
+WAIT DOM prepared registry document.body.innerText.includes("datasets/desktop")
+OBSERVED prepared registry True
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Verify dataset").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({"dataset": "datasets/desktop"})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM verify dataset document.querySelector('.job-actions')?.closest('section')?.querySelector('.status')?.textContent.trim().toLowerCase()==="succeeded"
+OBSERVED verify dataset True
+JOB PANEL Verify dataset
+Succeeded
+Job ID
+bcab909a-b0b0-408d-85be-a0a42cb0573d
+Started
+Dec 3, 2026, 6:27 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 6:27 PM
+Latest progress
+documents
+1,417
+phase
+verify
+rows
+3,666
+split
+validation
+target tokens
+58,649
+Result
+{
+  "dataset": "datasets/desktop",
+  "manifest": {
+    "block_size": 16,
+    "bos_token_id": 1,
+    "counts": {
+      "duplicates": 40,
+      "filtered": 2609,
+      "retained": 14174,
+      "seen": 16823
+    },
+    "eos_token_id": 2,
+    "files": {
+      "tokenizer.json": {
+        "bytes": 9236,
+        "sha256": "2454d2a5b3825a632162174fab0b6e7c3e11fce4538734e94f92b59783b0bd7b"
+      },
+      "trai
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Models").click()
+WAIT DOM navigation Models document.querySelector('main h1')?.textContent.trim()==="Models"
+OBSERVED navigation Models True
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Model factory").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({"vocab_size": 320, "block_size": 16, "d_model": 24, "n_heads": 4, "n_layers": 1, "d_ff": 48, "output": "models/desktop"})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM model factory document.querySelector('.job-actions')?.closest('section')?.querySelector('.status')?.textContent.trim().toLowerCase()==="succeeded"
+OBSERVED model factory True
+JOB PANEL Create model
+Succeeded
+Job ID
+f764653e-0669-4e94-aa77-2d69c108219f
+Started
+Dec 3, 2026, 6:27 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 6:27 PM
+Result
+{
+  "config": {
+    "block_size": 16,
+    "d_ff": 48,
+    "d_model": 24,
+    "dropout": 0,
+    "n_heads": 4,
+    "n_layers": 1,
+    "vocab_size": 320
+  },
+  "model": "models/desktop",
+  "parameters": 20664
+}
+Submitted configuration
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Models").click()
+WAIT DOM navigation Models document.querySelector('main h1')?.textContent.trim()==="Models"
+OBSERVED navigation Models True
+WAIT DOM model registry document.body.innerText.includes("models/desktop")
+OBSERVED model registry True
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Training").click()
+WAIT DOM navigation Training document.querySelector('main h1')?.textContent.trim()==="Training"
+OBSERVED navigation Training True
+$ agent-browser eval (()=>{let p=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Training configuration").closest('section');
+      const s=[...p.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent.trim()==="Full fine-tuning"));
+      if(!s)throw Error('option unavailable');
+      const o=[...s.options].find(o=>o.textContent.trim()==="Full fine-tuning");
+      if(o.disabled)throw Error('disabled');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value);
+      s.dispatchEvent(new Event('change',{bubbles:true}));})()
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Training configuration").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({"dataset": "datasets/desktop", "model": "models/desktop", "threads": 1, "steps": 1500, "checkpoint_every": 10, "output": "runs/desktop"})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM live metrics document.querySelector('canvas[aria-label*=step]')?.getAttribute('aria-label')
+OBSERVED live metrics Training loss from step 1 through step 178
+$ agent-browser eval [...document.querySelectorAll('button')].find(b=>b.textContent.trim()==="Cancel job").click()
+WAIT DOM canceled and recoverable button !![...document.querySelectorAll('button')].find(b=>b.textContent.trim()==="Resume from checkpoint")
+OBSERVED canceled and recoverable button True
+$ agent-browser eval [...document.querySelectorAll('button')].find(b=>b.textContent.trim()==="Resume from checkpoint").click()
+WAIT DOM resumed training document.querySelector('.job-actions')?.closest('section')?.querySelector('.status')?.textContent.trim().toLowerCase()==="succeeded"
+OBSERVED resumed training True
+JOB PANEL Train model
+Succeeded
+Job ID
+a4218854-7249-49f1-9ff7-5b084e518405
+Started
+Dec 3, 2026, 6:27 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 6:27 PM
+
+Run queued for recovery.
+
+Training loss
+Chart metric
+Loss
+Throughput
+
+Latest recorded point · step 1500 · 3.114
+
+Latest progress
+average rss bytes
+463,469,463.245
+checkpoint
+runs/desktop/checkpoints/step-00001500
+checkpoint seconds
+0.004
+cpu seconds
+2.802
+examples
+3,000
+loss
+3.114
+peak rss bytes
+463,695,872
+rss byte seconds
+1,541,137,201.257
+seconds
+3.325
+step
+1,500
+steps
+1,500
+steps per second
+451.098
+tokens
+48,000
+tokens per second
+14,435.142
+Result
+{
+  "average_rss_bytes": 463469463.24469024,
+  "che
+$ agent-browser --session localai-audit-2713168c08a1 screenshot /home/boxd/local_ai/audit/evidence/browser/experiment.png
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Checkpoints").click()
+WAIT DOM navigation Checkpoints document.querySelector('main h1')?.textContent.trim()==="Checkpoints"
+OBSERVED navigation Checkpoints True
+WAIT DOM checkpoint listing document.body.innerText.includes("step-00001500")
+OBSERVED checkpoint listing True
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Evaluation").click()
+WAIT DOM navigation Evaluation document.querySelector('main h1')?.textContent.trim()==="Evaluation"
+OBSERVED navigation Evaluation True
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Evaluate on the validation split").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({"model": "runs/desktop/model", "dataset": "datasets/desktop", "max_batches": 3})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM evaluation document.querySelector('.job-actions')?.closest('section')?.querySelector('.status')?.textContent.trim().toLowerCase()==="succeeded"
+OBSERVED evaluation True
+JOB PANEL Evaluate model
+Succeeded
+Job ID
+97a46fa1-6ce0-4e67-a11d-b1d2890b9bc5
+Started
+Dec 3, 2026, 6:27 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 6:27 PM
+Latest progress
+batches
+1
+loss
+3.742
+tokens
+32
+Result
+{
+  "batches": 3,
+  "elapsed_seconds": 0.0024471990764141083,
+  "loss": 3.4029460748036704,
+  "peak_rss_bytes": 380694528,
+  "perplexity": 30.052506689909578,
+  "tokens": 96,
+  "tokens_per_second": 39228.52085277395
+}
+Recent job events
+Submitted configuration
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Evaluation").click()
+WAIT DOM navigation Evaluation document.querySelector('main h1')?.textContent.trim()==="Evaluation"
+OBSERVED navigation Evaluation True
+WAIT DOM actual evaluation metrics document.body.innerText.includes("Perplexity")
+OBSERVED actual evaluation metrics True
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Export & deploy").click()
+WAIT DOM navigation Export & deploy document.querySelector('main h1')?.textContent.trim()==="Export & deploy"
+OBSERVED navigation Export & deploy True
+$ agent-browser eval (()=>{let p=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Export artifacts").closest('section');
+      const s=[...p.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent.trim()==="Safetensors"));
+      if(!s)throw Error('option unavailable');
+      const o=[...s.options].find(o=>o.textContent.trim()==="Safetensors");
+      if(o.disabled)throw Error('disabled');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value);
+      s.dispatchEvent(new Event('change',{bubbles:true}));})()
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Export artifacts").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({"model": "runs/desktop/model", "output": "exports/safetensors"})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM Export Safetensors document.querySelector('.job-actions')?.closest('section')?.querySelector('.status')?.textContent.trim().toLowerCase()==="succeeded"
+OBSERVED Export Safetensors True
+JOB PANEL Export model
+Succeeded
+Job ID
+3bb7dd66-ae6d-4a2e-96f9-179e59bafd28
+Started
+Dec 3, 2026, 6:27 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 6:27 PM
+Result
+{
+  "artifact": "exports/safetensors",
+  "bytes": 93689,
+  "format": "safetensors"
+}
+Submitted configuration
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Export & deploy").click()
+WAIT DOM navigation Export & deploy document.querySelector('main h1')?.textContent.trim()==="Export & deploy"
+OBSERVED navigation Export & deploy True
+$ agent-browser eval (()=>{let p=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Export artifacts").closest('section');
+      const s=[...p.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent.trim()==="INT8"));
+      if(!s)throw Error('option unavailable');
+      const o=[...s.options].find(o=>o.textContent.trim()==="INT8");
+      if(o.disabled)throw Error('disabled');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value);
+      s.dispatchEvent(new Event('change',{bubbles:true}));})()
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Export artifacts").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({"model": "runs/desktop/model", "output": "exports/int8"})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM Export INT8 document.querySelector('.job-actions')?.closest('section')?.querySelector('.status')?.textContent.trim().toLowerCase()==="succeeded"
+OBSERVED Export INT8 True
+JOB PANEL Export model
+Succeeded
+Job ID
+e0d65e00-6531-4d5a-9862-ce5ce732ff96
+Started
+Dec 3, 2026, 6:27 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 6:27 PM
+Result
+{
+  "artifact": "exports/int8",
+  "bytes": 36550,
+  "format": "int8"
+}
+Submitted configuration
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Export & deploy").click()
+WAIT DOM navigation Export & deploy document.querySelector('main h1')?.textContent.trim()==="Export & deploy"
+OBSERVED navigation Export & deploy True
+$ agent-browser eval (()=>{let p=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Export artifacts").closest('section');
+      const s=[...p.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent.trim()==="GGUF"));
+      if(!s)throw Error('option unavailable');
+      const o=[...s.options].find(o=>o.textContent.trim()==="GGUF");
+      if(o.disabled)throw Error('disabled');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value);
+      s.dispatchEvent(new Event('change',{bubbles:true}));})()
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Export artifacts").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({"model": "runs/desktop/model", "output": "exports/gguf"})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM Export GGUF document.querySelector('.job-actions')?.closest('section')?.querySelector('.status')?.textContent.trim().toLowerCase()==="succeeded"
+OBSERVED Export GGUF True
+JOB PANEL Export model
+Succeeded
+Job ID
+402d7ce0-ec02-4525-96db-6b1b11adfef6
+Started
+Dec 3, 2026, 6:27 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 6:27 PM
+Result
+{
+  "artifact": "exports/gguf",
+  "bytes": 89792,
+  "file": "exports/gguf/model.gguf",
+  "format": "gguf"
+}
+Submitted configuration
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Export & deploy").click()
+WAIT DOM navigation Export & deploy document.querySelector('main h1')?.textContent.trim()==="Export & deploy"
+OBSERVED navigation Export & deploy True
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Register a local deployment").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({"name": "Desktop QA", "model": "exports/int8"})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM registered deployment !!document.querySelector('[aria-label="Disable Desktop QA"]')
+OBSERVED registered deployment True
+$ agent-browser eval document.querySelector('[aria-label="Disable Desktop QA"]').click()
+WAIT DOM disabled !!document.querySelector('[aria-label="Enable Desktop QA"]')
+OBSERVED disabled True
+$ agent-browser eval document.querySelector('[aria-label="Enable Desktop QA"]').click()
+WAIT DOM reenabled !!document.querySelector('[aria-label="Disable Desktop QA"]')
+OBSERVED reenabled True
+$ agent-browser eval (()=>{let p=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Local inference").closest('section');
+      const s=[...p.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.textContent.trim()==="Desktop QA"));
+      if(!s)throw Error('option unavailable');
+      const o=[...s.options].find(o=>o.textContent.trim()==="Desktop QA");
+      if(o.disabled)throw Error('disabled');
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value);
+      s.dispatchEvent(new Event('change',{bubbles:true}));})()
+$ agent-browser eval (()=>{const f=[...document.querySelectorAll('h2')].find(x=>x.textContent.trim()==="Local inference").closest('section').querySelector('form');
+        if(!f)throw Error('form missing');
+        for(const [key,value] of Object.entries({"prompt": "Emma Woodhouse", "max_new_tokens": 6})) {
+          const n=f.querySelector('[name="'+key+'"]');
+          if(!n)throw Error('missing input '+key);
+          if(n.type==='checkbox') { if(n.checked!==Boolean(value))n.click(); }
+          else {const setter=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value')?.set;
+                if(setter)setter.call(n,String(value));else n.value=String(value);
+                n.dispatchEvent(new Event('input',{bubbles:true}));
+                n.dispatchEvent(new Event('change',{bubbles:true}));
+                if(n.value!==String(value))throw Error('selection unavailable '+key);}
+        }
+        if (true) f.requestSubmit();
+        return true;
+      })()
+WAIT DOM deployed inference succeeded document.querySelector('.job-actions')?.closest('section')?.querySelector('.status')?.textContent.trim().toLowerCase()==="succeeded"
+OBSERVED deployed inference succeeded True
+JOB PANEL Generate text
+Succeeded
+Job ID
+ef551d09-9e26-4898-a045-2d0e60e36ca0
+Started
+Dec 3, 2026, 6:27 PM
+CPU threads
+1
+Last update
+Dec 3, 2026, 6:27 PM
+Result
+{
+  "elapsed_seconds": 0.001970806159079075,
+  "peak_rss_bytes": 363622400,
+  "stop_reason": "limit",
+  "text": "tidet ",
+  "token_ids": [
+    87,
+    76,
+    71,
+    72,
+    87,
+    224
+  ],
+  "tokens": 6,
+  "tokens_per_second": 3044.439440357595
+}
+Submitted configuration
+$ agent-browser eval [...document.querySelectorAll('nav button')].find(b=>b.textContent.trim()==="Export & deploy").click()
+WAIT DOM navigation Export & deploy document.querySelector('main h1')?.textContent.trim()==="Export & deploy"
+OBSERVED navigation Export & deploy True
+$ agent-browser eval document.querySelector('[aria-label="Download exports/gguf/model.gguf"]').click()
+Traceback (most recent call last):
+  File "/home/boxd/local_ai/audit/evidence/browser/verify_browser_v2.py", line 190, in <module>
+    raise TimeoutError("browser export download missing")
+TimeoutError: browser export download missing
+
+exit_code=1
+end_utc=2026-12-03T18:28:17Z

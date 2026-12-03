@@ -1,0 +1,72 @@
+$ bash -c rg\ -n\ \"\^\(async\ fn\ \[a-z\]\|fn\ \[a-z\]\|def\ test_\|def\ verify_\)\|\^\[\[:space:\]\]\*\(it\|test\|describe\)\\\\\(\"\ crates/local-ai/tests\ tests\ dashboard/src/App.test.tsx\;\ rg\ -n\ \"process.env\|localStorage\|sessionStorage\|dangerouslySetInnerHTML\|mock\|vi.stub\"\ dashboard/src
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:25Z
+dashboard/src/App.test.tsx:108:describe('Workbench API integration', () => {
+dashboard/src/App.test.tsx:109:  it('rejects an invalid bearer token and keeps the session token out of browser storage', async () => {
+dashboard/src/App.test.tsx:128:  it('creates a project, uploads a source as bytes, and prepares a dataset in that project', async () => {
+dashboard/src/App.test.tsx:162:  it('submits a LoRA job and navigates to experiment monitoring', async () => {
+dashboard/src/App.test.tsx:180:  it('resumes a stopped training job with an available checkpoint', async () => {
+dashboard/src/App.test.tsx:200:  it('registers a deployment, toggles its availability, and submits inference to an enabled target', async () => {
+tests/e2e/verify_distributed.py:108:def verify_equivalent_training(clis, manifest):
+tests/e2e/verify_distributed.py:156:def verify_worker_failure(clis, manifest):
+tests/e2e/verify_distributed.py:185:def verify_rank_mismatch(clis):
+tests/e2e/verify_api.py:264:def verify_tls_and_rotation(service: Service, directory: Path) -> None:
+crates/local-ai/tests/worker_lifecycle.rs:49:async fn passes_a_versioned_request_and_collects_progress_and_result() -> Result<()> {
+crates/local-ai/tests/worker_lifecycle.rs:86:async fn rejects_invalid_framing_and_wrong_exit_status() -> Result<()> {
+crates/local-ai/tests/worker_lifecycle.rs:116:async fn caps_protocol_lines_and_stderr_without_deadlock() -> Result<()> {
+crates/local-ai/tests/worker_lifecycle.rs:136:async fn cancellation_kills_the_worker_before_returning() -> Result<()> {
+crates/local-ai/tests/worker_lifecycle.rs:160:async fn wait_for_worker_pid(workspace: &Path) -> Result<u32> {
+crates/local-ai/tests/worker_lifecycle.rs:177:async fn explicit_memory_limit_reaches_the_worker() -> Result<()> {
+crates/local-ai/tests/worker_lifecycle.rs:191:async fn abrupt_cli_exit_signals_the_worker() -> Result<()> {
+crates/local-ai/tests/worker_lifecycle.rs:241:async fn ssh_lease_eof_revokes_and_reaps_a_worker() -> Result<()> {
+crates/local-ai/tests/worker_lifecycle.rs:246:async fn ssh_lease_rejects_malformed_heartbeat_and_reaps_a_worker() -> Result<()> {
+crates/local-ai/tests/worker_lifecycle.rs:254:async fn verify_lease_revocation(frames: Option<&[u8]>, reason: &str) -> Result<()> {
+tests/test_training.py:53:def test_cpu_training_changes_parameters_and_emits_real_loss(tmp_path):
+tests/test_training.py:90:def test_batch_cursor_matches_uninterrupted_batches(tmp_path):
+tests/test_training.py:103:def test_checkpoint_restores_exact_weights_and_schedule(tmp_path):
+tests/test_training.py:151:def test_checkpoint_corruption_falls_back_to_last_valid_step(tmp_path):
+tests/test_adapters.py:17:def test_fine_tuning_modes_use_and_update_base(tmp_path, mode):
+tests/test_adapters.py:36:def test_lora_trains_merges_and_rejects_wrong_base(tmp_path):
+tests/test_adapters.py:95:def test_reuse_original_tokenizer_for_domain_adaptation(tmp_path):
+tests/test_data.py:58:def test_stream_formats_split_pack_and_reproduce(tmp_path):
+tests/test_data.py:118:def test_reuse_tokenizer_and_allow_empty_validation(tmp_path):
+tests/test_data.py:157:def test_malformed_inputs_leave_no_published_or_staged_dataset(
+tests/test_data.py:166:def test_filtered_corpus_and_parquet_type(tmp_path):
+tests/test_data.py:178:def test_traversal_symlinks_and_no_overwrite(tmp_path):
+tests/test_data.py:198:def test_concurrent_prepare_publishes_once(tmp_path):
+tests/test_data.py:219:def test_artifact_checksum_and_semantic_verification(tmp_path):
+tests/test_data.py:252:def test_vocabulary_respects_requested_limit(tmp_path, vocab_size):
+tests/test_distributed.py:72:def test_distributed_updates_match_global_token_weighting(tmp_path):
+tests/test_distributed.py:111:def test_lost_rank_preserves_checkpoint_and_resume_is_exact(tmp_path):
+tests/test_distributed.py:150:def test_gloo_rejects_different_training_configurations(tmp_path):
+tests/test_distributed.py:161:def test_gloo_rejects_different_verified_checkpoints_at_the_same_step(tmp_path):
+tests/test_gguf_export.py:63:def test_exports_vocab_and_f32_weights_in_gguf_layout(tmp_path, vocab_size):
+tests/test_gguf_export.py:100:def test_rejects_incompatible_tokenization_before_writing(tmp_path):
+tests/test_gguf_export.py:125:def test_llama_server_tokenization_and_next_token_probabilities(tmp_path, vocab_size):
+tests/test_model.py:44:def test_model_is_causal_and_reports_parameter_count():
+tests/test_model.py:58:def test_invalid_model_config(override):
+tests/test_model.py:63:def test_worker_serializes_and_validates_model(tmp_path):
+tests/test_model.py:91:def test_worker_rejects_bad_protocol(tmp_path):
+tests/test_model.py:98:def test_artifact_paths_reject_escape_and_atomic_write_preserves_existing(tmp_path):
+tests/e2e/verify_cli.py:166:def verify_runtime(cli):
+tests/e2e/verify_cli.py:182:def verify_dataset_contents(workspace, manifest):
+tests/e2e/verify_cli.py:207:def verify_data(cli):
+tests/e2e/verify_cli.py:278:def verify_model(cli, manifest):
+tests/e2e/verify_cli.py:326:def verify_training(cli, model):
+tests/e2e/verify_cli.py:340:def verify_training_loss(cli, manifest):
+tests/e2e/verify_cli.py:376:def verify_recovery(cli, model):
+tests/e2e/verify_cli.py:422:def verify_finetuning(cli, trained):
+tests/e2e/verify_cli.py:500:def verify_evaluation(cli, trained, llama_completion):
+dashboard/src/App.test.tsx:91:  vi.stubGlobal('fetch', fetch);
+dashboard/src/App.test.tsx:121:    expect(fetch.mock.calls[0][0]).toBe('/api/v1/projects');
+dashboard/src/App.test.tsx:122:    expect(localStorage.length).toBe(0);
+dashboard/src/App.test.tsx:123:    expect(sessionStorage.length).toBe(0);
+dashboard/src/App.test.tsx:139:    vi.stubGlobal('FormData', class extends NativeFormData {
+dashboard/src/App.test.tsx:153:    const [, upload] = fetch.mock.calls.find(([url]) => url.endsWith('/sample.txt'))!;
+dashboard/src/App.test.tsx:155:    const [, init] = fetch.mock.calls.find(([url, init]) => url.endsWith('/jobs') && init?.method === 'POST')!;
+dashboard/src/App.test.tsx:173:    const [, init] = fetch.mock.calls.find(([url, init]) => url.endsWith('/jobs') && init?.method === 'POST')!;
+dashboard/src/App.test.tsx:194:    await waitFor(() => expect(fetch.mock.calls.some(([url, init]) => url.endsWith('/job-recover/resume') && init?.method === 'POST')).toBe(true));
+dashboard/src/App.test.tsx:215:    const requests = fetch.mock.calls.filter(([url]) => url.includes('/deployments/deployment-1'));
+
+exit_code=0
+end_utc=2026-12-03T17:41:25Z

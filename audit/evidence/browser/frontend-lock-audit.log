@@ -1,0 +1,7 @@
+$ npm audit --package-lock-only
+working_directory=/home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/frontend/dashboard
+start_utc=2026-12-03T17:43:15Z
+found 0 vulnerabilities
+
+exit_code=0
+end_utc=2026-12-03T17:43:16Z

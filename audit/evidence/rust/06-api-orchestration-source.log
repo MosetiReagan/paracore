@@ -1,0 +1,1780 @@
+$ bash -c nl\ -ba\ crates/local-ai/src/api.rs\ \&\&\ nl\ -ba\ crates/local-ai/src/api/db.rs\ \&\&\ nl\ -ba\ crates/local-ai/src/api/deployments.rs\ \&\&\ for\ path\ in\ crates/local-ai/migrations/\*.sql\;\ do\ nl\ -ba\ \"\$path\"\;\ done\ \&\&\ nl\ -ba\ python/local_ai_worker/__main__.py
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:23Z
+     1	mod db;
+     2	mod deployments;
+     3	
+     4	use std::{
+     5	    collections::HashMap,
+     6	    io,
+     7	    net::SocketAddr,
+     8	    path::{Path, PathBuf},
+     9	    sync::Arc,
+    10	    time::Duration,
+    11	};
+    12	
+    13	use anyhow::{Context, Result, ensure};
+    14	use axum::{
+    15	    Json, Router,
+    16	    body::Body,
+    17	    extract::{DefaultBodyLimit, Path as RoutePath, Query, Request, State},
+    18	    http::{StatusCode, header},
+    19	    middleware::{self, Next},
+    20	    response::{IntoResponse, Response},
+    21	    routing::{get, post, put},
+    22	};
+    23	use clap::Args;
+    24	use futures_util::StreamExt;
+    25	use serde::{Deserialize, Serialize};
+    26	use serde_json::{Value, json};
+    27	use sha2::{Digest, Sha256};
+    28	use subtle::ConstantTimeEq;
+    29	use time::OffsetDateTime;
+    30	use tokio::{io::AsyncWriteExt, sync::mpsc, task::JoinSet};
+    31	use tower_http::services::{ServeDir, ServeFile};
+    32	use uuid::Uuid;
+    33	
+    34	use self::db::{self as sqlx, FromRow, PgConnection, PgPool, PgPoolOptions, PgRow, Row};
+    35	
+    36	use crate::{
+    37	    hardware,
+    38	    worker::{self, CancellationToken, Operation, WorkerConfig},
+    39	};
+    40	
+    41	const LOCK_KEY: i64 = 0x4c4f_4341_4c41_4931;
+    42	const EVENT_CAPACITY: usize = 256;
+    43	const JOB_COLUMNS: &str = "id, project_id, operation, threads, spec, state, progress, result, error, created_at, updated_at";
+    44	
+    45	#[derive(Args, Clone)]
+    46	pub struct ServeArgs {
+    47	    #[arg(long, default_value = "127.0.0.1:8020")]
+    48	    pub bind: SocketAddr,
+    49	    #[arg(long)]
+    50	    pub workspace: PathBuf,
+    51	    #[arg(long, env = "LOCAL_AI_TOKEN_FILE")]
+    52	    pub token_file: PathBuf,
+    53	    #[arg(long, env = "LOCAL_AI_PYTHON", default_value = "python3")]
+    54	    pub python: PathBuf,
+    55	    #[arg(long, default_value_t = 1)]
+    56	    pub max_jobs: usize,
+    57	    #[arg(long)]
+    58	    pub max_threads_per_job: Option<usize>,
+    59	    #[arg(long)]
+    60	    pub worker_memory_limit_bytes: Option<u64>,
+    61	    #[arg(long, default_value_t = 256 * 1024 * 1024)]
+    62	    pub max_upload_bytes: usize,
+    63	    #[arg(long, env = "LOCAL_AI_DASHBOARD")]
+    64	    pub dashboard: Option<PathBuf>,
+    65	    #[arg(long, requires_all = ["tls_cert", "tls_key"])]
+    66	    pub allow_remote: bool,
+    67	    #[arg(long, requires = "tls_key")]
+    68	    pub tls_cert: Option<PathBuf>,
+    69	    #[arg(long, requires = "tls_cert")]
+    70	    pub tls_key: Option<PathBuf>,
+    71	}
+    72	
+    73	#[derive(Clone, Serialize)]
+    74	struct Settings {
+    75	    max_jobs: usize,
+    76	    max_threads_per_job: usize,
+    77	    max_upload_bytes: usize,
+    78	    remote_access: bool,
+    79	    database: &'static str,
+    80	}
+    81	
+    82	struct App {
+    83	    db: PgPool,
+    84	    workspace: PathBuf,
+    85	    token_digest: [u8; 32],
+    86	    settings: Settings,
+    87	    thread_budget: usize,
+    88	    worker: WorkerConfig,
+    89	}
+    90	
+    91	#[derive(Debug)]
+    92	struct ApiError {
+    93	    status: StatusCode,
+    94	    message: String,
+    95	}
+    96	
+    97	type HttpResult<T> = std::result::Result<T, ApiError>;
+    98	
+    99	impl ApiError {
+   100	    fn new(status: StatusCode, message: impl Into<String>) -> Self {
+   101	        Self {
+   102	            status,
+   103	            message: message.into(),
+   104	        }
+   105	    }
+   106	
+   107	    fn invalid(message: impl Into<String>) -> Self {
+   108	        Self::new(StatusCode::BAD_REQUEST, message)
+   109	    }
+   110	
+   111	    fn missing() -> Self {
+   112	        Self::new(StatusCode::NOT_FOUND, "Resource not found")
+   113	    }
+   114	
+   115	    fn internal(error: impl std::fmt::Display) -> Self {
+   116	        eprintln!("API failure: {error}");
+   117	        Self::new(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
+   118	    }
+   119	
+   120	    fn conflict(message: &'static str) -> Self {
+   121	        Self::new(StatusCode::CONFLICT, message)
+   122	    }
+   123	}
+   124	
+   125	impl From<sqlx::Error> for ApiError {
+   126	    fn from(error: sqlx::Error) -> Self {
+   127	        Self::internal(error)
+   128	    }
+   129	}
+   130	
+   131	impl IntoResponse for ApiError {
+   132	    fn into_response(self) -> Response {
+   133	        (self.status, Json(json!({ "error": self.message }))).into_response()
+   134	    }
+   135	}
+   136	
+   137	#[derive(Debug, Serialize)]
+   138	struct Project {
+   139	    id: Uuid,
+   140	    name: String,
+   141	    #[serde(with = "time::serde::rfc3339")]
+   142	    created_at: OffsetDateTime,
+   143	}
+   144	
+   145	impl FromRow<'_, PgRow> for Project {
+   146	    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+   147	        Ok(Self {
+   148	            id: row.try_get("id")?,
+   149	            name: row.try_get("name")?,
+   150	            created_at: row.try_get("created_at")?,
+   151	        })
+   152	    }
+   153	}
+   154	
+   155	#[derive(Deserialize)]
+   156	#[serde(deny_unknown_fields)]
+   157	struct NewProject {
+   158	    name: String,
+   159	}
+   160	
+   161	#[derive(Debug, Serialize)]
+   162	struct Job {
+   163	    id: Uuid,
+   164	    project_id: Uuid,
+   165	    operation: String,
+   166	    threads: i32,
+   167	    spec: Value,
+   168	    state: String,
+   169	    progress: Option<Value>,
+   170	    result: Option<Value>,
+   171	    error: Option<String>,
+   172	    #[serde(with = "time::serde::rfc3339")]
+   173	    created_at: OffsetDateTime,
+   174	    #[serde(with = "time::serde::rfc3339")]
+   175	    updated_at: OffsetDateTime,
+   176	}
+   177	
+   178	impl FromRow<'_, PgRow> for Job {
+   179	    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+   180	        Ok(Self {
+   181	            id: row.try_get("id")?,
+   182	            project_id: row.try_get("project_id")?,
+   183	            operation: row.try_get("operation")?,
+   184	            threads: row.try_get("threads")?,
+   185	            spec: row.try_get("spec")?,
+   186	            state: row.try_get("state")?,
+   187	            progress: row.try_get("progress")?,
+   188	            result: row.try_get("result")?,
+   189	            error: row.try_get("error")?,
+   190	            created_at: row.try_get("created_at")?,
+   191	            updated_at: row.try_get("updated_at")?,
+   192	        })
+   193	    }
+   194	}
+   195	
+   196	#[derive(Deserialize)]
+   197	#[serde(deny_unknown_fields)]
+   198	struct NewJob {
+   199	    operation: Operation,
+   200	    threads: i32,
+   201	    spec: Value,
+   202	}
+   203	
+   204	#[derive(Debug, Serialize)]
+   205	struct JobEvent {
+   206	    id: i64,
+   207	    data: Value,
+   208	    #[serde(with = "time::serde::rfc3339")]
+   209	    created_at: OffsetDateTime,
+   210	}
+   211	
+   212	impl FromRow<'_, PgRow> for JobEvent {
+   213	    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+   214	        Ok(Self {
+   215	            id: row.try_get("id")?,
+   216	            data: row.try_get("data")?,
+   217	            created_at: row.try_get("created_at")?,
+   218	        })
+   219	    }
+   220	}
+   221	
+   222	#[derive(Deserialize)]
+   223	struct EventCursor {
+   224	    #[serde(default)]
+   225	    after: i64,
+   226	}
+   227	
+   228	#[derive(Debug, Serialize)]
+   229	struct Artifact {
+   230	    path: String,
+   231	    kind: &'static str,
+   232	    bytes: u64,
+   233	}
+   234	
+   235	pub async fn serve(args: ServeArgs) -> Result<()> {
+   236	    ensure!(
+   237	        args.bind.ip().is_loopback()
+   238	            || (args.allow_remote && args.tls_cert.is_some() && args.tls_key.is_some()),
+   239	        "Non-loopback binding requires --allow-remote and TLS"
+   240	    );
+   241	    ensure!(
+   242	        (1..=32).contains(&args.max_jobs),
+   243	        "--max-jobs must be between 1 and 32"
+   244	    );
+   245	    ensure!(
+   246	        args.max_upload_bytes > 0,
+   247	        "--max-upload-bytes must be positive"
+   248	    );
+   249	    let profile = hardware::profile()?;
+   250	    let max_threads = args
+   251	        .max_threads_per_job
+   252	        .unwrap_or(profile.effective_threads);
+   253	    ensure!(
+   254	        (1..=profile.effective_threads).contains(&max_threads),
+   255	        "--max-threads-per-job exceeds effective CPU capacity"
+   256	    );
+   257	    let token_digest = read_token_digest(&args.token_file)?;
+   258	    use std::os::unix::fs::DirBuilderExt;
+   259	
+   260	    std::fs::DirBuilder::new()
+   261	        .mode(0o700)
+   262	        .recursive(true)
+   263	        .create(&args.workspace)?;
+   264	    let workspace = args.workspace.canonicalize()?;
+   265	    use std::os::unix::fs::OpenOptionsExt;
+   266	
+   267	    let lock = std::fs::OpenOptions::new()
+   268	        .create(true)
+   269	        .truncate(false)
+   270	        .read(true)
+   271	        .write(true)
+   272	        .mode(0o600)
+   273	        .custom_flags(libc::O_NOFOLLOW)
+   274	        .open(workspace.join(".local-ai.lock"))?;
+   275	    lock.try_lock()
+   276	        .context("Another Local AI service owns this workspace")?;
+   277	    let workspace_path = workspace.to_str().context("Workspace path must be UTF-8")?;
+   278	    let project_root = workspace.join("projects");
+   279	    ensure_private_directory(&workspace)?;
+   280	    ensure_directory(&project_root).context("initialize project root")?;
+   281	    ensure_private_directory(&project_root)?;
+   282	
+   283	    let database_url = std::env::var("DATABASE_URL").context("DATABASE_URL is required")?;
+   284	    let db = PgPoolOptions::new()
+   285	        .max_connections(10)
+   286	        .connect(&database_url)
+   287	        .await
+   288	        .context("connect to PostgreSQL")?;
+   289	    let mut owner = db.acquire().await?;
+   290	    let acquired = sqlx::query_scalar::<_, bool>("SELECT pg_try_advisory_lock($1)")
+   291	        .bind(LOCK_KEY)
+   292	        .fetch_one(&mut *owner)
+   293	        .await?;
+   294	    ensure!(acquired, "A Local AI service already owns this database");
+   295	    sqlx::migrations().run(&mut *owner).await?;
+   296	    sqlx::query("INSERT INTO instance_workspace (path) VALUES ($1) ON CONFLICT DO NOTHING")
+   297	        .bind(workspace_path)
+   298	        .execute(&mut *owner)
+   299	        .await?;
+   300	    let bound_workspace = sqlx::query_scalar::<_, String>("SELECT path FROM instance_workspace")
+   301	        .fetch_one(&mut *owner)
+   302	        .await?;
+   303	    ensure!(
+   304	        bound_workspace == workspace_path,
+   305	        "Database is bound to a different workspace"
+   306	    );
+   307	    let app = Arc::new(App {
+   308	        db,
+   309	        workspace: project_root,
+   310	        token_digest,
+   311	        settings: Settings {
+   312	            max_jobs: args.max_jobs,
+   313	            max_threads_per_job: max_threads,
+   314	            max_upload_bytes: args.max_upload_bytes,
+   315	            remote_access: args.allow_remote,
+   316	            database: "postgresql",
+   317	        },
+   318	        thread_budget: profile.effective_threads,
+   319	        worker: WorkerConfig {
+   320	            python: args.python,
+   321	            memory_limit_bytes: args.worker_memory_limit_bytes,
+   322	        },
+   323	    });
+   324	
+   325	    let stop = CancellationToken::new();
+   326	    let router = router(app.clone(), args.dashboard);
+   327	    let handle = axum_server::Handle::new();
+   328	    let lease_stop = stop.clone();
+   329	    let mut scheduler = tokio::spawn(async move { schedule(app, &mut owner, lease_stop).await });
+   330	    let server_handle = handle.clone();
+   331	    let server = async move {
+   332	        match (args.tls_cert, args.tls_key) {
+   333	            (Some(cert), Some(key)) => {
+   334	                let _ = rustls::crypto::ring::default_provider().install_default();
+   335	                let config = axum_server::tls_rustls::RustlsConfig::from_pem_file(cert, key)
+   336	                    .await
+   337	                    .context("load TLS certificate and key")?;
+   338	                axum_server::bind_rustls(args.bind, config)
+   339	                    .handle(server_handle)
+   340	                    .serve(router.into_make_service())
+   341	                    .await?;
+   342	            }
+   343	            (None, None) => {
+   344	                axum_server::bind(args.bind)
+   345	                    .handle(server_handle)
+   346	                    .serve(router.into_make_service())
+   347	                    .await?;
+   348	            }
+   349	            _ => anyhow::bail!("TLS requires both certificate and key"),
+   350	        }
+   351	        Ok::<_, anyhow::Error>(())
+   352	    };
+   353	    tokio::pin!(server);
+   354	    let (exit, scheduler_done, shutting_down) = tokio::select! {
+   355	        response = &mut server => (response, false, false),
+   356	        response = &mut scheduler => (response.context("scheduler task failed")?, true, true),
+   357	        response = shutdown_signal() => (response, false, true),
+   358	    };
+   359	    if shutting_down {
+   360	        handle.graceful_shutdown(Some(Duration::from_secs(3)));
+   361	    }
+   362	    stop.cancel();
+   363	    if !scheduler_done {
+   364	        let (result, http) = tokio::join!(&mut scheduler, async {
+   365	            if shutting_down {
+   366	                let _ = tokio::time::timeout(Duration::from_secs(4), &mut server).await;
+   367	            }
+   368	        });
+   369	        let () = http;
+   370	        result.context("scheduler task failed")??;
+   371	    }
+   372	
+   373	    exit
+   374	}
+   375	
+   376	async fn shutdown_signal() -> Result<()> {
+   377	    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+   378	    tokio::select! {
+   379	        value = tokio::signal::ctrl_c() => value?,
+   380	        _ = terminate.recv() => {}
+   381	    }
+   382	    Ok(())
+   383	}
+   384	
+   385	fn read_token_digest(path: &Path) -> Result<[u8; 32]> {
+   386	    use std::{
+   387	        io::Read,
+   388	        os::unix::fs::{MetadataExt, OpenOptionsExt},
+   389	    };
+   390	
+   391	    let file = std::fs::OpenOptions::new()
+   392	        .read(true)
+   393	        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+   394	        .open(path)
+   395	        .context("open API token file")?;
+   396	    let metadata = file.metadata().context("read API token metadata")?;
+   397	    ensure!(
+   398	        metadata.is_file() && metadata.mode() & 0o077 == 0,
+   399	        "The API token must be a regular file with owner-only permissions"
+   400	    );
+   401	    let mut token = String::new();
+   402	    file.take(259)
+   403	        .read_to_string(&mut token)
+   404	        .context("read API token")?;
+   405	    ensure!(token.len() <= 258, "The API token file is too large");
+   406	    let token = token.trim_end_matches(['\n', '\r']);
+   407	    ensure!(
+   408	        (32..=256).contains(&token.len()) && token.bytes().all(|byte| byte.is_ascii_graphic()),
+   409	        "The API token must contain 32 to 256 printable non-whitespace ASCII characters"
+   410	    );
+   411	    Ok(Sha256::digest(token.as_bytes()).into())
+   412	}
+   413	
+   414	fn router(app: Arc<App>, dashboard: Option<PathBuf>) -> Router {
+   415	    let api = Router::new()
+   416	        .route("/hardware", get(get_hardware))
+   417	        .route("/settings", get(get_settings))
+   418	        .route("/projects", get(list_projects).post(create_project))
+   419	        .route("/projects/{id}/artifacts", get(list_artifacts))
+   420	        .route("/projects/{id}/sources/{filename}", put(upload_source))
+   421	        .route("/projects/{id}/jobs", get(list_jobs).post(create_job))
+   422	        .route("/projects/{id}/artifacts/{*path}", get(download_artifact))
+   423	        .route(
+   424	            "/projects/{id}/deployments",
+   425	            get(deployments::list).post(deployments::create),
+   426	        )
+   427	        .route(
+   428	            "/deployments/{id}",
+   429	            axum::routing::patch(deployments::update),
+   430	        )
+   431	        .route("/deployments/{id}/generate", post(deployments::generate))
+   432	        .route("/jobs/{id}", get(get_job))
+   433	        .route("/jobs/{id}/events", get(list_events))
+   434	        .route("/jobs/{id}/cancel", post(cancel_job))
+   435	        .route("/jobs/{id}/resume", post(resume_job))
+   436	        .fallback(|| async { ApiError::missing() })
+   437	        .layer(DefaultBodyLimit::max(64 * 1024))
+   438	        .layer(middleware::from_fn_with_state(app.clone(), authenticate));
+   439	    let router = Router::new()
+   440	        .route(
+   441	            "/healthz",
+   442	            get(|| async { Json(json!({ "status": "ok" })) }),
+   443	        )
+   444	        .nest("/api/v1", api)
+   445	        .with_state(app);
+   446	    if let Some(directory) = dashboard {
+   447	        let index = directory.join("index.html");
+   448	        router.fallback_service(ServeDir::new(directory).not_found_service(ServeFile::new(index)))
+   449	    } else {
+   450	        router
+   451	    }
+   452	}
+   453	
+   454	async fn authenticate(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
+   455	    let token = request
+   456	        .headers()
+   457	        .get(header::AUTHORIZATION)
+   458	        .and_then(|header| header.to_str().ok())
+   459	        .and_then(|header| header.strip_prefix("Bearer "));
+   460	    let valid = token.is_some_and(|token| {
+   461	        token.len() <= 256
+   462	            && Sha256::digest(token.as_bytes())
+   463	                .ct_eq(&app.token_digest)
+   464	                .into()
+   465	    });
+   466	    if !valid {
+   467	        let mut response =
+   468	            ApiError::new(StatusCode::UNAUTHORIZED, "A valid bearer token is required")
+   469	                .into_response();
+   470	        response.headers_mut().insert(
+   471	            header::WWW_AUTHENTICATE,
+   472	            "Bearer".parse().expect("valid header"),
+   473	        );
+   474	        return response;
+   475	    }
+   476	    let mut response = next.run(request).await;
+   477	    response.headers_mut().insert(
+   478	        header::CACHE_CONTROL,
+   479	        "no-store".parse().expect("valid header"),
+   480	    );
+   481	    response
+   482	}
+   483	
+   484	async fn get_hardware() -> HttpResult<Json<hardware::HardwareProfile>> {
+   485	    let profile = tokio::task::spawn_blocking(hardware::profile)
+   486	        .await
+   487	        .map_err(ApiError::internal)?
+   488	        .map_err(ApiError::internal)?;
+   489	    Ok(Json(profile))
+   490	}
+   491	
+   492	async fn get_settings(State(app): State<Arc<App>>) -> Json<Settings> {
+   493	    Json(app.settings.clone())
+   494	}
+   495	
+   496	fn ensure_directory(path: &Path) -> io::Result<()> {
+   497	    use std::os::unix::fs::DirBuilderExt;
+   498	
+   499	    match std::fs::DirBuilder::new().mode(0o700).create(path) {
+   500	        Ok(()) => Ok(()),
+   501	        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+   502	            if std::fs::symlink_metadata(path)?.is_dir() {
+   503	                Ok(())
+   504	            } else {
+   505	                Err(io::Error::other("Expected a real directory"))
+   506	            }
+   507	        }
+   508	        Err(error) => Err(error),
+   509	    }
+   510	}
+   511	
+   512	fn ensure_private_directory(path: &Path) -> Result<()> {
+   513	    use std::os::unix::fs::MetadataExt;
+   514	
+   515	    let metadata = std::fs::symlink_metadata(path)?;
+   516	    ensure!(
+   517	        metadata.is_dir() && metadata.mode() & 0o022 == 0,
+   518	        "Managed workspace directories must deny group and other write access"
+   519	    );
+   520	    Ok(())
+   521	}
+   522	
+   523	async fn project_dir(app: &App, id: Uuid) -> HttpResult<PathBuf> {
+   524	    let exists =
+   525	        sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM projects WHERE id = $1)")
+   526	            .bind(id)
+   527	            .fetch_one(&app.db)
+   528	            .await?;
+   529	    if !exists {
+   530	        return Err(ApiError::missing());
+   531	    }
+   532	    let path = app.workspace.join(id.to_string());
+   533	    let metadata = tokio::fs::symlink_metadata(&path)
+   534	        .await
+   535	        .map_err(ApiError::internal)?;
+   536	    if !metadata.is_dir() {
+   537	        return Err(ApiError::internal("Project directory is unavailable"));
+   538	    }
+   539	    Ok(path)
+   540	}
+   541	
+   542	async fn list_projects(State(app): State<Arc<App>>) -> HttpResult<Json<Vec<Project>>> {
+   543	    Ok(Json(
+   544	        sqlx::query_as::<_, Project>(
+   545	            "SELECT id, name, created_at FROM projects ORDER BY created_at DESC, id",
+   546	        )
+   547	        .fetch_all(&app.db)
+   548	        .await?,
+   549	    ))
+   550	}
+   551	
+   552	async fn create_project(
+   553	    State(app): State<Arc<App>>,
+   554	    payload: std::result::Result<Json<NewProject>, axum::extract::rejection::JsonRejection>,
+   555	) -> HttpResult<(StatusCode, Json<Project>)> {
+   556	    let Json(payload) = payload.map_err(|error| ApiError::invalid(error.body_text()))?;
+   557	    let name = payload.name.trim();
+   558	    if name.is_empty() || name.chars().count() > 120 || name.chars().any(char::is_control) {
+   559	        return Err(ApiError::invalid(
+   560	            "Project name must have 1 to 120 printable characters",
+   561	        ));
+   562	    }
+   563	    let id = Uuid::new_v4();
+   564	    let mut tx = app.db.begin().await?;
+   565	    let project = sqlx::query_as::<_, Project>(
+   566	        "INSERT INTO projects (id, name) VALUES ($1, $2) RETURNING id, name, created_at",
+   567	    )
+   568	    .bind(id)
+   569	    .bind(name)
+   570	    .fetch_one(&mut *tx)
+   571	    .await?;
+   572	    audit(&mut tx, "project.create", Some(id), None).await?;
+   573	    let path = app.workspace.join(id.to_string());
+   574	    let directory = tokio::task::spawn_blocking(move || {
+   575	        use std::os::unix::fs::DirBuilderExt;
+   576	        std::fs::DirBuilder::new().mode(0o700).create(&path)?;
+   577	        let parent = path.parent().expect("project directory has a parent");
+   578	        std::fs::File::open(parent)?.sync_all()
+   579	    });
+   580	    directory
+   581	        .await
+   582	        .map_err(ApiError::internal)?
+   583	        .map_err(ApiError::internal)?;
+   584	    // A connection failure during COMMIT can leave its outcome unknown. Keep the
+   585	    // empty directory so a committed project remains usable.
+   586	    tx.commit().await?;
+   587	    Ok((StatusCode::CREATED, Json(project)))
+   588	}
+   589	
+   590	fn scan_artifacts(
+   591	    root: &Path,
+   592	    current: &Path,
+   593	    depth: u8,
+   594	    output: &mut Vec<Artifact>,
+   595	) -> io::Result<()> {
+   596	    if depth == 0 || output.len() >= 5000 {
+   597	        return Ok(());
+   598	    }
+   599	    let mut entries = std::fs::read_dir(current)?.collect::<io::Result<Vec<_>>>()?;
+   600	    entries.sort_unstable_by_key(|entry| entry.file_name());
+   601	    for entry in entries {
+   602	        if output.len() >= 5000 {
+   603	            break;
+   604	        }
+   605	        let path = entry.path();
+   606	        if entry.file_name().as_encoded_bytes().starts_with(b".") {
+   607	            continue;
+   608	        }
+   609	        let metadata = match std::fs::symlink_metadata(&path) {
+   610	            Ok(metadata) => metadata,
+   611	            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+   612	            Err(error) => return Err(error),
+   613	        };
+   614	        let kind = if metadata.is_dir() {
+   615	            "directory"
+   616	        } else if metadata.is_file() {
+   617	            "file"
+   618	        } else {
+   619	            continue;
+   620	        };
+   621	        let relative = path
+   622	            .strip_prefix(root)
+   623	            .expect("entry is below project root");
+   624	        let Some(relative) = relative.to_str() else {
+   625	            continue;
+   626	        };
+   627	        output.push(Artifact {
+   628	            path: relative.to_owned(),
+   629	            kind,
+   630	            bytes: if metadata.is_file() {
+   631	                metadata.len()
+   632	            } else {
+   633	                0
+   634	            },
+   635	        });
+   636	        if metadata.is_dir() {
+   637	            match scan_artifacts(root, &path, depth - 1, output) {
+   638	                Ok(()) => {}
+   639	                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+   640	                Err(error) => return Err(error),
+   641	            }
+   642	        }
+   643	    }
+   644	    Ok(())
+   645	}
+   646	
+   647	async fn list_artifacts(
+   648	    State(app): State<Arc<App>>,
+   649	    RoutePath(id): RoutePath<Uuid>,
+   650	) -> HttpResult<Json<Vec<Artifact>>> {
+   651	    let path = project_dir(&app, id).await?;
+   652	    let artifacts = tokio::task::spawn_blocking(move || {
+   653	        let mut artifacts = Vec::new();
+   654	        scan_artifacts(&path, &path, 8, &mut artifacts)?;
+   655	        Ok::<_, io::Error>(artifacts)
+   656	    })
+   657	    .await
+   658	    .map_err(ApiError::internal)?
+   659	    .map_err(ApiError::internal)?;
+   660	    Ok(Json(artifacts))
+   661	}
+   662	
+   663	async fn artifact_path(root: &Path, relative: &str) -> HttpResult<PathBuf> {
+   664	    if relative.len() > 1024 || relative.chars().any(char::is_control) {
+   665	        return Err(ApiError::invalid("Invalid project-relative artifact path"));
+   666	    }
+   667	    let mut path = root.to_path_buf();
+   668	    for part in relative.split('/') {
+   669	        if part.is_empty() || part.starts_with('.') || part.contains('\\') {
+   670	            return Err(ApiError::invalid("Invalid project-relative artifact path"));
+   671	        }
+   672	        path.push(part);
+   673	        let metadata = tokio::fs::symlink_metadata(&path).await.map_err(|error| {
+   674	            if error.kind() == io::ErrorKind::NotFound {
+   675	                ApiError::missing()
+   676	            } else {
+   677	                ApiError::internal(error)
+   678	            }
+   679	        })?;
+   680	        if metadata.is_symlink() || (!metadata.is_dir() && !metadata.is_file()) {
+   681	            return Err(ApiError::missing());
+   682	        }
+   683	    }
+   684	    Ok(path)
+   685	}
+   686	
+   687	async fn download_artifact(
+   688	    State(app): State<Arc<App>>,
+   689	    RoutePath((id, relative)): RoutePath<(Uuid, String)>,
+   690	) -> HttpResult<Response> {
+   691	    let root = project_dir(&app, id).await?;
+   692	    let path = artifact_path(&root, &relative).await?;
+   693	    let file = tokio::fs::OpenOptions::new()
+   694	        .read(true)
+   695	        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+   696	        .open(path)
+   697	        .await
+   698	        .map_err(ApiError::internal)?;
+   699	    let metadata = file.metadata().await.map_err(ApiError::internal)?;
+   700	    if !metadata.is_file() {
+   701	        return Err(ApiError::missing());
+   702	    }
+   703	    let stream = tokio_util::io::ReaderStream::new(file);
+   704	    Ok(Response::builder()
+   705	        .header(header::CONTENT_TYPE, "application/octet-stream")
+   706	        .header(header::CONTENT_DISPOSITION, "attachment")
+   707	        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+   708	        .header(header::CONTENT_LENGTH, metadata.len())
+   709	        .body(Body::from_stream(stream))
+   710	        .expect("valid download headers"))
+   711	}
+   712	
+   713	fn valid_source_name(name: &str) -> bool {
+   714	    !name.starts_with('.')
+   715	        && (1..=128).contains(&name.len())
+   716	        && name
+   717	            .bytes()
+   718	            .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+   719	        && matches!(
+   720	            Path::new(name)
+   721	                .extension()
+   722	                .and_then(|extension| extension.to_str()),
+   723	            Some("jsonl" | "csv" | "txt" | "parquet")
+   724	        )
+   725	}
+   726	
+   727	async fn upload_source(
+   728	    State(app): State<Arc<App>>,
+   729	    RoutePath((id, filename)): RoutePath<(Uuid, String)>,
+   730	    body: Body,
+   731	) -> HttpResult<(StatusCode, Json<Artifact>)> {
+   732	    if !valid_source_name(&filename) {
+   733	        return Err(ApiError::invalid(
+   734	            "Use a plain .jsonl, .csv, .txt, or .parquet filename",
+   735	        ));
+   736	    }
+   737	    let sources = project_dir(&app, id).await?.join("sources");
+   738	    ensure_directory(&sources).map_err(ApiError::internal)?;
+   739	    let temporary = tempfile::Builder::new()
+   740	        .prefix(".upload-")
+   741	        .tempfile_in(&sources)
+   742	        .map_err(ApiError::internal)?;
+   743	    let mut file = tokio::fs::File::from_std(temporary.reopen().map_err(ApiError::internal)?);
+   744	    let mut body = body.into_data_stream();
+   745	    let mut size = 0usize;
+   746	    while let Some(chunk) = body.next().await {
+   747	        let chunk = chunk.map_err(|_| ApiError::invalid("Upload was interrupted"))?;
+   748	        size = size.saturating_add(chunk.len());
+   749	        if size > app.settings.max_upload_bytes {
+   750	            return Err(ApiError::new(
+   751	                StatusCode::PAYLOAD_TOO_LARGE,
+   752	                "Upload limit exceeded",
+   753	            ));
+   754	        }
+   755	        file.write_all(&chunk).await.map_err(ApiError::internal)?;
+   756	    }
+   757	    file.sync_all().await.map_err(ApiError::internal)?;
+   758	    drop(file);
+   759	    temporary
+   760	        .persist_noclobber(sources.join(&filename))
+   761	        .map_err(|error| {
+   762	            if error.error.kind() == io::ErrorKind::AlreadyExists {
+   763	                ApiError::conflict("A source with that filename already exists")
+   764	            } else {
+   765	                ApiError::internal(error.error)
+   766	            }
+   767	        })?;
+   768	    std::fs::File::open(&sources)
+   769	        .and_then(|file| file.sync_all())
+   770	        .map_err(ApiError::internal)?;
+   771	    let mut tx = app.db.begin().await?;
+   772	    audit(&mut tx, "source.upload", Some(id), None).await?;
+   773	    tx.commit().await?;
+   774	    Ok((
+   775	        StatusCode::CREATED,
+   776	        Json(Artifact {
+   777	            path: format!("sources/{filename}"),
+   778	            kind: "file",
+   779	            bytes: size as u64,
+   780	        }),
+   781	    ))
+   782	}
+   783	
+   784	async fn audit(
+   785	    db: &mut PgConnection,
+   786	    action: &str,
+   787	    project: Option<Uuid>,
+   788	    job: Option<Uuid>,
+   789	) -> Result<(), sqlx::Error> {
+   790	    sqlx::query("INSERT INTO audit_log (action, project_id, job_id) VALUES ($1, $2, $3)")
+   791	        .bind(action)
+   792	        .bind(project)
+   793	        .bind(job)
+   794	        .execute(db)
+   795	        .await?;
+   796	    Ok(())
+   797	}
+   798	
+   799	async fn list_jobs(
+   800	    State(app): State<Arc<App>>,
+   801	    RoutePath(project): RoutePath<Uuid>,
+   802	) -> HttpResult<Json<Vec<Job>>> {
+   803	    project_dir(&app, project).await?;
+   804	    Ok(Json(
+   805	        sqlx::query_as::<_, Job>(&format!(
+   806	            "SELECT {JOB_COLUMNS} FROM jobs WHERE project_id = $1 ORDER BY created_at DESC, id"
+   807	        ))
+   808	        .bind(project)
+   809	        .fetch_all(&app.db)
+   810	        .await?,
+   811	    ))
+   812	}
+   813	
+   814	async fn create_job(
+   815	    State(app): State<Arc<App>>,
+   816	    RoutePath(project): RoutePath<Uuid>,
+   817	    payload: std::result::Result<Json<NewJob>, axum::extract::rejection::JsonRejection>,
+   818	) -> HttpResult<(StatusCode, Json<Job>)> {
+   819	    let Json(payload) = payload.map_err(|error| ApiError::invalid(error.body_text()))?;
+   820	    validate_job_threads(&app, payload.threads)?;
+   821	    if payload.operation.as_str() == "train_distributed_rank" {
+   822	        return Err(ApiError::invalid(
+   823	            "Distributed ranks require the local coordinator",
+   824	        ));
+   825	    }
+   826	    if !payload.spec.is_object() {
+   827	        return Err(ApiError::invalid("Job spec must be an object"));
+   828	    }
+   829	    project_dir(&app, project).await?;
+   830	    let mut tx = app.db.begin().await?;
+   831	    let job = insert_job(
+   832	        &mut tx,
+   833	        project,
+   834	        payload.operation,
+   835	        payload.threads,
+   836	        payload.spec,
+   837	    )
+   838	    .await?;
+   839	    audit(&mut tx, "job.queue", Some(project), Some(job.id)).await?;
+   840	    tx.commit().await?;
+   841	    Ok((StatusCode::ACCEPTED, Json(job)))
+   842	}
+   843	
+   844	fn validate_job_threads(app: &App, threads: i32) -> HttpResult<()> {
+   845	    if threads < 1 || threads as usize > app.settings.max_threads_per_job {
+   846	        return Err(ApiError::invalid("Requested threads exceed the job limit"));
+   847	    }
+   848	    Ok(())
+   849	}
+   850	
+   851	async fn insert_job(
+   852	    db: &mut PgConnection,
+   853	    project: Uuid,
+   854	    operation: Operation,
+   855	    threads: i32,
+   856	    spec: Value,
+   857	) -> Result<Job, sqlx::Error> {
+   858	    sqlx::query_as::<_, Job>(&format!(
+   859	        "INSERT INTO jobs (id, project_id, operation, threads, spec)
+   860	         VALUES ($1, $2, $3, $4, $5) RETURNING {JOB_COLUMNS}"
+   861	    ))
+   862	    .bind(Uuid::new_v4())
+   863	    .bind(project)
+   864	    .bind(operation.as_str())
+   865	    .bind(threads)
+   866	    .bind(spec)
+   867	    .fetch_one(db)
+   868	    .await
+   869	}
+   870	
+   871	async fn load_job(app: &App, id: Uuid) -> HttpResult<Job> {
+   872	    sqlx::query_as::<_, Job>(&format!("SELECT {JOB_COLUMNS} FROM jobs WHERE id = $1"))
+   873	        .bind(id)
+   874	        .fetch_optional(&app.db)
+   875	        .await?
+   876	        .ok_or_else(ApiError::missing)
+   877	}
+   878	
+   879	async fn get_job(
+   880	    State(app): State<Arc<App>>,
+   881	    RoutePath(id): RoutePath<Uuid>,
+   882	) -> HttpResult<Json<Job>> {
+   883	    Ok(Json(load_job(&app, id).await?))
+   884	}
+   885	
+   886	async fn list_events(
+   887	    State(app): State<Arc<App>>,
+   888	    RoutePath(id): RoutePath<Uuid>,
+   889	    Query(cursor): Query<EventCursor>,
+   890	) -> HttpResult<Json<Vec<JobEvent>>> {
+   891	    if cursor.after < 0 {
+   892	        return Err(ApiError::invalid("Event cursor must be nonnegative"));
+   893	    }
+   894	    load_job(&app, id).await?;
+   895	    Ok(Json(
+   896	        sqlx::query_as::<_, JobEvent>(
+   897	            "SELECT id, data, created_at FROM job_events
+   898	             WHERE job_id = $1 AND id > $2 ORDER BY id LIMIT 200",
+   899	        )
+   900	        .bind(id)
+   901	        .bind(cursor.after)
+   902	        .fetch_all(&app.db)
+   903	        .await?,
+   904	    ))
+   905	}
+   906	
+   907	async fn cancel_job(
+   908	    State(app): State<Arc<App>>,
+   909	    RoutePath(id): RoutePath<Uuid>,
+   910	) -> HttpResult<Json<Job>> {
+   911	    let mut tx = app.db.begin().await?;
+   912	    let job = sqlx::query_as::<_, Job>(&format!(
+   913	        "UPDATE jobs SET cancel_requested = true, updated_at = now(),
+   914	         state = CASE WHEN state = 'queued' THEN 'canceled' ELSE state END
+   915	         WHERE id = $1 AND state IN ('queued', 'running') RETURNING {JOB_COLUMNS}"
+   916	    ))
+   917	    .bind(id)
+   918	    .fetch_optional(&mut *tx)
+   919	    .await?;
+   920	    let Some(job) = job else {
+   921	        load_job(&app, id).await?;
+   922	        return Err(ApiError::conflict(
+   923	            "Only queued or running jobs can be canceled",
+   924	        ));
+   925	    };
+   926	    audit(&mut tx, "job.cancel", Some(job.project_id), Some(id)).await?;
+   927	    tx.commit().await?;
+   928	    Ok(Json(job))
+   929	}
+   930	
+   931	async fn resume_job(
+   932	    State(app): State<Arc<App>>,
+   933	    RoutePath(id): RoutePath<Uuid>,
+   934	) -> HttpResult<Json<Job>> {
+   935	    let mut tx = app.db.begin().await?;
+   936	    let job = sqlx::query_as::<_, Job>(&format!(
+   937	        "UPDATE jobs SET state = 'queued', cancel_requested = false, progress = NULL, result = NULL,
+   938	         error = NULL, updated_at = now(), spec = spec || jsonb_build_object('resume', true)
+   939	         WHERE id = $1 AND operation = 'train' AND state IN ('failed', 'canceled', 'interrupted')
+   940	         RETURNING {JOB_COLUMNS}"
+   941	    ))
+   942	    .bind(id)
+   943	    .fetch_optional(&mut *tx)
+   944	    .await?;
+   945	    let Some(job) = job else {
+   946	        load_job(&app, id).await?;
+   947	        return Err(ApiError::conflict(
+   948	            "Only failed, canceled, or interrupted training can be resumed",
+   949	        ));
+   950	    };
+   951	    audit(&mut tx, "job.resume", Some(job.project_id), Some(id)).await?;
+   952	    tx.commit().await?;
+   953	    Ok(Json(job))
+   954	}
+   955	
+   956	struct Running {
+   957	    threads: usize,
+   958	    stop: CancellationToken,
+   959	}
+   960	
+   961	struct Finished {
+   962	    id: Uuid,
+   963	    result: Result<Value>,
+   964	}
+   965	
+   966	async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationToken) -> Result<()> {
+   967	    let mut tx = app.db.begin().await?;
+   968	    let stale = sqlx::query_as::<_, (Uuid, Uuid, String, bool, i32, i32, Value)>(
+   969	        "SELECT id, project_id, operation, cancel_requested, attempts, threads, spec
+   970	         FROM jobs WHERE state = 'running' FOR UPDATE",
+   971	    )
+   972	    .fetch_all(&mut *tx)
+   973	    .await?;
+   974	    for (id, project, operation, canceled, attempts, threads, mut spec) in stale {
+   975	        let (state, action, error) = if canceled {
+   976	            ("canceled", "job.canceled", None)
+   977	        } else if operation == "train"
+   978	            && attempts < 3
+   979	            && threads as usize <= app.settings.max_threads_per_job
+   980	            && recoverable_run_exists(&app.workspace.join(project.to_string()), &spec)
+   981	        {
+   982	            spec["resume"] = Value::Bool(true);
+   983	            ("queued", "job.recover", None)
+   984	        } else {
+   985	            (
+   986	                "interrupted",
+   987	                "job.interrupted",
+   988	                Some("Previous service stopped"),
+   989	            )
+   990	        };
+   991	        sqlx::query(
+   992	            "UPDATE jobs SET state = $2, error = $3, spec = $4, updated_at = now() WHERE id = $1",
+   993	        )
+   994	        .bind(id)
+   995	        .bind(state)
+   996	        .bind(error)
+   997	        .bind(spec)
+   998	        .execute(&mut *tx)
+   999	        .await?;
+  1000	        audit(&mut tx, action, Some(project), Some(id)).await?;
+  1001	    }
+  1002	    tx.commit().await?;
+  1003	
+  1004	    let (send, mut events) = mpsc::channel::<(Uuid, Value)>(EVENT_CAPACITY);
+  1005	    let mut running: HashMap<Uuid, Running> = HashMap::new();
+  1006	    let mut children = JoinSet::new();
+  1007	    let mut tick = tokio::time::interval(Duration::from_millis(300));
+  1008	    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+  1009	    loop {
+  1010	        tokio::select! {
+  1011	            biased;
+  1012	            _ = stop.cancelled() => break,
+  1013	            _ = tick.tick() => {
+  1014	                sqlx::query("SELECT 1").execute(&mut *lease).await.context("lost scheduler database lease")?;
+  1015	                let cancellations = sqlx::query_scalar::<_, Uuid>(
+  1016	                    "SELECT id FROM jobs WHERE state = 'running' AND cancel_requested",
+  1017	                ).fetch_all(&app.db).await?;
+  1018	                for id in cancellations {
+  1019	                    if let Some(active) = running.get(&id) {
+  1020	                        active.stop.cancel();
+  1021	                    }
+  1022	                }
+  1023	                let used_threads = running.values().map(|job| job.threads).sum::<usize>();
+  1024	                let mut capacity = app.thread_budget.saturating_sub(used_threads);
+  1025	                while running.len() < app.settings.max_jobs && capacity > 0 {
+  1026	                    let Some(job) = claim_job(&app.db, capacity, app.settings.max_threads_per_job).await? else {
+  1027	                        break;
+  1028	                    };
+  1029	                    let id = job.id;
+  1030	                    let threads = job.threads as usize;
+  1031	                    let cancellation = CancellationToken::new();
+  1032	                    let child_cancel = cancellation.clone();
+  1033	                    let app = app.clone();
+  1034	                    let sender = send.clone();
+  1035	                    children.spawn(async move {
+  1036	                        Finished {
+  1037	                            id,
+  1038	                            result: run_job(&app, job, child_cancel, sender).await,
+  1039	                        }
+  1040	                    });
+  1041	                    running.insert(id, Running { threads, stop: cancellation });
+  1042	                    capacity -= threads;
+  1043	                }
+  1044	            }
+  1045	            Some((id, progress)) = events.recv() => {
+  1046	                record_progress(&app.db, id, &progress).await?;
+  1047	            }
+  1048	            Some(value) = children.join_next(), if !children.is_empty() => {
+  1049	                let finished = value.context("worker supervisor failed")?;
+  1050	                while let Ok((id, progress)) = events.try_recv() {
+  1051	                    record_progress(&app.db, id, &progress).await?;
+  1052	                }
+  1053	                running.remove(&finished.id);
+  1054	                finish_job(&app.db, finished, false).await?;
+  1055	            }
+  1056	        }
+  1057	    }
+  1058	
+  1059	    for active in running.values() {
+  1060	        active.stop.cancel();
+  1061	    }
+  1062	    while let Some(value) = children.join_next().await {
+  1063	        let finished = value.context("worker supervisor failed during shutdown")?;
+  1064	        while let Ok((id, progress)) = events.try_recv() {
+  1065	            record_progress(&app.db, id, &progress).await?;
+  1066	        }
+  1067	        finish_job(&app.db, finished, true).await?;
+  1068	    }
+  1069	    Ok(())
+  1070	}
+  1071	
+  1072	fn recoverable_run_exists(project: &Path, spec: &Value) -> bool {
+  1073	    let Some(output) = spec.get("output").and_then(Value::as_str) else {
+  1074	        return false;
+  1075	    };
+  1076	    let mut path = project.to_owned();
+  1077	    if !std::fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_dir()) {
+  1078	        return false;
+  1079	    }
+  1080	    for component in Path::new(output).components() {
+  1081	        let std::path::Component::Normal(component) = component else {
+  1082	            return false;
+  1083	        };
+  1084	        path.push(component);
+  1085	        if !std::fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_dir()) {
+  1086	            return false;
+  1087	        }
+  1088	    }
+  1089	    path != project
+  1090	        && std::fs::symlink_metadata(path.join("run.json")).is_ok_and(|metadata| metadata.is_file())
+  1091	}
+  1092	
+  1093	async fn claim_job(db: &PgPool, threads: usize, maximum: usize) -> Result<Option<Job>> {
+  1094	    let mut tx = db.begin().await?;
+  1095	    let job = sqlx::query_as::<_, Job>(&format!(
+  1096	        "UPDATE jobs SET state = 'running', updated_at = now(), attempts = attempts + 1
+  1097	         WHERE id = (
+  1098	             SELECT queued.id FROM jobs AS queued
+  1099	             WHERE queued.state = 'queued' AND queued.threads <= $1
+  1100	               AND NOT EXISTS (SELECT 1 FROM jobs AS active
+  1101	                               WHERE active.project_id = queued.project_id AND active.state = 'running')
+  1102	             ORDER BY queued.created_at, queued.id LIMIT 1 FOR UPDATE SKIP LOCKED
+  1103	         )
+  1104	         RETURNING {JOB_COLUMNS}"
+  1105	    ))
+  1106	    .bind(threads.min(maximum).min(i32::MAX as usize) as i32)
+  1107	    .fetch_optional(&mut *tx)
+  1108	    .await?;
+  1109	    if let Some(job) = &job {
+  1110	        audit(&mut tx, "job.start", Some(job.project_id), Some(job.id)).await?;
+  1111	    }
+  1112	    tx.commit().await?;
+  1113	    Ok(job)
+  1114	}
+  1115	
+  1116	async fn run_job(
+  1117	    app: &App,
+  1118	    job: Job,
+  1119	    cancellation: CancellationToken,
+  1120	    send: mpsc::Sender<(Uuid, Value)>,
+  1121	) -> Result<Value> {
+  1122	    let operation: Operation = serde_json::from_value(Value::String(job.operation))
+  1123	        .context("Stored job operation is invalid")?;
+  1124	    let workspace = app.workspace.join(job.project_id.to_string());
+  1125	    ensure!(
+  1126	        tokio::fs::symlink_metadata(&workspace).await?.is_dir(),
+  1127	        "Project directory is unavailable"
+  1128	    );
+  1129	    worker::run(
+  1130	        &app.worker,
+  1131	        worker::Request {
+  1132	            operation,
+  1133	            workspace,
+  1134	            threads: job.threads as usize,
+  1135	            spec: job.spec,
+  1136	        },
+  1137	        cancellation,
+  1138	        |data| {
+  1139	            let _ = send.try_send((job.id, data));
+  1140	        },
+  1141	    )
+  1142	    .await
+  1143	}
+  1144	
+  1145	async fn record_progress(db: &PgPool, id: Uuid, data: &Value) -> Result<()> {
+  1146	    let mut tx = db.begin().await?;
+  1147	    let changed = sqlx::query(
+  1148	        "UPDATE jobs SET progress = $2, updated_at = now() WHERE id = $1 AND state = 'running'",
+  1149	    )
+  1150	    .bind(id)
+  1151	    .bind(data)
+  1152	    .execute(&mut *tx)
+  1153	    .await?;
+  1154	    if changed.rows_affected() > 0 {
+  1155	        sqlx::query("INSERT INTO job_events (job_id, data) VALUES ($1, $2)")
+  1156	            .bind(id)
+  1157	            .bind(data)
+  1158	            .execute(&mut *tx)
+  1159	            .await?;
+  1160	    }
+  1161	    tx.commit().await?;
+  1162	    Ok(())
+  1163	}
+  1164	
+  1165	async fn finish_job(db: &PgPool, finished: Finished, stopping: bool) -> Result<()> {
+  1166	    let (state, result, error) = match finished.result {
+  1167	        Ok(result) => ("succeeded", Some(result), None),
+  1168	        Err(_error) if stopping => ("interrupted", None, Some("Service stopped".to_owned())),
+  1169	        Err(error) => (
+  1170	            "failed",
+  1171	            None,
+  1172	            Some(error.to_string().chars().take(4096).collect()),
+  1173	        ),
+  1174	    };
+  1175	    let mut tx = db.begin().await?;
+  1176	    let (project, state) = sqlx::query_as::<_, (Uuid, String)>(
+  1177	        "UPDATE jobs SET
+  1178	         state = CASE WHEN cancel_requested AND $2 <> 'succeeded' THEN 'canceled' ELSE $2 END,
+  1179	         result = $3,
+  1180	         error = CASE WHEN cancel_requested THEN NULL ELSE $4 END,
+  1181	         updated_at = now() WHERE id = $1 AND state = 'running' RETURNING project_id, state",
+  1182	    )
+  1183	    .bind(finished.id)
+  1184	    .bind(state)
+  1185	    .bind(result)
+  1186	    .bind(error)
+  1187	    .fetch_one(&mut *tx)
+  1188	    .await?;
+  1189	    audit(
+  1190	        &mut tx,
+  1191	        &format!("job.{state}"),
+  1192	        Some(project),
+  1193	        Some(finished.id),
+  1194	    )
+  1195	    .await?;
+  1196	    tx.commit().await?;
+  1197	    Ok(())
+  1198	}
+  1199	
+  1200	#[cfg(test)]
+  1201	mod tests {
+  1202	    use super::*;
+  1203	
+  1204	    #[test]
+  1205	    fn only_safe_source_names_are_accepted() {
+  1206	        for name in [
+  1207	            "corpus.jsonl",
+  1208	            "wiki-1.csv",
+  1209	            "notes.txt",
+  1210	            "_sentences.parquet",
+  1211	        ] {
+  1212	            assert!(valid_source_name(name), "{name}");
+  1213	        }
+  1214	        for name in [
+  1215	            "../file.txt",
+  1216	            "x/y.txt",
+  1217	            "x\\y.txt",
+  1218	            ".hidden.txt",
+  1219	            "x.exe",
+  1220	            "a b.txt",
+  1221	        ] {
+  1222	            assert!(!valid_source_name(name), "{name}");
+  1223	        }
+  1224	    }
+  1225	
+  1226	    #[test]
+  1227	    fn artifact_scan_ignores_symlinks_and_private_staging_files() -> Result<()> {
+  1228	        let root = tempfile::tempdir()?;
+  1229	        let outside = tempfile::tempdir()?;
+  1230	        std::fs::write(outside.path().join("secret"), "classified")?;
+  1231	        std::os::unix::fs::symlink(outside.path(), root.path().join("external"))?;
+  1232	        std::fs::write(root.path().join(".upload-temp"), "draft")?;
+  1233	        std::fs::create_dir(root.path().join("models"))?;
+  1234	        std::fs::write(root.path().join("models/config.json"), "{}")?;
+  1235	        let mut artifacts = Vec::new();
+  1236	        scan_artifacts(root.path(), root.path(), 8, &mut artifacts)?;
+  1237	        assert_eq!(
+  1238	            artifacts
+  1239	                .into_iter()
+  1240	                .map(|entry| entry.path)
+  1241	                .collect::<Vec<_>>(),
+  1242	            ["models", "models/config.json"]
+  1243	        );
+  1244	        Ok(())
+  1245	    }
+  1246	
+  1247	    #[test]
+  1248	    fn token_file_rejects_permissive_mode_and_symlink() -> Result<()> {
+  1249	        use std::os::unix::fs::PermissionsExt;
+  1250	
+  1251	        let dir = tempfile::tempdir()?;
+  1252	        let token = dir.path().join("token");
+  1253	        let link = dir.path().join("link");
+  1254	        std::fs::write(&token, "abcdefghijklmnopqrstuvwxyz012345\n")?;
+  1255	        std::fs::set_permissions(&token, std::fs::Permissions::from_mode(0o644))?;
+  1256	        assert!(read_token_digest(&token).is_err());
+  1257	        std::fs::set_permissions(&token, std::fs::Permissions::from_mode(0o600))?;
+  1258	        assert!(read_token_digest(&token).is_ok());
+  1259	        std::os::unix::fs::symlink(&token, &link)?;
+  1260	        assert!(read_token_digest(&link).is_err());
+  1261	        Ok(())
+  1262	    }
+  1263	}
+     1	use std::borrow::Cow;
+     2	
+     3	use sqlx_core::migrate::{Migration, MigrationType, Migrator};
+     4	
+     5	pub(super) use sqlx_core::{
+     6	    error::Error, from_row::FromRow, query::query, query_as::query_as, query_scalar::query_scalar,
+     7	    row::Row,
+     8	};
+     9	pub(super) use sqlx_postgres::{PgConnection, PgPool, PgPoolOptions, PgRow};
+    10	
+    11	pub(super) fn migrations() -> Migrator {
+    12	    let migrations = [
+    13	        (
+    14	            1,
+    15	            "registry",
+    16	            include_str!("../../migrations/0001_registry.sql"),
+    17	        ),
+    18	        (
+    19	            2,
+    20	            "workspace",
+    21	            include_str!("../../migrations/0002_workspace.sql"),
+    22	        ),
+    23	        (
+    24	            3,
+    25	            "deployments",
+    26	            include_str!("../../migrations/0003_deployments.sql"),
+    27	        ),
+    28	    ];
+    29	    Migrator {
+    30	        migrations: Cow::Owned(
+    31	            migrations
+    32	                .into_iter()
+    33	                .map(|(version, description, sql)| {
+    34	                    Migration::new(
+    35	                        version,
+    36	                        Cow::Borrowed(description),
+    37	                        MigrationType::Simple,
+    38	                        Cow::Borrowed(sql),
+    39	                        sql.starts_with("-- no-transaction"),
+    40	                    )
+    41	                })
+    42	                .collect(),
+    43	        ),
+    44	        ..Migrator::DEFAULT
+    45	    }
+    46	}
+    47	
+    48	#[cfg(test)]
+    49	mod tests {
+    50	    use super::*;
+    51	
+    52	    #[tokio::test]
+    53	    async fn embedded_migrations_match_sqlx_directory_resolution() {
+    54	        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+    55	        let original = Migrator::new(directory.as_path()).await.unwrap();
+    56	        let embedded = migrations();
+    57	
+    58	        assert_eq!(original.migrations.len(), embedded.migrations.len());
+    59	        for (original, embedded) in original.iter().zip(embedded.iter()) {
+    60	            assert_eq!(original.version, embedded.version);
+    61	            assert_eq!(original.description, embedded.description);
+    62	            assert_eq!(original.migration_type, embedded.migration_type);
+    63	            assert_eq!(original.checksum, embedded.checksum);
+    64	            assert_eq!(original.no_tx, embedded.no_tx);
+    65	        }
+    66	    }
+    67	}
+     1	use super::*;
+     2	use tokio::io::AsyncReadExt;
+     3	
+     4	const COLUMNS: &str = "id, project_id, name, model, dataset, enabled, created_at";
+     5	
+     6	#[derive(Serialize)]
+     7	pub(super) struct Deployment {
+     8	    id: Uuid,
+     9	    project_id: Uuid,
+    10	    name: String,
+    11	    model: String,
+    12	    dataset: Option<String>,
+    13	    enabled: bool,
+    14	    #[serde(with = "time::serde::rfc3339")]
+    15	    created_at: OffsetDateTime,
+    16	}
+    17	
+    18	impl FromRow<'_, PgRow> for Deployment {
+    19	    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+    20	        Ok(Self {
+    21	            id: row.try_get("id")?,
+    22	            project_id: row.try_get("project_id")?,
+    23	            name: row.try_get("name")?,
+    24	            model: row.try_get("model")?,
+    25	            dataset: row.try_get("dataset")?,
+    26	            enabled: row.try_get("enabled")?,
+    27	            created_at: row.try_get("created_at")?,
+    28	        })
+    29	    }
+    30	}
+    31	
+    32	#[derive(Deserialize)]
+    33	#[serde(deny_unknown_fields)]
+    34	pub(super) struct CreateDeployment {
+    35	    name: String,
+    36	    model: String,
+    37	    dataset: Option<String>,
+    38	}
+    39	
+    40	#[derive(Deserialize)]
+    41	#[serde(deny_unknown_fields)]
+    42	pub(super) struct UpdateDeployment {
+    43	    enabled: bool,
+    44	}
+    45	
+    46	#[derive(Deserialize)]
+    47	#[serde(deny_unknown_fields)]
+    48	pub(super) struct Generation {
+    49	    prompt: String,
+    50	    max_new_tokens: Option<u32>,
+    51	    temperature: Option<f64>,
+    52	    seed: Option<u64>,
+    53	    threads: i32,
+    54	}
+    55	
+    56	pub(super) async fn list(
+    57	    State(app): State<Arc<App>>,
+    58	    RoutePath(project): RoutePath<Uuid>,
+    59	) -> HttpResult<Json<Vec<Deployment>>> {
+    60	    project_dir(&app, project).await?;
+    61	    Ok(Json(
+    62	        sqlx::query_as::<_, Deployment>(&format!(
+    63	            "SELECT {COLUMNS} FROM deployments WHERE project_id = $1 ORDER BY created_at DESC, id"
+    64	        ))
+    65	        .bind(project)
+    66	        .fetch_all(&app.db)
+    67	        .await?,
+    68	    ))
+    69	}
+    70	
+    71	pub(super) async fn create(
+    72	    State(app): State<Arc<App>>,
+    73	    RoutePath(project): RoutePath<Uuid>,
+    74	    payload: std::result::Result<Json<CreateDeployment>, axum::extract::rejection::JsonRejection>,
+    75	) -> HttpResult<(StatusCode, Json<Deployment>)> {
+    76	    let Json(payload) = payload.map_err(|error| ApiError::invalid(error.body_text()))?;
+    77	    let name = payload.name.trim();
+    78	    if name.is_empty() || name.chars().count() > 120 || name.chars().any(char::is_control) {
+    79	        return Err(ApiError::invalid(
+    80	            "Deployment name must have 1 to 120 printable characters",
+    81	        ));
+    82	    }
+    83	    let root = project_dir(&app, project).await?;
+    84	    let model = artifact_path(&root, &payload.model).await?;
+    85	    if !is_regular(&model.join("artifact.json")).await
+    86	        && !is_regular(&model.join("quantization.json")).await
+    87	    {
+    88	        return Err(ApiError::invalid(
+    89	            "Deployment requires a managed model artifact",
+    90	        ));
+    91	    }
+    92	    let embedded_tokenizer = model.join("tokenizer.json");
+    93	    let embedded = is_regular(&embedded_tokenizer).await;
+    94	    if let Some(dataset_path) = &payload.dataset {
+    95	        let dataset = artifact_path(&root, dataset_path).await?;
+    96	        let tokenizer = dataset.join("tokenizer.json");
+    97	        let manifest = dataset.join("manifest.json");
+    98	        if !is_regular(&tokenizer).await || !is_regular(&manifest).await {
+    99	            return Err(ApiError::invalid(
+   100	                "Dataset tokenizer requires a prepared dataset",
+   101	            ));
+   102	        }
+   103	        let model_vocabulary = model_vocab(&model.join("config.json")).await?;
+   104	        if model_vocab(&manifest).await? != model_vocabulary {
+   105	            return Err(ApiError::invalid(
+   106	                "Dataset vocabulary does not match the model",
+   107	            ));
+   108	        }
+   109	        if embedded
+   110	            && tokenizer_digest(&embedded_tokenizer).await? != tokenizer_digest(&tokenizer).await?
+   111	        {
+   112	            return Err(ApiError::invalid(
+   113	                "Dataset tokenizer does not match the model tokenizer",
+   114	            ));
+   115	        }
+   116	    } else if !embedded {
+   117	        return Err(ApiError::invalid(
+   118	            "Supply a prepared dataset for a model without a tokenizer",
+   119	        ));
+   120	    }
+   121	    let mut tx = app.db.begin().await?;
+   122	    let deployment = sqlx::query_as::<_, Deployment>(&format!(
+   123	        "INSERT INTO deployments (id, project_id, name, model, dataset)
+   124	         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (project_id, name) DO NOTHING
+   125	         RETURNING {COLUMNS}"
+   126	    ))
+   127	    .bind(Uuid::new_v4())
+   128	    .bind(project)
+   129	    .bind(name)
+   130	    .bind(payload.model)
+   131	    .bind(payload.dataset)
+   132	    .fetch_optional(&mut *tx)
+   133	    .await?
+   134	    .ok_or_else(|| ApiError::conflict("A deployment with that name already exists"))?;
+   135	    audit(&mut tx, "deployment.create", Some(project), None).await?;
+   136	    tx.commit().await?;
+   137	    Ok((StatusCode::CREATED, Json(deployment)))
+   138	}
+   139	
+   140	pub(super) async fn update(
+   141	    State(app): State<Arc<App>>,
+   142	    RoutePath(id): RoutePath<Uuid>,
+   143	    payload: std::result::Result<Json<UpdateDeployment>, axum::extract::rejection::JsonRejection>,
+   144	) -> HttpResult<Json<Deployment>> {
+   145	    let Json(payload) = payload.map_err(|error| ApiError::invalid(error.body_text()))?;
+   146	    let mut tx = app.db.begin().await?;
+   147	    let deployment = sqlx::query_as::<_, Deployment>(&format!(
+   148	        "UPDATE deployments SET enabled = $2 WHERE id = $1 RETURNING {COLUMNS}"
+   149	    ))
+   150	    .bind(id)
+   151	    .bind(payload.enabled)
+   152	    .fetch_optional(&mut *tx)
+   153	    .await?
+   154	    .ok_or_else(ApiError::missing)?;
+   155	    let action = if payload.enabled {
+   156	        "deployment.enable"
+   157	    } else {
+   158	        "deployment.disable"
+   159	    };
+   160	    audit(&mut tx, action, Some(deployment.project_id), None).await?;
+   161	    tx.commit().await?;
+   162	    Ok(Json(deployment))
+   163	}
+   164	
+   165	pub(super) async fn generate(
+   166	    State(app): State<Arc<App>>,
+   167	    RoutePath(id): RoutePath<Uuid>,
+   168	    payload: std::result::Result<Json<Generation>, axum::extract::rejection::JsonRejection>,
+   169	) -> HttpResult<(StatusCode, Json<Job>)> {
+   170	    let Json(payload) = payload.map_err(|error| ApiError::invalid(error.body_text()))?;
+   171	    if payload.prompt.is_empty() || payload.prompt.chars().count() > 16384 {
+   172	        return Err(ApiError::invalid(
+   173	            "Prompt must contain 1 to 16384 characters",
+   174	        ));
+   175	    }
+   176	    if payload
+   177	        .max_new_tokens
+   178	        .is_some_and(|value| !(1..=2048).contains(&value))
+   179	        || payload
+   180	            .temperature
+   181	            .is_some_and(|value| !(0.0..=10.0).contains(&value))
+   182	        || payload.seed.is_some_and(|value| value > i64::MAX as u64)
+   183	    {
+   184	        return Err(ApiError::invalid(
+   185	            "Generation settings are outside the supported range",
+   186	        ));
+   187	    }
+   188	    validate_job_threads(&app, payload.threads)?;
+   189	    let mut tx = app.db.begin().await?;
+   190	    let deployment = sqlx::query_as::<_, Deployment>(&format!(
+   191	        "SELECT {COLUMNS} FROM deployments WHERE id = $1 FOR SHARE"
+   192	    ))
+   193	    .bind(id)
+   194	    .fetch_optional(&mut *tx)
+   195	    .await?
+   196	    .ok_or_else(ApiError::missing)?;
+   197	    if !deployment.enabled {
+   198	        return Err(ApiError::conflict("Deployment is disabled"));
+   199	    }
+   200	    let mut spec = json!({
+   201	        "model": deployment.model,
+   202	        "prompt": payload.prompt,
+   203	        "max_new_tokens": payload.max_new_tokens.unwrap_or(32),
+   204	        "seed": payload.seed.unwrap_or(0),
+   205	        "temperature": payload.temperature.unwrap_or(0.0),
+   206	    });
+   207	    if let Some(dataset) = deployment.dataset {
+   208	        spec["dataset"] = Value::String(dataset);
+   209	    }
+   210	    let job = insert_job(
+   211	        &mut tx,
+   212	        deployment.project_id,
+   213	        Operation::Infer,
+   214	        payload.threads,
+   215	        spec,
+   216	    )
+   217	    .await?;
+   218	    audit(
+   219	        &mut tx,
+   220	        "deployment.generate",
+   221	        Some(deployment.project_id),
+   222	        Some(job.id),
+   223	    )
+   224	    .await?;
+   225	    tx.commit().await?;
+   226	    Ok((StatusCode::ACCEPTED, Json(job)))
+   227	}
+   228	
+   229	async fn is_regular(path: &Path) -> bool {
+   230	    tokio::fs::symlink_metadata(path)
+   231	        .await
+   232	        .is_ok_and(|metadata| metadata.is_file())
+   233	}
+   234	
+   235	async fn model_vocab(path: &Path) -> HttpResult<u64> {
+   236	    let file = open_metadata(path).await?;
+   237	    let mut data = Vec::new();
+   238	    file.take(1024 * 1024 + 1)
+   239	        .read_to_end(&mut data)
+   240	        .await
+   241	        .map_err(ApiError::internal)?;
+   242	    if data.len() > 1024 * 1024 {
+   243	        return Err(ApiError::invalid("Artifact metadata exceeds 1 MiB"));
+   244	    }
+   245	    let json: Value = serde_json::from_slice(&data)
+   246	        .map_err(|_| ApiError::invalid("Invalid artifact metadata"))?;
+   247	    json.get("vocab_size")
+   248	        .and_then(Value::as_u64)
+   249	        .ok_or_else(|| ApiError::invalid("Invalid artifact vocabulary"))
+   250	}
+   251	
+   252	async fn tokenizer_digest(path: &Path) -> HttpResult<[u8; 32]> {
+   253	    let mut file = open_metadata(path).await?;
+   254	    let mut digest = Sha256::new();
+   255	    let mut buffer = [0u8; 8192];
+   256	    loop {
+   257	        let length = file.read(&mut buffer).await.map_err(ApiError::internal)?;
+   258	        if length == 0 {
+   259	            return Ok(digest.finalize().into());
+   260	        }
+   261	        digest.update(&buffer[..length]);
+   262	    }
+   263	}
+   264	
+   265	async fn open_metadata(path: &Path) -> HttpResult<tokio::fs::File> {
+   266	    let file = tokio::fs::OpenOptions::new()
+   267	        .read(true)
+   268	        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+   269	        .open(path)
+   270	        .await
+   271	        .map_err(|_| ApiError::invalid("Cannot open artifact metadata"))?;
+   272	    if !file.metadata().await.map_err(ApiError::internal)?.is_file() {
+   273	        return Err(ApiError::invalid(
+   274	            "Artifact metadata must be a regular file",
+   275	        ));
+   276	    }
+   277	    Ok(file)
+   278	}
+     1	CREATE TABLE projects (
+     2	    id UUID PRIMARY KEY,
+     3	    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+     4	    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+     5	);
+     6	
+     7	CREATE TABLE jobs (
+     8	    id UUID PRIMARY KEY,
+     9	    project_id UUID NOT NULL REFERENCES projects(id),
+    10	    operation TEXT NOT NULL,
+    11	    threads INTEGER NOT NULL CHECK (threads > 0),
+    12	    spec JSONB NOT NULL CHECK (jsonb_typeof(spec) = 'object'),
+    13	    state TEXT NOT NULL DEFAULT 'queued' CHECK (
+    14	        state IN ('queued', 'running', 'succeeded', 'failed', 'canceled', 'interrupted')
+    15	    ),
+    16	    cancel_requested BOOLEAN NOT NULL DEFAULT false,
+    17	    progress JSONB,
+    18	    result JSONB,
+    19	    error TEXT,
+    20	    attempts INTEGER NOT NULL DEFAULT 0,
+    21	    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    22	    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    23	);
+    24	
+    25	CREATE UNIQUE INDEX jobs_one_running_per_project ON jobs(project_id) WHERE state = 'running';
+    26	CREATE INDEX jobs_queued ON jobs(created_at, id) WHERE state = 'queued';
+    27	CREATE INDEX jobs_project ON jobs(project_id, created_at DESC);
+    28	CREATE TABLE job_events (
+    29	    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    30	    job_id UUID NOT NULL REFERENCES jobs(id),
+    31	    data JSONB NOT NULL,
+    32	    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    33	);
+    34	CREATE INDEX job_events_cursor ON job_events(job_id, id);
+    35	
+    36	CREATE TABLE audit_log (
+    37	    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    38	    action TEXT NOT NULL,
+    39	    project_id UUID REFERENCES projects(id),
+    40	    job_id UUID REFERENCES jobs(id),
+    41	    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    42	);
+     1	CREATE TABLE instance_workspace (
+     2	    singleton BOOLEAN PRIMARY KEY DEFAULT true CHECK (singleton),
+     3	    path TEXT NOT NULL
+     4	);
+     1	CREATE TABLE deployments (
+     2	    id UUID PRIMARY KEY,
+     3	    project_id UUID NOT NULL REFERENCES projects(id),
+     4	    name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+     5	    model TEXT NOT NULL,
+     6	    dataset TEXT,
+     7	    enabled BOOLEAN NOT NULL DEFAULT true,
+     8	    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     9	    UNIQUE (project_id, name)
+    10	);
+     1	"""One allowlisted request per Python process over NDJSON protocol v1."""
+     2	
+     3	import importlib
+     4	import json
+     5	import os
+     6	import sys
+     7	from collections.abc import Iterator
+     8	from contextlib import contextmanager
+     9	from pathlib import Path
+    10	from typing import TextIO
+    11	
+    12	from .config import fields, integer
+    13	
+    14	_OPERATIONS = {
+    15	    "prepare_dataset": ("data", "prepare"),
+    16	    "verify_dataset": ("data", "verify"),
+    17	    "create_model": ("model", "create_model"),
+    18	    "train": ("training", "train"),
+    19	    "train_distributed_rank": ("distributed", "train_rank"),
+    20	    "merge_adapter": ("adapters", "merge_adapter"),
+    21	    "evaluate": ("operations", "evaluate"),
+    22	    "export_model": ("operations", "export"),
+    23	    "infer": ("operations", "infer"),
+    24	}
+    25	_MAX_REQUEST_BYTES = 1 << 20
+    26	
+    27	
+    28	def _emit(kind: str, data: dict, stream: TextIO | None = None) -> None:
+    29	    event = {"version": 1, "type": kind, "data": data}
+    30	    print(json.dumps(event, separators=(",", ":"), allow_nan=False), file=stream, flush=True)
+    31	
+    32	
+    33	def _reject_constant(value: str) -> None:
+    34	    raise ValueError(f"non-finite JSON number: {value}")
+    35	
+    36	
+    37	@contextmanager
+    38	def _native_diagnostics() -> Iterator[TextIO]:
+    39	    # Gloo writes directly to C++ stdout. Retain a separate descriptor for protocol events.
+    40	    sys.stdout.flush()
+    41	    stdout_fd = sys.stdout.fileno()
+    42	    with os.fdopen(os.dup(stdout_fd), "w", encoding="utf-8", buffering=1) as protocol:
+    43	        os.dup2(sys.stderr.fileno(), stdout_fd)
+    44	        try:
+    45	            yield protocol
+    46	        finally:
+    47	            try:
+    48	                sys.stdout.flush()
+    49	            finally:
+    50	                os.dup2(protocol.fileno(), stdout_fd)
+    51	
+    52	
+    53	def _dispatch() -> dict:
+    54	    encoded = sys.stdin.buffer.readline(_MAX_REQUEST_BYTES + 1)
+    55	    if not encoded.endswith(b"\n") or len(encoded) > _MAX_REQUEST_BYTES:
+    56	        raise ValueError("worker request must be one JSON line of at most 1 MiB")
+    57	    request = fields(
+    58	        json.loads(encoded, parse_constant=_reject_constant),
+    59	        {"version", "operation", "workspace", "threads", "spec"},
+    60	    )
+    61	    integer(request, "version", 1, 1)
+    62	    operation = request.get("operation")
+    63	    if not isinstance(operation, str) or operation not in _OPERATIONS:
+    64	        raise ValueError("unknown worker operation")
+    65	    raw_workspace = request.get("workspace")
+    66	    if not isinstance(raw_workspace, str) or not Path(raw_workspace).is_absolute():
+    67	        raise ValueError("workspace must be an absolute directory path")
+    68	    workspace = Path(raw_workspace).resolve(strict=True)
+    69	    if not workspace.is_dir():
+    70	        raise ValueError("workspace must be a directory")
+    71	    spec = request.get("spec")
+    72	    if not isinstance(spec, dict):
+    73	        raise TypeError("spec must be an object")
+    74	    threads = integer(request, "threads", 1, len(os.sched_getaffinity(0)))
+    75	
+    76	    # Suppress GPU discovery and bound numerical libraries before import.
+    77	    os.environ["CUDA_VISIBLE_DEVICES"] = ""
+    78	    for variable in (
+    79	        "OMP_NUM_THREADS",
+    80	        "MKL_NUM_THREADS",
+    81	        "OPENBLAS_NUM_THREADS",
+    82	        "RAYON_NUM_THREADS",
+    83	    ):
+    84	        os.environ[variable] = str(threads)
+    85	    module_name, function_name = _OPERATIONS[operation]
+    86	    if module_name != "data":
+    87	        import torch
+    88	
+    89	        torch.set_num_threads(threads)
+    90	        torch.set_num_interop_threads(1)
+    91	    module = importlib.import_module(f".{module_name}", package=__package__)
+    92	    handler = getattr(module, function_name)
+    93	    if operation == "train_distributed_rank":
+    94	        with _native_diagnostics() as protocol:
+    95	            return handler(workspace, spec, lambda update: _emit("progress", update, protocol))
+    96	    return handler(workspace, spec, lambda update: _emit("progress", update))
+    97	
+    98	
+    99	def main() -> int:
+   100	    try:
+   101	        _emit("result", _dispatch())
+   102	    # This is the error boundary of the worker protocol.
+   103	    except Exception as error:  # noqa: BLE001
+   104	        _emit("error", {"message": str(error)[:4096] or type(error).__name__})
+   105	        return 1
+   106	    return 0
+   107	
+   108	
+   109	if __name__ == "__main__":
+   110	    sys.exit(main())
+
+exit_code=0
+end_utc=2026-12-03T17:41:23Z

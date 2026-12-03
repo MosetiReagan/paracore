@@ -1,0 +1,24 @@
+$ bash -exc docker\ pull\ ubuntu:22.04\ \&\&\ docker\ pull\ debian:13
+working_directory=/home/boxd
+start_utc=2026-12-03T17:43:11Z
++ docker pull ubuntu:22.04
+22.04: Pulling from library/ubuntu
+ba082564e660: Pulling fs layer
+ba082564e660: Download complete
+4725194cdf49: Download complete
+ba082564e660: Pull complete
+Digest: sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+Status: Downloaded newer image for ubuntu:22.04
+docker.io/library/ubuntu:22.04
++ docker pull debian:13
+13: Pulling from library/debian
+133e21d3e00f: Pulling fs layer
+06a605073e75: Download complete
+133e21d3e00f: Download complete
+133e21d3e00f: Pull complete
+Digest: sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+Status: Downloaded newer image for debian:13
+docker.io/library/debian:13
+
+exit_code=0
+end_utc=2026-12-03T17:43:15Z

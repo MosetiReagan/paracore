@@ -1,0 +1,8 @@
+{
+  "utc": "2026-12-03T18:58:11.901529+00:00",
+  "audited_commit": "37e31c35ac0330b1dfb8ef3467b50e10ab66e20d",
+  "original_branch": "main",
+  "initial_status": "main ahead 42; untracked audit/; no tracked modifications",
+  "audit_files": 141,
+  "worktrees": "/home/boxd/local_ai             37e31c3 [remediation/production-hardening-20261203]\n/home/boxd/local_ai-data        fecb00d [engineering/data]\n/home/boxd/local_ai-foundation  5518599 [engineering/database-hardening]\n/home/boxd/local_ai-frontend    fee5e99 [engineering/frontend]\n/home/boxd/local_ai-ml          065d95c [engineering/ml]\n/home/boxd/local_ai-qa          00be372 [engineering/qa]\n/home/boxd/local_ai-runtime     7d2d52a [engineering/runtime]\n"
+}

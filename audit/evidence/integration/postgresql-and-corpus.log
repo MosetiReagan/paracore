@@ -1,0 +1,87 @@
+$ audit/evidence/integration/run_postgres.sh
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:24:53Z
++ root=/home/boxd/.cache/local-ai-independent-audit
++ source_dir=/home/boxd/.cache/local-ai-independent-audit/source
++ pg=/usr/lib/postgresql/16/bin
+++ mktemp -d /home/boxd/.cache/local-ai-independent-audit/postgres.XXXXXXXX
++ private=/home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg
++ trap '"$pg/pg_ctl" -D "$private/db" -m fast -w stop || true' EXIT
++ /usr/lib/postgresql/16/bin/initdb -D /home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg/db -A trust --no-instructions
+The files belonging to this database system will be owned by user "boxd".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C.UTF-8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg/db ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
++ /usr/lib/postgresql/16/bin/pg_ctl -D /home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg/db -o '-h '\'''\'' -k /home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg -p 55481' -l /home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg/postgres.log -w start
+waiting for server to start.... done
+server started
++ for db in standard corpus
++ /usr/lib/postgresql/16/bin/createdb -h /home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg -p 55481 standard
++ for db in standard corpus
++ /usr/lib/postgresql/16/bin/createdb -h /home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg -p 55481 corpus
++ cd /home/boxd/.cache/local-ai-independent-audit/source
++ export OMP_NUM_THREADS=1
++ OMP_NUM_THREADS=1
+++ id -un
++ DATABASE_URL='postgresql:///standard?host=/home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg&port=55481&user=boxd'
++ .venv/bin/python tests/e2e/verify_api.py --binary target/debug/local-ai --verify-tls
+PASS API authentication, upload limits, path isolation, PostgreSQL persistence, scheduler cancellation, crash recovery, training, evaluation, downloads, and deployments
+PASS verified TLS, remote binding policy, and token rotation
+++ id -un
++ DATABASE_URL='postgresql:///corpus?host=/home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg&port=55481&user=boxd'
++ .venv/bin/python /home/boxd/local_ai/audit/evidence/integration/verify_real.py /home/boxd/.cache/local-ai-independent-audit/source /home/boxd/.cache/local-ai-independent-audit/data/austen-emma.txt /home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg
+GET /hardware 
+POST /projects {'name': 'Independent real corpus'}
+PUT /projects/61820316-35dd-41b7-bd09-ae4786fe38dc/sources/austen-emma.txt bytes=887071
+POST /projects/61820316-35dd-41b7-bd09-ae4786fe38dc/jobs {'operation': 'prepare_dataset', 'threads': 1, 'spec': {'sources': ['sources/austen-emma.txt'], 'output': 'datasets/austen', 'block_size': 24, 'vocab_size': 320, 'validation_fraction': 0.08, 'seed': 29, 'min_chars': 10}}
+OBSERVED /api/v1/jobs/0a1ff455-7ea1-4c99-9cc6-716efff52f23 succeeded progress {'documents': 1134, 'phase': 'pack', 'rows': 1959, 'split': 'validation', 'target_tokens': 46995} result {'dataset': 'datasets/austen', 'manifest': {'block_size': 24, 'bos_token_id': 1, 'counts': {'duplicates': 40, 'filtered': 2609, 'retained': 14174, 'seen': 16823}, 'eos_token_id': 2, 'files': {'tokenizer.json': {'bytes': 9236, 'sha256': '396d70ec4009f99fb03348fa21d951692e1ebee1910a72ccb260a73b105b8a05'}, 'train.parquet': {'bytes': 631622, 'sha256': '068dd1359b0e9b0d2c22c6f299ff9e9e3c078688eee988c288c9026005828005'}, 'validation.parquet': {'bytes': 56621, 'sha256': '9eb4405f7c5aa51e130dd78e9a14f217e655281c13e57d645d43c981c76ea18d'}}, 'id': '2d2db4b36ca6f9f44081c416d7f77cf8eb1d3ebdccc40023783fddf2d988a5a2', 'min_chars': 10, 'pad_token_id': 0, 'requested_vocab_size': 320, 'seed': 29, 'source_tokenizer': None, 'sources': [{'bytes': 887071, 'path': 'sources/austen-emma.txt', 'records': 16823, 'sha256': '71b0923d75fcf2f1faa897b22da8de8e2476d7478a2b22388eb58a3420e00215'}], 'splits': {'train': {'documents': 13040, 'rows': 22562, 'target_tokens': 541482}, 'validation': {'documents': 1134, 'rows': 1959, 'target_tokens': 46995}}, 'text_column': 'text', 'unk_token_id': 3, 'validation_fraction': 0.08, 'version': 1, 'vocab_size': 320}}
+POST /projects/61820316-35dd-41b7-bd09-ae4786fe38dc/jobs {'operation': 'verify_dataset', 'threads': 1, 'spec': {'dataset': 'datasets/austen'}}
+OBSERVED /api/v1/jobs/167bab7c-c00a-4337-8b00-9213a35950d9 succeeded progress {'documents': 1134, 'phase': 'verify', 'rows': 1959, 'split': 'validation', 'target_tokens': 46995} result {'dataset': 'datasets/austen', 'manifest': {'block_size': 24, 'bos_token_id': 1, 'counts': {'duplicates': 40, 'filtered': 2609, 'retained': 14174, 'seen': 16823}, 'eos_token_id': 2, 'files': {'tokenizer.json': {'bytes': 9236, 'sha256': '396d70ec4009f99fb03348fa21d951692e1ebee1910a72ccb260a73b105b8a05'}, 'train.parquet': {'bytes': 631622, 'sha256': '068dd1359b0e9b0d2c22c6f299ff9e9e3c078688eee988c288c9026005828005'}, 'validation.parquet': {'bytes': 56621, 'sha256': '9eb4405f7c5aa51e130dd78e9a14f217e655281c13e57d645d43c981c76ea18d'}}, 'id': '2d2db4b36ca6f9f44081c416d7f77cf8eb1d3ebdccc40023783fddf2d988a5a2', 'min_chars': 10, 'pad_token_id': 0, 'requested_vocab_size': 320, 'seed': 29, 'source_tokenizer': None, 'sources': [{'bytes': 887071, 'path': 'sources/austen-emma.txt', 'records': 16823, 'sha256': '71b0923d75fcf2f1faa897b22da8de8e2476d7478a2b22388eb58a3420e00215'}], 'splits': {'train': {'documents': 13040, 'rows': 22562, 'target_tokens': 541482}, 'validation': {'documents': 1134, 'rows': 1959, 'target_tokens': 46995}}, 'text_column': 'text', 'unk_token_id': 3, 'validation_fraction': 0.08, 'version': 1, 'vocab_size': 320}}
+POST /projects/61820316-35dd-41b7-bd09-ae4786fe38dc/jobs {'operation': 'create_model', 'threads': 1, 'spec': {'output': 'models/base', 'config': {'block_size': 24, 'vocab_size': 320, 'd_model': 24, 'n_heads': 4, 'n_layers': 1, 'd_ff': 48, 'dropout': 0.1}, 'seed': 99}}
+OBSERVED /api/v1/jobs/f5382423-d29d-4f89-9b77-d39d8e58c476 succeeded progress None result {'config': {'block_size': 24, 'd_ff': 48, 'd_model': 24, 'dropout': 0.1, 'n_heads': 4, 'n_layers': 1, 'vocab_size': 320}, 'model': 'models/base', 'parameters': 20856}
+POST /projects/61820316-35dd-41b7-bd09-ae4786fe38dc/jobs {'operation': 'train', 'threads': 1, 'spec': {'dataset': 'datasets/austen', 'model': 'models/base', 'mode': 'scratch', 'steps': 160, 'batch_size': 2, 'grad_accum': 2, 'checkpoint_every': 4, 'seed': 123, 'keep_checkpoints': 2, 'activation_checkpointing': True, 'output': 'runs/interrupted'}}
+OBSERVED /api/v1/jobs/e522f239-d067-4669-a7b8-b9d08324cddc running progress {'average_rss_bytes': 464070829.0057184, 'checkpoint': 'runs/interrupted/checkpoints/step-00000008', 'checkpoint_seconds': 0.004598645959049463, 'cpu_seconds': 0.04649503400000032, 'examples': 32, 'loss': 5.76226806640625, 'peak_rss_bytes': 464293888, 'rss_byte_seconds': 21258931.696474075, 'seconds': 0.045809670351445675, 'step': 8, 'steps': 160, 'steps_per_second': 174.63561598730286, 'tokens': 768, 'tokens_per_second': 16765.019134781076} result None
+POST /jobs/e522f239-d067-4669-a7b8-b9d08324cddc/cancel 
+OBSERVED /api/v1/jobs/e522f239-d067-4669-a7b8-b9d08324cddc canceled progress {'average_rss_bytes': 464315368.34792185, 'cpu_seconds': 0.19834128400000095, 'examples': 140, 'loss': 5.584651947021484, 'peak_rss_bytes': 464433152, 'rss_byte_seconds': 90612371.38207816, 'seconds': 0.19515264313668013, 'step': 35, 'steps': 160, 'steps_per_second': 179.34678945386796, 'tokens': 3360, 'tokens_per_second': 17217.291787571325} result None
+POST /jobs/e522f239-d067-4669-a7b8-b9d08324cddc/resume 
+OBSERVED /api/v1/jobs/e522f239-d067-4669-a7b8-b9d08324cddc succeeded progress {'average_rss_bytes': 464509647.65293086, 'checkpoint': 'runs/interrupted/checkpoints/step-00000160', 'checkpoint_seconds': 0.004891449119895697, 'cpu_seconds': 0.9897410170000032, 'examples': 640, 'loss': 5.196597735087077, 'peak_rss_bytes': 464699392, 'rss_byte_seconds': 451691976.1755886, 'seconds': 0.9724060166627168, 'step': 160, 'steps': 160, 'steps_per_second': 164.54032292922008, 'tokens': 15360, 'tokens_per_second': 15795.871001205129} result {'average_rss_bytes': 464509647.65293086, 'checkpoint': 'runs/interrupted/checkpoints/step-00000160', 'cpu_seconds': 0.9897410170000032, 'examples': 640, 'loss': 5.196597735087077, 'model': 'runs/interrupted/model', 'peak_rss_bytes': 464699392, 'rss_byte_seconds': 451691976.1755886, 'seconds': 0.9724060166627168, 'step': 160, 'steps': 160, 'steps_per_second': 164.54032292922008, 'tokens': 15360, 'tokens_per_second': 15795.871001205129, 'trainable_parameters': 20856}
+POST /projects/61820316-35dd-41b7-bd09-ae4786fe38dc/jobs {'operation': 'train', 'threads': 1, 'spec': {'dataset': 'datasets/austen', 'model': 'models/base', 'mode': 'scratch', 'steps': 160, 'batch_size': 2, 'grad_accum': 2, 'checkpoint_every': 4, 'seed': 123, 'keep_checkpoints': 2, 'activation_checkpointing': True, 'output': 'runs/uninterrupted'}}
+OBSERVED /api/v1/jobs/815e8239-8d0b-47bc-8714-f1075c35ac6b succeeded progress {'average_rss_bytes': 464525386.0221627, 'checkpoint': 'runs/uninterrupted/checkpoints/step-00000160', 'checkpoint_seconds': 0.0056653860956430435, 'cpu_seconds': 0.9036200880000016, 'examples': 640, 'loss': 5.196597735087077, 'peak_rss_bytes': 464719872, 'rss_byte_seconds': 415351618.9910317, 'seconds': 0.8941419166512787, 'step': 160, 'steps': 160, 'steps_per_second': 178.94251127296278, 'tokens': 15360, 'tokens_per_second': 17178.481082204427} result {'average_rss_bytes': 464525386.0221627, 'checkpoint': 'runs/uninterrupted/checkpoints/step-00000160', 'cpu_seconds': 0.9036200880000016, 'examples': 640, 'loss': 5.196597735087077, 'model': 'runs/uninterrupted/model', 'peak_rss_bytes': 464719872, 'rss_byte_seconds': 415351618.9910317, 'seconds': 0.8941419166512787, 'step': 160, 'steps': 160, 'steps_per_second': 178.94251127296278, 'tokens': 15360, 'tokens_per_second': 17178.481082204427, 'trainable_parameters': 20856}
+PASS checkpoint cancellation and replay, updated_tensors=17, weights_sha256=ee67e33c7417e63027cccc60ab6c2fa811ffa0aa5572defb9a1e314fed454034
+POST /projects/61820316-35dd-41b7-bd09-ae4786fe38dc/jobs {'operation': 'evaluate', 'threads': 1, 'spec': {'model': 'runs/interrupted/model', 'dataset': 'datasets/austen', 'max_batches': 8}}
+OBSERVED /api/v1/jobs/080e8d1e-03ef-4646-948e-bfbc6c30fefc succeeded progress {'batches': 1, 'loss': 5.129103660583496, 'tokens': 24} result {'batches': 8, 'elapsed_seconds': 0.004115970805287361, 'loss': 5.168044726053874, 'peak_rss_bytes': 380702720, 'perplexity': 175.57121183621013, 'tokens': 192, 'tokens_per_second': 46647.56119099715}
+POST /projects/61820316-35dd-41b7-bd09-ae4786fe38dc/jobs {'operation': 'export_model', 'threads': 1, 'spec': {'model': 'runs/interrupted/model', 'output': 'export/safetensors', 'format': 'safetensors'}}
+OBSERVED /api/v1/jobs/6349e852-a4b2-4b12-8910-3b1306528df7 succeeded progress None result {'artifact': 'export/safetensors', 'bytes': 94457, 'format': 'safetensors'}
+POST /projects/61820316-35dd-41b7-bd09-ae4786fe38dc/jobs {'operation': 'export_model', 'threads': 1, 'spec': {'model': 'runs/interrupted/model', 'output': 'export/int8', 'format': 'int8'}}
+OBSERVED /api/v1/jobs/604337e3-51a2-41a1-8bb5-b313feace1c3 succeeded progress None result {'artifact': 'export/int8', 'bytes': 36774, 'format': 'int8'}
+POST /projects/61820316-35dd-41b7-bd09-ae4786fe38dc/jobs {'operation': 'export_model', 'threads': 1, 'spec': {'model': 'runs/interrupted/model', 'output': 'export/gguf', 'format': 'gguf'}}
+OBSERVED /api/v1/jobs/9f31b136-88e7-443a-93f8-8aedc4f51e59 succeeded progress None result {'artifact': 'export/gguf', 'bytes': 90560, 'file': 'export/gguf/model.gguf', 'format': 'gguf'}
+$ /tmp/local-ai-llama/build/bin/llama-completion -m /home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg/real-corpus-mc16lspe/workspace/projects/61820316-35dd-41b7-bd09-ae4786fe38dc/export/gguf/model.gguf -p Emma Woodhouse -n 3 -t 1 -ngl 0 --no-display-prompt --no-warmup
+Traceback (most recent call last):
+  File "/home/boxd/local_ai/audit/evidence/integration/verify_real.py", line 110, in <module>
+    generated = subprocess.run(command, check=True, capture_output=True, text=True, timeout=35)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['/tmp/local-ai-llama/build/bin/llama-completion', '-m', '/home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg/real-corpus-mc16lspe/workspace/projects/61820316-35dd-41b7-bd09-ae4786fe38dc/export/gguf/model.gguf', '-p', 'Emma Woodhouse', '-n', '3', '-t', '1', '-ngl', '0', '--no-display-prompt', '--no-warmup']' died with <Signals.SIGABRT: 6>.
++ /usr/lib/postgresql/16/bin/pg_ctl -D /home/boxd/.cache/local-ai-independent-audit/postgres.vmQvJoFg/db -m fast -w stop
+waiting for server to shut down.... done
+server stopped
+
+exit_code=1
+end_utc=2026-12-03T18:25:27Z

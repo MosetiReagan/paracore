@@ -1,0 +1,246 @@
+$ bash -c target/debug/local-ai\ --version\ \&\&\ sha256sum\ target/debug/local-ai\ \&\&\ file\ target/debug/local-ai\ target/aarch64-unknown-linux-gnu/debug/local-ai\ \&\&\ target/debug/local-ai\ --help\ \&\&\ target/debug/local-ai\ run\ --help\ \&\&\ target/debug/local-ai\ distributed\ run\ --help\ \&\&\ target/debug/local-ai\ serve\ --help\ \&\&\ target/debug/local-ai\ hardware
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:40:44Z
+local-ai 0.1.0
+e3f3aad2c42aca39cb0772e380ca76196807ff3d5e008ce730fe8bdddb960364  target/debug/local-ai
+target/debug/local-ai:                           ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=c953752b11fbd36a4bf7f2a611a276f8a966da6f, with debug_info, not stripped
+target/aarch64-unknown-linux-gnu/debug/local-ai: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, BuildID[sha1]=4f4f3f4694d73b59b05f39aee2a8485ff226d0f6, for GNU/Linux 3.7.0, with debug_info, not stripped
+CPU-first language model development runtime
+
+Usage: local-ai <COMMAND>
+
+Commands:
+  hardware     Report Linux CPU, available memory, cgroup limits, and NUMA topology
+  serve        Start the authenticated PostgreSQL-backed API and optional dashboard
+  distributed  Run a CPU training job across registered local and SSH workers
+  run          Execute one CPU worker operation in a local workspace
+  help         Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+Execute one CPU worker operation in a local workspace
+
+Usage: local-ai run [OPTIONS] --workspace <WORKSPACE> --spec <SPEC> <OPERATION>
+
+Arguments:
+  <OPERATION>  Worker operation to run [possible values: prepare_dataset, verify_dataset, create_model, train, evaluate, merge_adapter, export_model, infer]
+
+Options:
+      --workspace <WORKSPACE>
+          
+      --spec <SPEC>
+          JSON specification file. Use "-" to read the specification from stdin
+      --python <PYTHON>
+          [env: LOCAL_AI_PYTHON=] [default: python3]
+      --threads <THREADS>
+          [default: 1]
+      --memory-limit-bytes <MEMORY_LIMIT_BYTES>
+          Maximum worker virtual memory in bytes
+  -h, --help
+          Print help
+Start a Gloo training job using a versioned static inventory
+
+Usage: local-ai distributed run --config <CONFIG>
+
+Options:
+      --config <CONFIG>  
+  -h, --help             Print help
+Start the authenticated PostgreSQL-backed API and optional dashboard
+
+Usage: local-ai serve [OPTIONS] --workspace <WORKSPACE> --token-file <TOKEN_FILE>
+
+Options:
+      --bind <BIND>
+          [default: 127.0.0.1:8020]
+      --workspace <WORKSPACE>
+          
+      --token-file <TOKEN_FILE>
+          [env: LOCAL_AI_TOKEN_FILE=]
+      --python <PYTHON>
+          [env: LOCAL_AI_PYTHON=] [default: python3]
+      --max-jobs <MAX_JOBS>
+          [default: 1]
+      --max-threads-per-job <MAX_THREADS_PER_JOB>
+          
+      --worker-memory-limit-bytes <WORKER_MEMORY_LIMIT_BYTES>
+          
+      --max-upload-bytes <MAX_UPLOAD_BYTES>
+          [default: 268435456]
+      --dashboard <DASHBOARD>
+          [env: LOCAL_AI_DASHBOARD=]
+      --allow-remote
+          
+      --tls-cert <TLS_CERT>
+          
+      --tls-key <TLS_KEY>
+          
+  -h, --help
+          Print help
+{
+  "architecture": "x86_64",
+  "model_name": "AMD EPYC",
+  "logical_cpus": 4,
+  "physical_cores": 4,
+  "affinity_threads": 4,
+  "effective_threads": 4,
+  "cpu_quota": null,
+  "instruction_sets": [
+    "3dnowprefetch",
+    "abm",
+    "adx",
+    "aes",
+    "apic",
+    "arat",
+    "avx",
+    "avx2",
+    "avx512_bf16",
+    "avx512_bitalg",
+    "avx512_vbmi2",
+    "avx512_vnni",
+    "avx512_vpopcntdq",
+    "avx512bw",
+    "avx512cd",
+    "avx512dq",
+    "avx512f",
+    "avx512ifma",
+    "avx512vbmi",
+    "avx512vl",
+    "bmi1",
+    "bmi2",
+    "clflush",
+    "clflushopt",
+    "clwb",
+    "clzero",
+    "cmov",
+    "cmp_legacy",
+    "constant_tsc",
+    "cpuid",
+    "cr8_legacy",
+    "cx16",
+    "cx8",
+    "de",
+    "erms",
+    "extd_apicid",
+    "f16c",
+    "flush_l1d",
+    "flushbyasid",
+    "fma",
+    "fpu",
+    "fsgsbase",
+    "fsrm",
+    "fxsr",
+    "fxsr_opt",
+    "gfni",
+    "ht",
+    "hypervisor",
+    "ibpb",
+    "ibrs",
+    "ibrs_enhanced",
+    "invpcid",
+    "lahf_lm",
+    "lbrv",
+    "lm",
+    "mca",
+    "mce",
+    "misalignsse",
+    "mmx",
+    "mmxext",
+    "movbe",
+    "msr",
+    "mtrr",
+    "nonstop_tsc",
+    "nopl",
+    "npt",
+    "nrip_save",
+    "nx",
+    "ospke",
+    "osvw",
+    "pae",
+    "pat",
+    "pausefilter",
+    "pcid",
+    "pclmulqdq",
+    "pdpe1gb",
+    "perfctr_core",
+    "perfmon_v2",
+    "pfthreshold",
+    "pge",
+    "pku",
+    "pni",
+    "popcnt",
+    "pse",
+    "pse36",
+    "rdpid",
+    "rdrand",
+    "rdseed",
+    "rdtscp",
+    "rep_good",
+    "sep",
+    "sha_ni",
+    "smap",
+    "smep",
+    "ssbd",
+    "sse",
+    "sse2",
+    "sse4_1",
+    "sse4_2",
+    "sse4a",
+    "ssse3",
+    "stibp",
+    "svm",
+    "syscall",
+    "topoext",
+    "tsc",
+    "tsc_adjust",
+    "tsc_deadline_timer",
+    "tsc_known_freq",
+    "tsc_scale",
+    "umip",
+    "v_vmsave_vmload",
+    "vaes",
+    "vgif",
+    "vmcb_clean",
+    "vme",
+    "vmmcall",
+    "vnmi",
+    "vpclmulqdq",
+    "wbnoinvd",
+    "x2apic",
+    "xgetbv1",
+    "xsave",
+    "xsavec",
+    "xsaveerptr",
+    "xsaveopt",
+    "xsaves",
+    "xtopology"
+  ],
+  "memory_total_bytes": 16793759744,
+  "memory_available_bytes": 11456159744,
+  "host_memory_available_bytes": 11456159744,
+  "swap_total_bytes": 1073737728,
+  "swap_free_bytes": 177741824,
+  "cgroup_memory_limit_bytes": null,
+  "cgroup_memory_available_bytes": null,
+  "cgroup_swap_limit_bytes": null,
+  "numa_nodes": [
+    {
+      "id": 0,
+      "cpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "memory_total_bytes": 16793759744
+    }
+  ],
+  "load_average": [
+    0.0,
+    0.0,
+    0.06
+  ]
+}
+
+exit_code=0
+end_utc=2026-12-03T17:40:45Z

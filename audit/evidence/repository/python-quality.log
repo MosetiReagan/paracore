@@ -1,0 +1,11 @@
+$ bash -euc uv\ lock\ --check\ \&\&\ uv\ run\ --locked\ ruff\ check\ .\ \&\&\ uv\ run\ --locked\ ruff\ format\ --check\ .\ \&\&\ LOCAL_AI_LLAMA_SERVER=/tmp/local-ai-llama/build/bin/llama-server\ OMP_NUM_THREADS=1\ uv\ run\ --locked\ pytest\ -q
+working_directory=/home/boxd/.cache/local-ai-independent-audit/source
+start_utc=2026-12-03T18:22:20Z
+Resolved 37 packages in 1ms
+All checks passed!
+56 files already formatted
+.......................................                                  [100%]
+39 passed in 30.69s
+
+exit_code=0
+end_utc=2026-12-03T18:22:52Z

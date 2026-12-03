@@ -1,0 +1,95 @@
+$ bash -euc $'\npython3 -c \'import re; print(re.findall(r"```bash\\n(.*?)```",open("README.md").read(),re.S)[1])\' >/home/boxd/.cache/local-ai-independent-audit/quickstart.sh\nbash -ex /home/boxd/.cache/local-ai-independent-audit/quickstart.sh\n'
+working_directory=/home/boxd/.cache/local-ai-independent-audit/source
+start_utc=2026-12-03T18:30:49Z
++ export LOCAL_AI_PYTHON=/home/boxd/.cache/local-ai-independent-audit/source/.venv/bin/python
++ LOCAL_AI_PYTHON=/home/boxd/.cache/local-ai-independent-audit/source/.venv/bin/python
++ export PATH=/home/boxd/.cache/local-ai-independent-audit/source/target/debug:/home/boxd/.cargo/bin:/home/boxd/.local/bin:/home/boxd/.local/bin:/home/boxd/.codex/packages/app-server-daemon/releases/0.173.0-x86_64-unknown-linux-musl/codex-path:/home/boxd/.codex/tmp/arg0-linux/codex-arg05OXVeq:/home/boxd/.codex/tmp/arg0-linux/codex-arg0kwK81e:/home/boxd/.codex/packages/app-server-daemon/releases/0.166.0-x86_64-unknown-linux-musl/codex-path:/home/boxd/.codex/tmp/arg0-linux/codex-arg0AXV0ct:/home/boxd/.codex/packages/standalone/releases/0.166.0-x86_64-unknown-linux-musl/codex-path:/home/boxd/.local/bin:/home/boxd/.nvm/versions/node/v24.22.2/bin:/home/boxd/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
++ PATH=/home/boxd/.cache/local-ai-independent-audit/source/target/debug:/home/boxd/.cargo/bin:/home/boxd/.local/bin:/home/boxd/.local/bin:/home/boxd/.codex/packages/app-server-daemon/releases/0.173.0-x86_64-unknown-linux-musl/codex-path:/home/boxd/.codex/tmp/arg0-linux/codex-arg05OXVeq:/home/boxd/.codex/tmp/arg0-linux/codex-arg0kwK81e:/home/boxd/.codex/packages/app-server-daemon/releases/0.166.0-x86_64-unknown-linux-musl/codex-path:/home/boxd/.codex/tmp/arg0-linux/codex-arg0AXV0ct:/home/boxd/.codex/packages/standalone/releases/0.166.0-x86_64-unknown-linux-musl/codex-path:/home/boxd/.local/bin:/home/boxd/.nvm/versions/node/v24.22.2/bin:/home/boxd/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
++ mkdir -p workspace
+++ seq 1 30
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 1
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 2
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 3
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 4
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 5
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 6
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 7
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 8
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 9
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 10
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 11
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 12
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 13
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 14
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 15
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 16
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 17
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 18
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 19
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 20
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 21
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 22
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 23
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 24
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 25
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 26
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 27
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 28
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 29
++ for n in $(seq 1 30)
++ printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' 30
++ local-ai run prepare_dataset --workspace workspace --spec -
+{"data":{"duplicates":0,"filtered":0,"phase":"ingest","retained":30,"seen":30},"type":"progress","version":1}
+{"data":{"phase":"tokenizer","training_documents":24},"type":"progress","version":1}
+{"data":{"documents":24,"phase":"pack","rows":48,"split":"train","target_tokens":759},"type":"progress","version":1}
+{"data":{"documents":6,"phase":"pack","rows":12,"split":"validation","target_tokens":190},"type":"progress","version":1}
+{"dataset":"datasets/demo","manifest":{"block_size":16,"bos_token_id":1,"counts":{"duplicates":0,"filtered":0,"retained":30,"seen":30},"eos_token_id":2,"files":{"tokenizer.json":{"bytes":8032,"sha256":"62b7dfd45c2dbc35ecab0d034c840597dc7582921d88899b85aee1eeccc57220"},"train.parquet":{"bytes":783,"sha256":"1fb94107d2316edd164ed0a52ba3414799bdadd3dc2987f067b6f87be4993748"},"validation.parquet":{"bytes":692,"sha256":"0e827ea5fad2300e9545ff476d0aeb0b24b6337814f85ba274cf3d45e6f3bbcc"}},"id":"4a7540b55ea67f8e02f7fb91b76d436225cff875b477f6ff8e718e3423e4a8ad","min_chars":1,"pad_token_id":0,"requested_vocab_size":300,"seed":0,"source_tokenizer":null,"sources":[{"bytes":2211,"path":"corpus.txt","records":30,"sha256":"f8014ee2cca574895b546e5fa07ff5170a82145f4d64d5cf31cf0c8d35a4cf34"}],"splits":{"train":{"documents":24,"rows":48,"target_tokens":759},"validation":{"documents":6,"rows":12,"target_tokens":190}},"text_column":"text","unk_token_id":3,"validation_fraction":0.2,"version":1,"vocab_size":300}}
++ local-ai run train --workspace workspace --spec -
+{"data":{"average_rss_bytes":470192128.0,"cpu_seconds":0.011124510000000145,"examples":2,"loss":5.7602715492248535,"peak_rss_bytes":470192128,"rss_byte_seconds":5180119.5156059265,"seconds":0.01101702731102705,"step":1,"steps":10,"steps_per_second":90.76858682188164,"tokens":32,"tokens_per_second":2904.5947783002125},"type":"progress","version":1}
+{"data":{"average_rss_bytes":470304999.5160203,"checkpoint":"runs/demo/checkpoints/step-00000002","checkpoint_seconds":0.014448203146457672,"cpu_seconds":0.01633344499999989,"examples":4,"loss":5.403406143188477,"peak_rss_bytes":470548480,"rss_byte_seconds":7583314.46616745,"seconds":0.016124248038977385,"step":2,"steps":10,"steps_per_second":124.0367919896401,"tokens":64,"tokens_per_second":3969.177343668483},"type":"progress","version":1}
+{"data":{"average_rss_bytes":470582162.8959928,"cpu_seconds":0.02295385099999958,"examples":6,"loss":5.202003479003906,"peak_rss_bytes":471269376,"rss_byte_seconds":10648050.72385788,"seconds":0.022627399768680338,"step":3,"steps":10,"steps_per_second":132.58262242542085,"tokens":96,"tokens_per_second":4242.643917613467},"type":"progress","version":1}
+{"data":{"average_rss_bytes":470706073.1001796,"checkpoint":"runs/demo/checkpoints/step-00000004","checkpoint_seconds":0.012862071860581636,"cpu_seconds":0.028019544999999813,"examples":8,"loss":5.093801975250244,"peak_rss_bytes":471269376,"rss_byte_seconds":12993731.749736786,"seconds":0.027604767587035894,"step":4,"steps":10,"steps_per_second":144.9025059670682,"tokens":128,"tokens_per_second":4636.880190946183},"type":"progress","version":1}
+{"data":{"average_rss_bytes":470855077.6233865,"cpu_seconds":0.033719769999999816,"examples":10,"loss":5.041572570800781,"peak_rss_bytes":471588864,"rss_byte_seconds":15637220.362365725,"seconds":0.03321026172488928,"step":5,"steps":10,"steps_per_second":150.55587460946666,"tokens":160,"tokens_per_second":4817.787987502933},"type":"progress","version":1}
+{"data":{"average_rss_bytes":470954047.6221562,"checkpoint":"runs/demo/checkpoints/step-00000006","checkpoint_seconds":0.01368983695283532,"cpu_seconds":0.03901283499999986,"examples":12,"loss":4.973160743713379,"peak_rss_bytes":471588864,"rss_byte_seconds":18078914.61843872,"seconds":0.03838785272091627,"step":6,"steps":10,"steps_per_second":156.29944304571114,"tokens":192,"tokens_per_second":5001.582177462757},"type":"progress","version":1}
+{"data":{"average_rss_bytes":471042715.00853616,"cpu_seconds":0.04509128099999993,"examples":14,"loss":4.910600185394287,"peak_rss_bytes":471613440,"rss_byte_seconds":20891573.147491455,"seconds":0.04435175936669111,"step":7,"steps":10,"steps_per_second":157.82913913573208,"tokens":224,"tokens_per_second":5050.5324523434265},"type":"progress","version":1}
+{"data":{"average_rss_bytes":471096110.45786935,"checkpoint":"runs/demo/checkpoints/step-00000008","checkpoint_seconds":0.012491327710449696,"cpu_seconds":0.049743125,"examples":16,"loss":4.907220363616943,"peak_rss_bytes":471613440,"rss_byte_seconds":23050480.430473328,"seconds":0.04892946453765035,"step":8,"steps":10,"steps_per_second":163.50066520438097,"tokens":256,"tokens_per_second":5232.021286540191},"type":"progress","version":1}
+{"data":{"average_rss_bytes":471153486.32665366,"cpu_seconds":0.055839911000000075,"examples":18,"loss":4.8650054931640625,"peak_rss_bytes":471621632,"rss_byte_seconds":25878695.55595779,"seconds":0.05492625292390585,"step":9,"steps":10,"steps_per_second":163.85607102069184,"tokens":288,"tokens_per_second":5243.394272662139},"type":"progress","version":1}
+{"data":{"average_rss_bytes":471192362.8450602,"checkpoint":"runs/demo/checkpoints/step-00000010","checkpoint_seconds":0.012762681115418673,"cpu_seconds":0.060851896000000405,"examples":20,"loss":4.8129377365112305,"peak_rss_bytes":471625728,"rss_byte_seconds":28202560.245758057,"seconds":0.059853602200746536,"step":10,"steps":10,"steps_per_second":167.0743218839262,"tokens":320,"tokens_per_second":5346.378300285638},"type":"progress","version":1}
+{"average_rss_bytes":471192362.8450602,"checkpoint":"runs/demo/checkpoints/step-00000010","cpu_seconds":0.060851896000000405,"examples":20,"loss":4.8129377365112305,"model":"runs/demo/model","peak_rss_bytes":471625728,"rss_byte_seconds":28202560.245758057,"seconds":0.059853602200746536,"step":10,"steps":10,"steps_per_second":167.0743218839262,"tokens":320,"tokens_per_second":5346.378300285638,"trainable_parameters":475648}
++ local-ai run evaluate --workspace workspace --spec -
+{"data":{"batches":1,"loss":4.643582344055176,"tokens":16},"type":"progress","version":1}
+{"batches":12,"elapsed_seconds":0.008915249723941088,"loss":4.632149666234066,"peak_rss_bytes":382582784,"perplexity":102.73467216451738,"tokens":190,"tokens_per_second":21311.797861340034}
++ local-ai run infer --workspace workspace --spec -
+{"elapsed_seconds":0.006859743967652321,"peak_rss_bytes":365592576,"stop_reason":"limit","text":" . Trainmain language","token_ids":[224,17,290,262,283,292,277,299],"tokens":8,"tokens_per_second":1166.2242844229536}
+
+exit_code=0
+end_utc=2026-12-03T18:30:55Z

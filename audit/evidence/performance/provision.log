@@ -1,0 +1,7 @@
+$ boxd machine new local-ai-independent-audit8 --vcpu 8 --delete-after=40m --auto-suspend-timeout=0 --auto-hibernate-timeout=0 --label purpose=local-ai-independent-audit
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:40Z
+created local-ai-independent-audit8 (local-ai-independent-audit8.nyc.boxd.sh)
+
+exit_code=0
+end_utc=2026-12-03T17:41:41Z

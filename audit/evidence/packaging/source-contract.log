@@ -1,0 +1,627 @@
+$ bash -exc cd\ /home/boxd/local_ai\;\ nl\ -ba\ scripts/package.sh\;\ nl\ -ba\ scripts/install.sh\;\ nl\ -ba\ scripts/local-ai-launch.sh\;\ nl\ -ba\ scripts/test-install.sh\;\ nl\ -ba\ .github/workflows/install.yml\;\ nl\ -ba\ docs/deployment/README.md
+working_directory=/home/boxd
+start_utc=2026-12-03T17:43:40Z
++ cd /home/boxd/local_ai
++ nl -ba scripts/package.sh
+     1	#!/usr/bin/env bash
+     2	set -euo pipefail
+     3	
+     4	root=$(dirname -- "$(dirname -- "$(realpath -e -- "${BASH_SOURCE[0]}")")")
+     5	output_dir=${1:-"$root/dist"}
+     6	if (( $# > 1 )); then
+     7	    printf '%s\n' 'Usage: scripts/package.sh [output-directory]' >&2
+     8	    exit 2
+     9	fi
+    10	if [[ -n $(git -C "$root" status --porcelain) ]]; then
+    11	    printf '%s\n' 'Commit source changes before packaging a release.' >&2
+    12	    exit 1
+    13	fi
+    14	revision=$(git -C "$root" rev-parse HEAD)
+    15	timestamp=$(git -C "$root" show -s --format=%ct "$revision")
+    16	package="local-ai-$revision"
+    17	mkdir -p -- "$output_dir"
+    18	output_dir=$(realpath -e -- "$output_dir")
+    19	stage=$(mktemp -d -- "$output_dir/.package.XXXXXX")
+    20	trap 'rm -rf -- "$stage"' EXIT
+    21	
+    22	git -C "$root" archive --prefix="$package/" "$revision" | tar -x -C "$stage"
+    23	printf '%s\n' "$revision" > "$stage/$package/RELEASE"
+    24	tar --format=gnu --sort=name --mtime="@$timestamp" --owner=0 --group=0 --numeric-owner \
+    25	    -C "$stage" -cf - "$package" | gzip -n > "$stage/$package.tar.gz"
+    26	(
+    27	    cd -- "$stage"
+    28	    sha256sum "$package.tar.gz" > "$package.tar.gz.sha256"
+    29	)
+    30	mv -- "$stage/$package.tar.gz" "$stage/$package.tar.gz.sha256" "$output_dir/"
+    31	printf '%s\n' "$output_dir/$package.tar.gz"
++ nl -ba scripts/install.sh
+     1	#!/usr/bin/env bash
+     2	set -euo pipefail
+     3	
+     4	fail() {
+     5	    printf '%s\n' "local-ai install: $*" >&2
+     6	    exit 1
+     7	}
+     8	
+     9	usage() {
+    10	    cat <<'USAGE'
+    11	Usage: scripts/install.sh [install [--without-dashboard] | doctor | rollback | uninstall]
+    12	       local-ai-manage [doctor | rollback | uninstall]
+    13	
+    14	Set LOCAL_AI_INSTALL_ROOT and LOCAL_AI_BIN_DIR to override the installed paths.
+    15	Install or upgrade from a clean source checkout or an extracted release archive.
+    16	USAGE
+    17	}
+    18	
+    19	invoked_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+    20	script_path=$(realpath -e -- "${BASH_SOURCE[0]}")
+    21	source_root=$(dirname -- "$(dirname -- "$script_path")")
+    22	if [[ ${script_path##*/} == manage ]]; then
+    23	    release_dir=$(dirname -- "$script_path")
+    24	    root_default=$(dirname -- "$(dirname -- "$release_dir")")
+    25	    bin_default=$invoked_dir
+    26	    action=${1:-doctor}
+    27	    [[ $action != install ]] || fail "use scripts/install.sh from a source checkout or release archive"
+    28	else
+    29	    root_default="${XDG_DATA_HOME:-$HOME/.local/share}/local-ai"
+    30	    bin_default="$HOME/.local/bin"
+    31	    action=${1:-install}
+    32	fi
+    33	
+    34	if (( $# > 0 )); then
+    35	    shift
+    36	fi
+    37	dashboard=yes
+    38	if [[ $action == install && ${1:-} == --without-dashboard ]]; then
+    39	    dashboard=no
+    40	    shift
+    41	fi
+    42	if (( $# > 0 )); then
+    43	    usage >&2
+    44	    exit 2
+    45	fi
+    46	
+    47	case $action in
+    48	    -h|--help) usage; exit 0 ;;
+    49	    install|doctor|rollback|uninstall) ;;
+    50	    *) usage >&2; exit 2 ;;
+    51	esac
+    52	
+    53	case "$(uname -s)/$(uname -m)" in
+    54	    Linux/x86_64|Linux/aarch64) ;;
+    55	    *) fail "Linux x86-64 or ARM64 is required" ;;
+    56	esac
+    57	
+    58	root=$(realpath -m -- "${LOCAL_AI_INSTALL_ROOT:-$root_default}")
+    59	bin_dir=$(realpath -m -- "${LOCAL_AI_BIN_DIR:-$bin_default}")
+    60	marker="$root/.local-ai-layout"
+    61	launcher="$root/active/current/launch"
+    62	manager="$root/active/current/manage"
+    63	stage=
+    64	pending_release=
+    65	revision=
+    66	umask 077
+    67	
+    68	cleanup() {
+    69	    if [[ -n $stage ]]; then
+    70	        rm -rf -- "$stage"
+    71	    fi
+    72	    if [[ -n $pending_release && $(realpath -m -- "$root/active/current") != "$pending_release" ]]; then
+    73	        rm -rf -- "$pending_release"
+    74	    fi
+    75	}
+    76	trap cleanup EXIT
+    77	trap 'exit 130' INT
+    78	trap 'exit 143' TERM
+    79	
+    80	trusted_directory() {
+    81	    local mode
+    82	    [[ -d $1 && ! -L $1 && -O $1 ]] || return 1
+    83	    mode=$(stat -c '%a' -- "$1") || return 1
+    84	    (( (8#$mode & 0022) == 0 ))
+    85	}
+    86	
+    87	validate_layout() {
+    88	    trusted_directory "$root" || fail "installation root is missing or writable by another user"
+    89	    [[ -f $marker && ! -L $marker &&
+    90	        $(<"$marker") == local-ai-install-v1 ]] || fail "unrecognized installation root $root"
+    91	    if ! trusted_directory "$root/releases" || ! trusted_directory "$root/activations"; then
+    92	        fail "invalid release directories under $root"
+    93	    fi
+    94	}
+    95	
+    96	lock_layout() {
+    97	    command -v flock >/dev/null || fail "flock from util-linux is required"
+    98	    if [[ $action == install ]]; then
+    99	        mkdir -p -- "$root" "$bin_dir"
+   100	    fi
+   101	    trusted_directory "$root" || fail "installation root is missing or writable by another user"
+   102	    [[ ! -L $root/.install.lock ]] || fail "invalid installation lock"
+   103	    if [[ -e $root/.install.lock ]]; then
+   104	        [[ -f $root/.install.lock && -O $root/.install.lock ]] || fail "invalid installation lock"
+   105	    fi
+   106	    exec {lock_fd}<>"$root/.install.lock"
+   107	    flock -x "$lock_fd"
+   108	    if [[ $action == install && ! -e $marker && ! -L $marker ]]; then
+   109	        local existing
+   110	        existing=$(find "$root" -mindepth 1 -maxdepth 1 \
+   111	            ! -name .install.lock ! -name releases ! -name activations -print -quit)
+   112	        [[ -z $existing ]] || fail "installation root contains existing files: $root"
+   113	        local dir
+   114	        for dir in "$root/releases" "$root/activations"; do
+   115	            if [[ -e $dir || -L $dir ]]; then
+   116	                [[ -d $dir && ! -L $dir && -z $(find "$dir" -mindepth 1 -print -quit) ]] ||
+   117	                    fail "installation root contains existing files: $dir"
+   118	            fi
+   119	        done
+   120	        mkdir -p -- "$root/releases" "$root/activations"
+   121	        printf '%s\n' local-ai-install-v1 > "$marker"
+   122	    fi
+   123	    validate_layout
+   124	}
+   125	
+   126	release_path() {
+   127	    local name=$1
+   128	    local path
+   129	    path=$(realpath -e -- "$root/active/$name") || return 1
+   130	    [[ ${path%/*} == "$root/releases" && -f $path/.complete && ! -L $path/.complete ]] || return 1
+   131	    printf '%s\n' "$path"
+   132	}
+   133	
+   134	activate() {
+   135	    local next=$1 previous=$2 activation
+   136	    activation=$(mktemp -d -- "$root/activations/state.XXXXXX")
+   137	    ln -s -- "../../releases/${next##*/}" "$activation/current"
+   138	    if [[ -n $previous ]]; then
+   139	        ln -s -- "../../releases/${previous##*/}" "$activation/previous"
+   140	    fi
+   141	    ln -s -- "activations/${activation##*/}" "$activation/active"
+   142	    mv -Tf -- "$activation/active" "$root/active"
+   143	}
+   144	
+   145	check_bin_link() {
+   146	    local path=$1 destination=$2
+   147	    if [[ -e $path || -L $path ]]; then
+   148	        [[ -L $path && $(readlink -- "$path") == "$destination" ]] ||
+   149	            fail "existing executable belongs to another installation: $path"
+   150	    fi
+   151	}
+   152	
+   153	managed_release() {
+   154	    [[ -d $1 && ! -L $1 && -f $1/.managed && ! -L $1/.managed &&
+   155	        $(<"$1/.managed") == local-ai-release-v1 ]]
+   156	}
+   157	
+   158	clean_incomplete_builds() {
+   159	    local path
+   160	    for path in "$root/".build.*; do
+   161	        if [[ -d $path && ! -L $path && -f $path/.managed && ! -L $path/.managed &&
+   162	            $(<"$path/.managed") == local-ai-build-v1 ]]; then
+   163	            rm -rf -- "$path"
+   164	        fi
+   165	    done
+   166	    for path in "$root/releases/"*; do
+   167	        if managed_release "$path" && [[ ! -e $path/.complete ]]; then
+   168	            rm -rf -- "$path"
+   169	        fi
+   170	    done
+   171	}
+   172	
+   173	ensure_bin_link() {
+   174	    local path=$1 destination=$2
+   175	    check_bin_link "$path" "$destination"
+   176	    if [[ ! -L $path ]]; then
+   177	        ln -sT -- "$destination" "$path"
+   178	    fi
+   179	}
+   180	
+   181	validate_worker() {
+   182	    "$1/venv/bin/python" -c '
+   183	import local_ai_worker
+   184	import torch
+   185	
+   186	if torch.version.cuda is not None or torch.version.hip is not None:
+   187	    raise SystemExit("Expected a CPU-only PyTorch build")
+   188	if (torch.arange(5).square().sum().item() != 30):
+   189	    raise SystemExit("CPU tensor calculation failed")
+   190	print(f"Python worker verified with PyTorch {torch.__version__}")
+   191	'
+   192	}
+   193	
+   194	doctor() {
+   195	    local current
+   196	    printf 'Host: %s %s (%s)\n' "$(uname -s)" "$(uname -m)" "$(getconf GNU_LIBC_VERSION)"
+   197	    printf 'Install root: %s\nLauncher directory: %s\n' "$root" "$bin_dir"
+   198	    current=$(release_path current 2>/dev/null) || current=
+   199	    if [[ -n $current ]]; then
+   200	        validate_layout
+   201	        printf 'Active build: %s\n' "$(<"$current/.complete")"
+   202	        validate_worker "$current"
+   203	        "$current/bin/local-ai" hardware
+   204	        return
+   205	    fi
+   206	    local dependency path missing=0
+   207	    for dependency in rustup cargo uv cc git node npm flock; do
+   208	        if path=$(command -v "$dependency"); then
+   209	            printf '%s: %s\n' "$dependency" "$path"
+   210	        else
+   211	            printf '%s: missing\n' "$dependency"
+   212	            if [[ $dependency != node && $dependency != npm && $dependency != git ]]; then
+   213	                missing=1
+   214	            fi
+   215	        fi
+   216	    done
+   217	    return "$missing"
+   218	}
+   219	
+   220	stage_source() {
+   221	    if [[ -d $source_root/.git || -f $source_root/.git ]]; then
+   222	        command -v git >/dev/null || fail "Git is required to install a source checkout"
+   223	        [[ -z $(git -C "$source_root" status --porcelain) ]] ||
+   224	            fail "commit source changes before installation or use a release archive"
+   225	        revision=$(git -C "$source_root" rev-parse HEAD)
+   226	        mkdir -- "$stage/source"
+   227	        git -C "$source_root" archive "$revision" | tar -x -C "$stage/source"
+   228	    else
+   229	        [[ -f $source_root/RELEASE ]] || fail "source requires Git metadata or a RELEASE file"
+   230	        revision=$(<"$source_root/RELEASE")
+   231	        mkdir -- "$stage/source"
+   232	        local item
+   233	        for item in Cargo.toml Cargo.lock rust-toolchain.toml README.md pyproject.toml uv.lock crates python scripts; do
+   234	            cp -a -- "$source_root/$item" "$stage/source/"
+   235	        done
+   236	        for item in "$source_root"/LICENSE*; do
+   237	            if [[ -f $item ]]; then
+   238	                cp -a -- "$item" "$stage/source/"
+   239	            fi
+   240	        done
+   241	        if [[ $dashboard == yes ]]; then
+   242	            cp -a -- "$source_root/dashboard" "$stage/source/"
+   243	        fi
+   244	    fi
+   245	    [[ $revision =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || fail "invalid source revision"
+   246	}
+   247	
+   248	install_release() {
+   249	    local dependency
+   250	    for dependency in rustup cargo uv cc; do
+   251	        command -v "$dependency" >/dev/null || fail "missing required command: $dependency"
+   252	    done
+   253	    if [[ $dashboard == yes ]]; then
+   254	        command -v npm >/dev/null || fail "npm is required to build the dashboard"
+   255	        node -e 'const [major, minor] = process.versions.node.split(".").map(Number);
+   256	                 if (!(major >= 24 || (major === 22 && minor >= 13))) process.exit(1)' ||
+   257	            fail "the dashboard requires Node.js 22.13+ in the 22 series or Node.js 24+"
+   258	    fi
+   259	
+   260	    lock_layout
+   261	    trusted_directory "$bin_dir" || fail "launcher directory is writable by another user"
+   262	    clean_incomplete_builds
+   263	    check_bin_link "$bin_dir/local-ai" "$launcher"
+   264	    check_bin_link "$bin_dir/local-ai-manage" "$manager"
+   265	    stage=$(mktemp -d -- "$root/.build.XXXXXX")
+   266	    printf '%s\n' local-ai-build-v1 > "$stage/.managed"
+   267	    local build_source current build_key target_dir
+   268	    stage_source
+   269	    build_source="$stage/source"
+   270	    target_dir=$(realpath -m -- "${CARGO_TARGET_DIR:-$stage/target}")
+   271	    current=$(release_path current 2>/dev/null) || current=
+   272	    build_key="$revision dashboard=$dashboard"
+   273	    if [[ -n $current && $(<"$current/.complete") == "$build_key" ]]; then
+   274	        ensure_bin_link "$bin_dir/local-ai" "$launcher"
+   275	        ensure_bin_link "$bin_dir/local-ai-manage" "$manager"
+   276	        printf 'Local AI is already installed at %s\n' "$bin_dir/local-ai"
+   277	        return
+   278	    fi
+   279	
+   280	    pending_release=$(mktemp -d -- "$root/releases/$revision.XXXXXX")
+   281	    printf '%s\n' local-ai-release-v1 > "$pending_release/.managed"
+   282	    (
+   283	        cd -- "$build_source"
+   284	        unset RUSTUP_TOOLCHAIN
+   285	        rustup toolchain install --profile minimal --component rustfmt --component clippy
+   286	        cargo build --release --locked --package local-ai --target-dir "$target_dir"
+   287	        UV_PROJECT_ENVIRONMENT="$pending_release/venv" uv sync --locked --no-dev --no-editable --python 3.12
+   288	    )
+   289	    install -D -m 0755 -- "$target_dir/release/local-ai" "$pending_release/bin/local-ai"
+   290	    install -m 0755 -- "$build_source/scripts/local-ai-launch.sh" "$pending_release/launch"
+   291	    install -m 0755 -- "$build_source/scripts/install.sh" "$pending_release/manage"
+   292	
+   293	    if [[ $dashboard == yes ]]; then
+   294	        (
+   295	            cd -- "$build_source/dashboard"
+   296	            npm ci --engine-strict
+   297	            npm run build
+   298	        )
+   299	        cp -a -- "$build_source/dashboard/dist" "$pending_release/dashboard"
+   300	        [[ -f $pending_release/dashboard/index.html ]] || fail "dashboard build did not produce an entry point"
+   301	    fi
+   302	
+   303	    validate_worker "$pending_release"
+   304	    "$pending_release/bin/local-ai" hardware >/dev/null
+   305	    printf '%s\n' "$build_key" > "$pending_release/.complete"
+   306	    ensure_bin_link "$bin_dir/local-ai" "$launcher"
+   307	    ensure_bin_link "$bin_dir/local-ai-manage" "$manager"
+   308	    activate "$pending_release" "$current"
+   309	    pending_release=
+   310	    printf 'Installed %s at %s\n' "$revision" "$bin_dir/local-ai"
+   311	}
+   312	
+   313	rollback() {
+   314	    lock_layout
+   315	    local current previous
+   316	    current=$(release_path current) || fail "no active release"
+   317	    previous=$(release_path previous) || fail "no previous release"
+   318	    activate "$previous" "$current"
+   319	    printf 'Activated previous build %s\n' "$(<"$previous/.complete")"
+   320	}
+   321	
+   322	uninstall() {
+   323	    lock_layout
+   324	    if [[ -e $bin_dir ]]; then
+   325	        trusted_directory "$bin_dir" || fail "launcher directory is writable by another user"
+   326	    fi
+   327	    clean_incomplete_builds
+   328	    local path
+   329	    for path in "$bin_dir/local-ai" "$bin_dir/local-ai-manage"; do
+   330	        if [[ -L $path ]]; then
+   331	            case "$(readlink -- "$path")" in
+   332	                "$launcher"|"$manager") rm -- "$path" ;;
+   333	            esac
+   334	        fi
+   335	    done
+   336	    if [[ -L $root/active ]]; then
+   337	        rm -- "$root/active"
+   338	    fi
+   339	    for path in "$root/releases/"*; do
+   340	        if managed_release "$path"; then
+   341	            rm -rf -- "$path"
+   342	        fi
+   343	    done
+   344	    for path in "$root/activations/"state.*; do
+   345	        if [[ -d $path && ! -L $path ]]; then
+   346	            rm -f -- "$path/current" "$path/previous" "$path/active"
+   347	            if [[ -z $(find "$path" -mindepth 1 -print -quit) ]]; then
+   348	                rmdir -- "$path"
+   349	            fi
+   350	        fi
+   351	    done
+   352	    printf 'Removed Local AI executables and managed releases. Project and database storage kept.\n'
+   353	}
+   354	
+   355	case $action in
+   356	    install) install_release ;;
+   357	    doctor) doctor ;;
+   358	    rollback) rollback ;;
+   359	    uninstall) uninstall ;;
+   360	esac
++ nl -ba scripts/local-ai-launch.sh
+     1	#!/usr/bin/env bash
+     2	set -euo pipefail
+     3	
+     4	release=$(dirname -- "$(realpath -e -- "${BASH_SOURCE[0]}")")
+     5	export LOCAL_AI_PYTHON="${LOCAL_AI_PYTHON:-$release/venv/bin/python}"
+     6	export PATH="$release/venv/bin:$PATH"
+     7	if [[ -f $release/dashboard/index.html ]]; then
+     8	    export LOCAL_AI_DASHBOARD="${LOCAL_AI_DASHBOARD:-$release/dashboard}"
+     9	fi
+    10	exec "$release/bin/local-ai" "$@"
++ nl -ba scripts/test-install.sh
+     1	#!/usr/bin/env bash
+     2	set -euo pipefail
+     3	
+     4	if (( $# != 1 )); then
+     5	    printf '%s\n' 'Usage: scripts/test-install.sh extracted-release-directory' >&2
+     6	    exit 2
+     7	fi
+     8	source=$(realpath -e -- "$1")
+     9	stage=$(mktemp -d)
+    10	trap 'rm -rf -- "$stage"' EXIT
+    11	
+    12	export LOCAL_AI_INSTALL_ROOT="$stage/install with spaces"
+    13	export LOCAL_AI_BIN_DIR="$stage/launchers"
+    14	export CARGO_TARGET_DIR="$stage/cargo-target"
+    15	installer="$source/scripts/install.sh"
+    16	command="$LOCAL_AI_BIN_DIR/local-ai"
+    17	manager="$LOCAL_AI_BIN_DIR/local-ai-manage"
+    18	
+    19	mkdir -p -- "$LOCAL_AI_BIN_DIR"
+    20	printf '%s\n' 'preexisting executable' > "$command"
+    21	if "$installer" install --without-dashboard; then
+    22	    printf '%s\n' 'The installer accepted an unrelated launcher.' >&2
+    23	    exit 1
+    24	fi
+    25	[[ $(<"$command") == 'preexisting executable' ]]
+    26	rm -- "$command"
+    27	
+    28	"$installer" install --without-dashboard
+    29	old_release=$(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current")
+    30	env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" doctor
+    31	"$command" hardware > "$stage/hardware.json"
+    32	"$old_release/venv/bin/python" -m json.tool "$stage/hardware.json" >/dev/null
+    33	[[ ! -e $old_release/dashboard ]]
+    34	[[ ! -e $old_release/venv/bin/pytest ]]
+    35	"$installer" install --without-dashboard
+    36	[[ $(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current") == "$old_release" ]]
+    37	
+    38	workspace="$LOCAL_AI_INSTALL_ROOT/workspace"
+    39	mkdir -- "$workspace"
+    40	env -u LOCAL_AI_PYTHON "$command" run create_model --workspace "$workspace" --spec - <<'JSON'
+    41	{"output":"models/test","seed":17,"config":{"vocab_size":260,"block_size":16,"d_model":16,"n_heads":2,"n_layers":1,"d_ff":32,"dropout":0.0}}
+    42	JSON
+    43	[[ -f $workspace/models/test/model.safetensors ]]
+    44	printf '%s\n' 'keep this project' > "$workspace/project.txt"
+    45	
+    46	broken="$stage/broken-release"
+    47	cp -a -- "$source" "$broken"
+    48	printf '%s\n' 'Invalid Cargo lock' > "$broken/Cargo.lock"
+    49	if "$broken/scripts/install.sh" install; then
+    50	    printf '%s\n' 'The installer accepted an invalid lockfile.' >&2
+    51	    exit 1
+    52	fi
+    53	[[ $(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current") == "$old_release" ]]
+    54	[[ -z $(find "$LOCAL_AI_INSTALL_ROOT/releases" -mindepth 1 -maxdepth 1 ! -samefile "$old_release" -print -quit) ]]
+    55	"$installer" install
+    56	new_release=$(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current")
+    57	[[ $new_release != "$old_release" && -f $new_release/dashboard/index.html ]]
+    58	"$manager" doctor
+    59	env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" rollback
+    60	[[ $(realpath -e -- "$LOCAL_AI_INSTALL_ROOT/active/current") == "$old_release" ]]
+    61	"$command" hardware >/dev/null
+    62	env -u LOCAL_AI_INSTALL_ROOT -u LOCAL_AI_BIN_DIR "$manager" uninstall
+    63	[[ ! -e $command && ! -L $command && ! -e $manager && ! -L $manager ]]
+    64	[[ ! -e $old_release && ! -e $new_release ]]
+    65	[[ $(<"$workspace/project.txt") == 'keep this project' && -f $workspace/models/test/model.safetensors ]]
++ nl -ba .github/workflows/install.yml
+     1	name: Linux release installation
+     2	
+     3	on:
+     4	  workflow_dispatch:
+     5	  push:
+     6	    tags: ["v*"]
+     7	  pull_request:
+     8	    paths:
+     9	      - "scripts/**"
+    10	      - "docs/deployment/**"
+    11	      - ".github/workflows/install.yml"
+    12	      - "Cargo.lock"
+    13	      - "rust-toolchain.toml"
+    14	      - "uv.lock"
+    15	      - "dashboard/package-lock.json"
+    16	
+    17	permissions:
+    18	  contents: read
+    19	
+    20	jobs:
+    21	  package:
+    22	    runs-on: ubuntu-24.04
+    23	    steps:
+    24	      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+    25	        with:
+    26	          persist-credentials: false
+    27	      - name: Build and compare source packages
+    28	        run: |
+    29	          scripts/package.sh "$RUNNER_TEMP/first"
+    30	          scripts/package.sh "$RUNNER_TEMP/second"
+    31	          diff -r "$RUNNER_TEMP/first" "$RUNNER_TEMP/second"
+    32	      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+    33	        with:
+    34	          name: local-ai-source
+    35	          path: ${{ runner.temp }}/first/**
+    36	          if-no-files-found: error
+    37	
+    38	  install:
+    39	    needs: package
+    40	    timeout-minutes: 35
+    41	    strategy:
+    42	      fail-fast: false
+    43	      matrix:
+    44	        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    45	        image: ["ubuntu:22.04", "ubuntu:24.04", "debian:12", "debian:13"]
+    46	    runs-on: ${{ matrix.runner }}
+    47	    container: ${{ matrix.image }}
+    48	    defaults:
+    49	      run:
+    50	        shell: bash
+    51	    steps:
+    52	      - name: Install native build tools
+    53	        run: |
+    54	          apt-get update
+    55	          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    56	            build-essential ca-certificates curl git libssl-dev pkg-config shellcheck
+    57	      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+    58	        with:
+    59	          name: local-ai-source
+    60	          path: release
+    61	      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+    62	        with:
+    63	          version: "0.13.7"
+    64	      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+    65	        with:
+    66	          node-version: "22"
+    67	      - name: Install Rustup
+    68	        run: |
+    69	          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o "$RUNNER_TEMP/rustup-init.sh"
+    70	          sh "$RUNNER_TEMP/rustup-init.sh" -y --profile minimal --default-toolchain none
+    71	          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+    72	      - name: Verify and exercise the installation
+    73	        working-directory: release
+    74	        run: |
+    75	          sha256sum -c ./*.sha256
+    76	          tar -xzf ./*.tar.gz
+    77	          source_dir=$(find . -maxdepth 1 -type d -name 'local-ai-*' -print -quit)
+    78	          shellcheck "$source_dir"/scripts/{install,local-ai-launch,package,test-install}.sh
+    79	          "$source_dir/scripts/test-install.sh" "$source_dir"
++ nl -ba docs/deployment/README.md
+     1	# Install Local AI on Linux
+     2	
+     3	The source package builds the Rust runtime and dashboard on the target machine, then installs a locked CPU-only Python worker. This avoids distributing a Rust binary tied to a newer distribution's glibc. The installation workflow targets Ubuntu 22.04 and 24.04 and Debian 12 and 13 on x86-64 and ARM64. See the roadmap for verified compatibility.
+     4	
+     5	## Dependencies
+     6	
+     7	Use a regular deployment account with Rustup, uv 0.13.7 and npm with Node.js 22.13 or later in the 22 series, or with Node.js 24 or later. The installer uses Rust 1.100.1 and asks uv for Python 3.12. uv can install that interpreter if your distribution ships a different version. Initial installation downloads locked dependencies and any missing toolchains.
+     8	
+     9	On Ubuntu or Debian, install the build and file utilities:
+    10	
+    11	```bash
+    12	sudo apt-get update
+    13	sudo apt-get install build-essential ca-certificates curl git libssl-dev openssl pkg-config util-linux
+    14	```
+    15	
+    16	Set up PostgreSQL separately if you want the authenticated API and dashboard. The CPU CLI works with a local project directory.
+    17	
+    18	## Install from a source package
+    19	
+    20	Verify the SHA-256 manifest against a copy obtained from a trusted release channel. From the directory containing the archive and manifest:
+    21	
+    22	```bash
+    23	sha256sum --check local-ai-*.tar.gz.sha256
+    24	tar -xzf local-ai-*.tar.gz
+    25	cd local-ai-*/
+    26	./scripts/install.sh
+    27	export PATH="$HOME/.local/bin:$PATH"
+    28	local-ai hardware
+    29	local-ai-manage doctor
+    30	```
+    31	
+    32	You can run the same installer in a clean Git checkout. To create a source package from that checkout, run `./scripts/package.sh`. The output directory is `dist/` by default. Identical commits produce identical source archives.
+    33	
+    34	The default install root is `${XDG_DATA_HOME:-$HOME/.local/share}/local-ai`. Launchers go in `$HOME/.local/bin`. Set `LOCAL_AI_INSTALL_ROOT` or `LOCAL_AI_BIN_DIR` before installation to use other locations. Use a dedicated install root and store project data and credentials outside it. For a CPU CLI and worker installation without Node.js, use `./scripts/install.sh install --without-dashboard`.
+    35	
+    36	## Serve the API and dashboard
+    37	
+    38	Ask your PostgreSQL administrator to provision a database and role for the API. For a local Debian or Ubuntu PostgreSQL instance with peer authentication, create a role named for your Linux account and a database owned by it:
+    39	
+    40	```bash
+    41	sudo -u postgres createuser -- "$USER"
+    42	sudo -u postgres createdb --owner="$USER" local_ai
+    43	export DATABASE_URL="postgresql:///local_ai?host=/var/run/postgresql&user=$USER"
+    44	```
+    45	
+    46	Create your workspace and a private API token file:
+    47	
+    48	```bash
+    49	config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/local-ai"
+    50	workspace="${XDG_DATA_HOME:-$HOME/.local/share}/local-ai-projects"
+    51	mkdir -p -- "$workspace"
+    52	(
+    53	    umask 077
+    54	    mkdir -p -- "$config_dir"
+    55	    set -o noclobber
+    56	    openssl rand -hex 32 > "$config_dir/api-token"
+    57	)
+    58	local-ai serve --workspace "$workspace" --token-file "$config_dir/api-token"
+    59	```
+    60	
+    61	The launcher selects the installed Python worker and dashboard. The API binds to `127.0.0.1:8020` by default. Open `http://127.0.0.1:8020/` and supply the generated token to the dashboard. Preserve the token file on upgrade.
+    62	
+    63	## Upgrade, roll back and remove
+    64	
+    65	Download and verify a newer source package. Run its `scripts/install.sh` using the same install root and launcher directory. The installer builds and validates the next version before switching the active release. Running processes retain their version-specific worker paths. Restart the API to use the upgraded release. Back up PostgreSQL and project data before you start an upgraded server with existing state.
+    66	
+    67	Run `local-ai-manage rollback` to switch to the preceding installed build, then restart running services. A software rollback preserves PostgreSQL state. If a release includes an incompatible migration, restore the database backup separately.
+    68	
+    69	Stop running jobs and the API, then run `local-ai-manage uninstall`. This removes the managed launchers and releases and preserves project data, configuration, database state and caches. Any build toolchains you installed are still available to other applications.
+
+exit_code=0
+end_utc=2026-12-03T17:43:40Z

@@ -1,0 +1,30 @@
+$ bash -c target/debug/local-ai\ --version\ \&\&\ target/debug/local-ai\ run\ --help\ \&\&\ sha256sum\ target/debug/local-ai\ \&\&\ .venv/bin/python\ -B\ -c\ \"import\ local_ai_worker\,\ pyarrow\,\ tokenizers\;\ print\(local_ai_worker.__file__\,\ pyarrow.__version__\,\ tokenizers.__version__\)\"\ \&\&\ command\ -v\ /usr/bin/time
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:31Z
+local-ai 0.1.0
+Execute one CPU worker operation in a local workspace
+
+Usage: local-ai run [OPTIONS] --workspace <WORKSPACE> --spec <SPEC> <OPERATION>
+
+Arguments:
+  <OPERATION>  Worker operation to run [possible values: prepare_dataset, verify_dataset, create_model, train, evaluate, merge_adapter, export_model, infer]
+
+Options:
+      --workspace <WORKSPACE>
+          
+      --spec <SPEC>
+          JSON specification file. Use "-" to read the specification from stdin
+      --python <PYTHON>
+          [env: LOCAL_AI_PYTHON=] [default: python3]
+      --threads <THREADS>
+          [default: 1]
+      --memory-limit-bytes <MEMORY_LIMIT_BYTES>
+          Maximum worker virtual memory in bytes
+  -h, --help
+          Print help
+e3f3aad2c42aca39cb0772e380ca76196807ff3d5e008ce730fe8bdddb960364  target/debug/local-ai
+/home/boxd/local_ai/python/local_ai_worker/__init__.py 24.0.0 0.23.3
+/usr/bin/time
+
+exit_code=0
+end_utc=2026-12-03T17:41:32Z

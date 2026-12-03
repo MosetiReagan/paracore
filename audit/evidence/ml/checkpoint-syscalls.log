@@ -1,0 +1,41 @@
+$ strace -f -s 256 -e trace=fsync\,renameat2 target/debug/local-ai run train --workspace /home/boxd/.cache/local-ai-independent-audit/ml-37e31c35/run.H5cysfR5 --spec /home/boxd/.cache/local-ai-independent-audit/ml-37e31c35/run.H5cysfR5/strace-request.json --python /home/boxd/local_ai/.venv/bin/python --threads 1
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:44:39Z
+strace: Process 143201 attached
+strace: Process 143202 attached
+strace: Process 143203 attached
+strace: Process 143204 attached
+strace: Process 143207 attached
+strace: Process 143398 attached
+[pid 143207] fsync(3)                   = 0
+[pid 143207] fsync(3)                   = 0
+[pid 143207] fsync(3)                   = 0
+[pid 143207] renameat2(AT_FDCWD, "/home/boxd/.cache/local-ai-independent-audit/ml-37e31c35/run.H5cysfR5/.strace-run-nfu_wcvg", AT_FDCWD, "/home/boxd/.cache/local-ai-independent-audit/ml-37e31c35/run.H5cysfR5/strace-run", RENAME_NOREPLACE) = 0
+[pid 143207] fsync(3)                   = 0
+[pid 143207] fsync(5)                   = 0
+[pid 143207] fsync(5)                   = 0
+[pid 143207] fsync(5)                   = 0
+[pid 143207] fsync(5)                   = 0
+[pid 143207] fsync(5)                   = 0
+[pid 143207] renameat2(AT_FDCWD, "/home/boxd/.cache/local-ai-independent-audit/ml-37e31c35/run.H5cysfR5/strace-run/checkpoints/.step-00000001-6hmjx_26", AT_FDCWD, "/home/boxd/.cache/local-ai-independent-audit/ml-37e31c35/run.H5cysfR5/strace-run/checkpoints/step-00000001", RENAME_NOREPLACE) = 0
+[pid 143207] fsync(5)                   = 0
+{"data":{"average_rss_bytes":463872000.0,"checkpoint":"strace-run/checkpoints/step-00000001","checkpoint_seconds":0.010738133918493986,"cpu_seconds":0.005100268000000074,"examples":1,"loss":5.733470439910889,"peak_rss_bytes":463872000,"rss_byte_seconds":2463643.2752609253,"seconds":0.005311041139066219,"step":1,"steps":1,"steps_per_second":188.28699944429704,"tokens":8,"tokens_per_second":1506.2959955543763},"type":"progress","version":1}
+[pid 143207] fsync(5)                   = 0
+[pid 143207] fsync(5)                   = 0
+[pid 143207] fsync(5)                   = 0
+[pid 143207] fsync(5)                   = 0
+[pid 143207] fsync(5)                   = 0
+[pid 143207] renameat2(AT_FDCWD, "/home/boxd/.cache/local-ai-independent-audit/ml-37e31c35/run.H5cysfR5/strace-run/.model-6k_0ptze", AT_FDCWD, "/home/boxd/.cache/local-ai-independent-audit/ml-37e31c35/run.H5cysfR5/strace-run/model", RENAME_NOREPLACE) = 0
+[pid 143207] fsync(5)                   = 0
+[pid 143398] +++ exited with 0 +++
+[pid 143207] +++ exited with 0 +++
+[pid 143193] --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=143207, si_uid=1000, si_status=0, si_utime=279 /* 2.79 s */, si_stime=90 /* 0.90 s */} ---
+{"average_rss_bytes":463872000.0,"checkpoint":"strace-run/checkpoints/step-00000001","cpu_seconds":0.005100268000000074,"examples":1,"loss":5.733470439910889,"model":"strace-run/model","peak_rss_bytes":463872000,"rss_byte_seconds":2463643.2752609253,"seconds":0.005311041139066219,"step":1,"steps":1,"steps_per_second":188.28699944429704,"tokens":8,"tokens_per_second":1506.2959955543763,"trainable_parameters":9738}
+[pid 143203] +++ exited with 0 +++
+[pid 143202] +++ exited with 0 +++
+[pid 143201] +++ exited with 0 +++
+[pid 143204] +++ exited with 0 +++
++++ exited with 0 +++
+
+exit_code=0
+end_utc=2026-12-03T17:44:44Z

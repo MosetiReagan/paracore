@@ -1,0 +1,21 @@
+$ bash -lc source\ ~/.cargo/env\ \&\&\ cargo\ test\ --locked\ -p\ local-ai\ --test\ worker_lifecycle\ --\ --nocapture
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:23Z
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running tests/worker_lifecycle.rs (target/debug/build/local-ai/b343c547776e7db3/out/worker_lifecycle-b343c547776e7db3)
+
+running 8 tests
+test explicit_memory_limit_reaches_the_worker ... ok
+test passes_a_versioned_request_and_collects_progress_and_result ... ok
+test cancellation_kills_the_worker_before_returning ... ok
+test caps_protocol_lines_and_stderr_without_deadlock ... ok
+test ssh_lease_eof_revokes_and_reaps_a_worker ... ok
+test abrupt_cli_exit_signals_the_worker ... ok
+test rejects_invalid_framing_and_wrong_exit_status ... ok
+test ssh_lease_rejects_malformed_heartbeat_and_reaps_a_worker ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+
+exit_code=0
+end_utc=2026-12-03T17:41:24Z

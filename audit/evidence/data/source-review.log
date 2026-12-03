@@ -1,0 +1,1212 @@
+$ bash -c nl\ -ba\ python/local_ai_worker/data.py\ \&\&\ nl\ -ba\ python/local_ai_worker/batches.py\ \&\&\ nl\ -ba\ python/local_ai_worker/paths.py\ \&\&\ nl\ -ba\ tests/test_data.py\ \&\&\ nl\ -ba\ docs/architecture/datasets.md
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:31Z
+     1	"""Reproducible preparation and verification of local training datasets."""
+     2	
+     3	import csv
+     4	import hashlib
+     5	import json
+     6	import math
+     7	import os
+     8	import shutil
+     9	import sqlite3
+    10	import stat
+    11	import unicodedata
+    12	from collections import Counter
+    13	from collections.abc import Callable, Iterator
+    14	from contextlib import closing
+    15	from dataclasses import dataclass
+    16	from pathlib import Path
+    17	from typing import BinaryIO
+    18	
+    19	import pyarrow as pa
+    20	import pyarrow.compute as pc
+    21	import pyarrow.parquet as pq
+    22	from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
+    23	
+    24	from .paths import (
+    25	    atomic_directory,
+    26	    file_path,
+    27	    read_json,
+    28	    sha256_file,
+    29	    workspace_path,
+    30	    write_json,
+    31	)
+    32	
+    33	_SPLITS = ("train", "validation")
+    34	_ARTIFACTS = ("tokenizer.json", "train.parquet", "validation.parquet")
+    35	_SPECIAL = ("<pad>", "<bos>", "<eos>", "<unk>")
+    36	_SPECIAL_KEYS = ("pad_token_id", "bos_token_id", "eos_token_id", "unk_token_id")
+    37	_MAX_RECORD_BYTES = 1 << 20
+    38	_MAX_SAMPLE_BYTES = 8 << 20
+    39	_MAX_ROW_GROUP_BYTES = 256 << 20
+    40	_MAX_TOKENIZER_BYTES = 128 << 20
+    41	_MAX_SOURCE_PATH_JSON_BYTES = 768 << 10
+    42	_PROGRESS_RECORDS = 10_000
+    43	
+    44	
+    45	@dataclass(frozen=True)
+    46	class Preparation:
+    47	    sources: tuple[str, ...]
+    48	    output: str
+    49	    vocab_size: int
+    50	    block_size: int
+    51	    validation_fraction: float
+    52	    seed: int
+    53	    text_column: str
+    54	    min_chars: int
+    55	    tokenizer: str | None
+    56	
+    57	    @classmethod
+    58	    def from_spec(cls, spec: dict) -> "Preparation":
+    59	        extra = spec.keys() - cls.__dataclass_fields__.keys()
+    60	        if extra:
+    61	            raise ValueError(f"unsupported dataset options: {', '.join(sorted(extra))}")
+    62	        sources = spec.get("sources")
+    63	        if (
+    64	            not isinstance(sources, list)
+    65	            or not 1 <= len(sources) <= 256
+    66	            or any(not isinstance(path, str) or not path for path in sources)
+    67	        ):
+    68	            raise ValueError("sources must contain between 1 and 256 project-relative filenames")
+    69	        # The manifest is returned within a 1 MiB worker event.
+    70	        if sum(len(json.dumps(path)) for path in sources) > _MAX_SOURCE_PATH_JSON_BYTES:
+    71	            raise ValueError("combined source filenames exceed the manifest size budget")
+    72	        output = spec.get("output")
+    73	        if not isinstance(output, str) or not output:
+    74	            raise ValueError("output must be a project-relative directory")
+    75	        fraction = spec.get("validation_fraction", 0.1)
+    76	        if (
+    77	            type(fraction) not in (float, int)
+    78	            or not 0 <= fraction < 1
+    79	            or not math.isfinite(fraction)
+    80	        ):
+    81	            raise ValueError("validation_fraction must be in [0, 1)")
+    82	        text_column = spec.get("text_column", "text")
+    83	        if not isinstance(text_column, str) or not 1 <= len(text_column) <= 256:
+    84	            raise ValueError("text_column must be a nonempty string of at most 256 characters")
+    85	        tokenizer = spec.get("tokenizer")
+    86	        if tokenizer is not None and (not isinstance(tokenizer, str) or not tokenizer):
+    87	            raise ValueError("tokenizer must be a project-relative tokenizer filename")
+    88	        return cls(
+    89	            tuple(sources),
+    90	            output,
+    91	            _integer(spec.get("vocab_size", 4096), "vocab_size", 16, 100_000),
+    92	            _integer(spec.get("block_size", 128), "block_size", 1, 4096),
+    93	            float(fraction),
+    94	            _integer(spec.get("seed", 0), "seed", 0, (1 << 64) - 1),
+    95	            text_column,
+    96	            _integer(spec.get("min_chars", 1), "min_chars", 1, _MAX_RECORD_BYTES),
+    97	            tokenizer,
+    98	        )
+    99	
+   100	
+   101	def _integer(value: object, field: str, minimum: int, maximum: int) -> int:
+   102	    if type(value) is not int or not minimum <= value <= maximum:
+   103	        raise ValueError(f"{field} must be an integer between {minimum} and {maximum}")
+   104	    return value
+   105	
+   106	
+   107	def _lines(stream: BinaryIO) -> Iterator[tuple[str, int]]:
+   108	    line_number = 0
+   109	    while raw := stream.readline(_MAX_RECORD_BYTES + 1):
+   110	        line_number += 1
+   111	        if len(raw) > _MAX_RECORD_BYTES:
+   112	            raise ValueError(f"line {line_number} exceeds the 1 MiB record limit")
+   113	        yield raw.decode("utf-8-sig" if line_number == 1 else "utf-8"), len(raw)
+   114	
+   115	
+   116	class _CsvLines:
+   117	    def __init__(self, stream: BinaryIO) -> None:
+   118	        self.lines = _lines(stream)
+   119	        self.record_bytes = 0
+   120	
+   121	    def __iter__(self) -> "_CsvLines":
+   122	        return self
+   123	
+   124	    def __next__(self) -> str:
+   125	        line, length = next(self.lines)
+   126	        self.record_bytes += length
+   127	        if self.record_bytes > _MAX_RECORD_BYTES:
+   128	            raise ValueError("CSV record exceeds the 1 MiB limit")
+   129	        return line
+   130	
+   131	
+   132	def _csv_records(stream: BinaryIO, column: str) -> Iterator[str]:
+   133	    source = _CsvLines(stream)
+   134	    reader = csv.reader(source, strict=True)
+   135	    previous_limit = csv.field_size_limit(_MAX_RECORD_BYTES)
+   136	    try:
+   137	        header = next(reader, [])
+   138	        if header.count(column) != 1:
+   139	            raise ValueError(f"CSV header must contain exactly one {column!r} field")
+   140	        index = header.index(column)
+   141	        source.record_bytes = 0
+   142	        for row in reader:
+   143	            if row:
+   144	                if len(row) != len(header):
+   145	                    raise ValueError(f"CSV record ending at line {reader.line_num} has wrong width")
+   146	                yield row[index]
+   147	            source.record_bytes = 0
+   148	    finally:
+   149	        csv.field_size_limit(previous_limit)
+   150	
+   151	
+   152	def _parquet_file(source: BinaryIO | Path) -> pq.ParquetFile:
+   153	    return pq.ParquetFile(
+   154	        source,
+   155	        thrift_string_size_limit=1 << 20,
+   156	        thrift_container_size_limit=1_000_000,
+   157	    )
+   158	
+   159	
+   160	def _check_row_groups(parquet: pq.ParquetFile) -> None:
+   161	    for index in range(parquet.num_row_groups):
+   162	        group = parquet.metadata.row_group(index)
+   163	        if group.total_byte_size > _MAX_ROW_GROUP_BYTES:
+   164	            raise ValueError("Parquet row group exceeds 256 MiB; rewrite with smaller row groups")
+   165	
+   166	
+   167	def _parquet_records(stream: BinaryIO, column: str) -> Iterator[object]:
+   168	    parquet = _parquet_file(stream)
+   169	    try:
+   170	        if parquet.schema_arrow.names.count(column) != 1:
+   171	            raise ValueError(f"Parquet schema must contain exactly one {column!r} column")
+   172	        dtype = parquet.schema_arrow.field(column).type
+   173	        if pa.types.is_dictionary(dtype):
+   174	            dtype = dtype.value_type
+   175	        if not (pa.types.is_string(dtype) or pa.types.is_large_string(dtype)):
+   176	            raise ValueError(f"Parquet column {column!r} must contain strings")
+   177	        _check_row_groups(parquet)
+   178	        for batch in parquet.iter_batches(batch_size=128, columns=[column], use_threads=False):
+   179	            for scalar in batch.column(0):
+   180	                yield scalar.as_py()
+   181	    finally:
+   182	        parquet.close()
+   183	
+   184	
+   185	def _records(stream: BinaryIO, suffix: str, column: str) -> Iterator[object]:
+   186	    match suffix:
+   187	        case ".csv":
+   188	            yield from _csv_records(stream, column)
+   189	        case ".parquet":
+   190	            yield from _parquet_records(stream, column)
+   191	        case ".txt":
+   192	            for line, _ in _lines(stream):
+   193	                yield line
+   194	        case ".jsonl":
+   195	            for line_number, (line, _) in enumerate(_lines(stream), start=1):
+   196	                if not line.strip():
+   197	                    continue
+   198	                value = json.loads(line)
+   199	                if not isinstance(value, dict) or column not in value:
+   200	                    raise ValueError(f"JSONL line {line_number} must include {column!r}")
+   201	                yield value[column]
+   202	        case _:
+   203	            raise ValueError(f"unsupported dataset format {suffix!r}")
+   204	
+   205	
+   206	def _clean(value: object) -> str:
+   207	    if not isinstance(value, str):
+   208	        raise TypeError("dataset text must be a string")
+   209	    if len(value) > _MAX_RECORD_BYTES or len(value.encode("utf-8")) > _MAX_RECORD_BYTES:
+   210	        raise ValueError("dataset text exceeds the 1 MiB limit")
+   211	    return unicodedata.normalize(
+   212	        "NFC", value.replace("\r\n", "\n").replace("\r", "\n").replace("\0", "").strip()
+   213	    )
+   214	
+   215	
+   216	def _file_identity(file: os.stat_result) -> tuple[int, int, int, int, int]:
+   217	    return file.st_dev, file.st_ino, file.st_size, file.st_mtime_ns, file.st_ctime_ns
+   218	
+   219	
+   220	def _spool(
+   221	    database: sqlite3.Connection,
+   222	    workspace: Path,
+   223	    options: Preparation,
+   224	    progress: Callable[[dict], None],
+   225	) -> tuple[list[dict], dict]:
+   226	    database.execute("PRAGMA temp_store = FILE")
+   227	    database.execute("PRAGMA cache_size = -16384")
+   228	    database.execute(
+   229	        """CREATE TABLE document (
+   230	            ordinal INTEGER PRIMARY KEY,
+   231	            digest BLOB NOT NULL UNIQUE,
+   232	            split_key BLOB NOT NULL,
+   233	            validation INTEGER NOT NULL DEFAULT 0,
+   234	            text TEXT NOT NULL
+   235	        )"""
+   236	    )
+   237	    sources = []
+   238	    totals = {"seen": 0, "filtered": 0, "duplicates": 0, "retained": 0}
+   239	    seed = options.seed.to_bytes(8, "big")
+   240	    for source_name in options.sources:
+   241	        path = file_path(workspace, source_name)
+   242	        source_seen = 0
+   243	        try:
+   244	            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+   245	            with os.fdopen(fd, "rb") as stream:
+   246	                before = os.fstat(stream.fileno())
+   247	                if not stat.S_ISREG(before.st_mode):
+   248	                    raise ValueError("dataset source is not a regular file")
+   249	                source_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+   250	                stream.seek(0)
+   251	                for incoming in _records(stream, path.suffix.lower(), options.text_column):
+   252	                    source_seen += 1
+   253	                    totals["seen"] += 1
+   254	                    cleaned = _clean(incoming)
+   255	                    if len(cleaned) < options.min_chars:
+   256	                        totals["filtered"] += 1
+   257	                    else:
+   258	                        digest = hashlib.sha256(cleaned.encode("utf-8")).digest()
+   259	                        split_key = hashlib.sha256(seed + digest).digest()
+   260	                        result = database.execute(
+   261	                            """INSERT INTO document (digest, split_key, text) VALUES (?, ?, ?)
+   262	                               ON CONFLICT(digest) DO NOTHING""",
+   263	                            (digest, split_key, cleaned),
+   264	                        )
+   265	                        totals["retained"] += result.rowcount
+   266	                        totals["duplicates"] += 1 - result.rowcount
+   267	                    if totals["seen"] % _PROGRESS_RECORDS == 0:
+   268	                        database.commit()
+   269	                        progress({"phase": "ingest", **totals})
+   270	                if _file_identity(os.fstat(stream.fileno())) != _file_identity(before):
+   271	                    raise ValueError("source file changed during preparation")
+   272	        except (OSError, ValueError, TypeError, csv.Error, RecursionError) as error:
+   273	            raise ValueError(f"cannot ingest {source_name!r}: {error}") from error
+   274	        sources.append(
+   275	            {
+   276	                "path": source_name,
+   277	                "bytes": before.st_size,
+   278	                "sha256": source_digest,
+   279	                "records": source_seen,
+   280	            }
+   281	        )
+   282	        database.commit()
+   283	        progress({"phase": "ingest", **totals})
+   284	    if totals["retained"] == 0:
+   285	        raise ValueError("no documents remain after filtering and deduplication")
+   286	    return sources, totals
+   287	
+   288	
+   289	def _assign_validation(database: sqlite3.Connection, total: int, fraction: float) -> int:
+   290	    if fraction == 0:
+   291	        return 0
+   292	    if total < 2:
+   293	        raise ValueError("validation requires at least two distinct retained documents")
+   294	    count = min(total - 1, max(1, math.floor(total * fraction + 0.5)))
+   295	    database.execute(
+   296	        """UPDATE document SET validation = 1 WHERE ordinal IN (
+   297	            SELECT ordinal FROM document ORDER BY split_key, ordinal LIMIT ?
+   298	        )""",
+   299	        (count,),
+   300	    )
+   301	    database.commit()
+   302	    return count
+   303	
+   304	
+   305	def _texts(database: sqlite3.Connection, validation: bool) -> Iterator[str]:
+   306	    for (value,) in database.execute(
+   307	        "SELECT text FROM document WHERE validation = ? ORDER BY ordinal",
+   308	        (int(validation),),
+   309	    ):
+   310	        yield value
+   311	
+   312	
+   313	def _sample(database: sqlite3.Connection) -> list[str]:
+   314	    texts = []
+   315	    total_bytes = 0
+   316	    for value in _texts(database, False):
+   317	        byte_count = len(value.encode("utf-8"))
+   318	        if total_bytes + byte_count > _MAX_SAMPLE_BYTES:
+   319	            break
+   320	        total_bytes += byte_count
+   321	        texts.append(value)
+   322	        if len(texts) == 10_000:
+   323	            break
+   324	    return texts
+   325	
+   326	
+   327	def _read_tokenizer(path: Path) -> tuple[Tokenizer, bytes]:
+   328	    with path.open("rb") as stream:
+   329	        encoded = stream.read(_MAX_TOKENIZER_BYTES + 1)
+   330	    if len(encoded) > _MAX_TOKENIZER_BYTES:
+   331	        raise ValueError("dataset tokenizer exceeds 128 MiB")
+   332	    try:
+   333	        tokenizer = Tokenizer.from_buffer(encoded)
+   334	    except Exception as error:
+   335	        raise ValueError("invalid dataset tokenizer") from error
+   336	    vocab_size = tokenizer.get_vocab_size()
+   337	    if not len(_SPECIAL) < vocab_size <= 100_000:
+   338	        raise ValueError("tokenizer vocabulary must have between 5 and 100000 tokens")
+   339	    if set(tokenizer.get_vocab().values()) != set(range(vocab_size)):
+   340	        raise ValueError("tokenizer vocabulary must have contiguous IDs")
+   341	    reserved = {tokenizer.token_to_id(token) for token in _SPECIAL}
+   342	    if len(reserved) != len(_SPECIAL) or None in reserved:
+   343	        raise ValueError("tokenizer must define distinct <pad>, <bos>, <eos>, and <unk> tokens")
+   344	    tokenizer.encode_special_tokens = True
+   345	    return tokenizer, encoded
+   346	
+   347	
+   348	def _train_tokenizer(database: sqlite3.Connection, vocab_size: int) -> Tokenizer:
+   349	    sample = _sample(database)
+   350	    byte_level = pre_tokenizers.ByteLevel(add_prefix_space=False)
+   351	    alphabet = sorted(byte_level.alphabet())
+   352	    alphabet_limit = vocab_size - len(_SPECIAL)
+   353	    if alphabet_limit < len(alphabet):
+   354	        frequencies = Counter(
+   355	            char
+   356	            for value in sample
+   357	            for token, _ in byte_level.pre_tokenize_str(value)
+   358	            for char in token
+   359	        )
+   360	        alphabet = [
+   361	            char for char, _ in sorted(frequencies.items(), key=lambda entry: (-entry[1], entry[0]))
+   362	        ][:alphabet_limit]
+   363	    tokenizer = Tokenizer(models.BPE(unk_token=_SPECIAL[-1]))
+   364	    tokenizer.pre_tokenizer = byte_level
+   365	    tokenizer.decoder = decoders.ByteLevel()
+   366	    tokenizer.train_from_iterator(
+   367	        sample,
+   368	        trainer=trainers.BpeTrainer(
+   369	            vocab_size=vocab_size,
+   370	            min_frequency=2,
+   371	            special_tokens=list(_SPECIAL),
+   372	            initial_alphabet=alphabet,
+   373	            limit_alphabet=alphabet_limit,
+   374	            max_token_length=64,
+   375	            show_progress=False,
+   376	        ),
+   377	        length=len(sample),
+   378	    )
+   379	    tokenizer.encode_special_tokens = True
+   380	    return tokenizer
+   381	
+   382	
+   383	def _schema(width: int) -> pa.Schema:
+   384	    return pa.schema(
+   385	        [
+   386	            pa.field(
+   387	                "input_ids",
+   388	                pa.list_(pa.field("element", pa.int32(), nullable=False), width),
+   389	                nullable=False,
+   390	            )
+   391	        ]
+   392	    )
+   393	
+   394	
+   395	def _write_split(path: Path, texts: Iterator[str], tokenizer: Tokenizer, block_size: int) -> dict:
+   396	    width = block_size + 1
+   397	    schema = _schema(width)
+   398	    rows_per_group = min(256, 65_536 // width)
+   399	    buffer: list[int] = []
+   400	    rows: list[list[int]] = []
+   401	    row_count = token_count = documents = 0
+   402	    pad, bos, eos, _ = (tokenizer.token_to_id(token) for token in _SPECIAL)
+   403	    reserved = {pad, bos, eos}
+   404	    with pq.ParquetWriter(path, schema, compression="zstd", use_dictionary=False) as writer:
+   405	
+   406	        def flush() -> None:
+   407	            writer.write_table(
+   408	                pa.Table.from_arrays([pa.array(rows, type=schema[0].type)], schema=schema)
+   409	            )
+   410	            rows.clear()
+   411	
+   412	        for value in texts:
+   413	            tokens = tokenizer.encode(value, add_special_tokens=False).ids
+   414	            if not reserved.isdisjoint(tokens):
+   415	                raise ValueError("tokenizer yielded a reserved boundary or padding token for text")
+   416	            buffer.append(bos)
+   417	            buffer.extend(tokens)
+   418	            buffer.append(eos)
+   419	            documents += 1
+   420	            token_count += len(tokens) + 2
+   421	            start = 0
+   422	            for offset in range(0, len(buffer) - block_size, block_size):
+   423	                rows.append(buffer[offset : offset + width])
+   424	                row_count += 1
+   425	                if len(rows) == rows_per_group:
+   426	                    flush()
+   427	                start = offset + block_size
+   428	            buffer = buffer[start:]
+   429	        if len(buffer) >= 2:
+   430	            rows.append(buffer + [pad] * (width - len(buffer)))
+   431	            row_count += 1
+   432	        if rows:
+   433	            flush()
+   434	    return {
+   435	        "documents": documents,
+   436	        "rows": row_count,
+   437	        "target_tokens": max(0, token_count - 1),
+   438	    }
+   439	
+   440	
+   441	def _canonical_hash(data: dict) -> str:
+   442	    return hashlib.sha256(
+   443	        json.dumps(data, allow_nan=False, sort_keys=True, separators=(",", ":")).encode()
+   444	    ).hexdigest()
+   445	
+   446	
+   447	def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+   448	    """Ingest, clean, split, tokenize, pack, and publish a new prepared dataset."""
+   449	    options = Preparation.from_spec(spec)
+   450	    output = workspace_path(workspace, options.output, must_exist=False)
+   451	    with atomic_directory(output) as stage:
+   452	        scratch = stage / ".scratch"
+   453	        scratch.mkdir()
+   454	        with closing(sqlite3.connect(scratch / "documents.sqlite3")) as database:
+   455	            sources, totals = _spool(database, workspace, options, progress)
+   456	            validation = _assign_validation(
+   457	                database, totals["retained"], options.validation_fraction
+   458	            )
+   459	            progress(
+   460	                {
+   461	                    "phase": "tokenizer",
+   462	                    "training_documents": totals["retained"] - validation,
+   463	                }
+   464	            )
+   465	            target_tokenizer = stage / "tokenizer.json"
+   466	            if options.tokenizer is None:
+   467	                tokenizer = _train_tokenizer(database, options.vocab_size)
+   468	                tokenizer.save(str(target_tokenizer))
+   469	            else:
+   470	                tokenizer, encoded = _read_tokenizer(file_path(workspace, options.tokenizer))
+   471	                target_tokenizer.write_bytes(encoded)
+   472	            splits = {}
+   473	            for split in _SPLITS:
+   474	                splits[split] = _write_split(
+   475	                    stage / f"{split}.parquet",
+   476	                    _texts(database, split == "validation"),
+   477	                    tokenizer,
+   478	                    options.block_size,
+   479	                )
+   480	                progress({"phase": "pack", "split": split, **splits[split]})
+   481	        shutil.rmtree(scratch)
+   482	        manifest = {
+   483	            "version": 1,
+   484	            "block_size": options.block_size,
+   485	            "vocab_size": tokenizer.get_vocab_size(),
+   486	            **{
+   487	                key: tokenizer.token_to_id(token)
+   488	                for key, token in zip(_SPECIAL_KEYS, _SPECIAL, strict=True)
+   489	            },
+   490	            "text_column": options.text_column,
+   491	            "min_chars": options.min_chars,
+   492	            "requested_vocab_size": options.vocab_size if options.tokenizer is None else None,
+   493	            "source_tokenizer": options.tokenizer,
+   494	            "validation_fraction": options.validation_fraction,
+   495	            "seed": options.seed,
+   496	            "sources": sources,
+   497	            "counts": totals,
+   498	            "splits": splits,
+   499	            "files": {
+   500	                name: {
+   501	                    "sha256": sha256_file(stage / name),
+   502	                    "bytes": (stage / name).stat().st_size,
+   503	                }
+   504	                for name in _ARTIFACTS
+   505	            },
+   506	        }
+   507	        manifest["id"] = _canonical_hash(manifest)
+   508	        write_json(stage / "manifest.json", manifest)
+   509	    return {"dataset": options.output, "manifest": manifest}
+   510	
+   511	
+   512	def _verify_manifest(data: object) -> dict:
+   513	    if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
+   514	        raise ValueError("unsupported dataset manifest version")
+   515	    expected_id = _canonical_hash({key: value for key, value in data.items() if key != "id"})
+   516	    if data.get("id") != expected_id:
+   517	        raise ValueError("dataset manifest fingerprint mismatch")
+   518	    block_size = _integer(data.get("block_size"), "block_size", 1, 4096)
+   519	    vocab_size = _integer(data.get("vocab_size"), "vocab_size", len(_SPECIAL) + 1, 100_000)
+   520	    ids = [_integer(data.get(key), key, 0, vocab_size - 1) for key in _SPECIAL_KEYS]
+   521	    if len(set(ids)) != len(ids):
+   522	        raise ValueError("dataset tokenizer special IDs must be distinct")
+   523	    splits = data.get("splits")
+   524	    if not isinstance(splits, dict) or splits.keys() != set(_SPLITS):
+   525	        raise ValueError("invalid dataset manifest splits")
+   526	    for split, stats in splits.items():
+   527	        if not isinstance(stats, dict):
+   528	            raise TypeError(f"invalid dataset split: {split}")
+   529	        rows = _integer(stats.get("rows"), "rows", int(split == "train"), (1 << 63) - 1)
+   530	        targets = _integer(stats.get("target_tokens"), "target_tokens", rows, rows * block_size)
+   531	        docs = _integer(stats.get("documents"), "documents", int(rows > 0), 1 << 63)
+   532	        if (rows == 0 and docs != 0) or (rows > 0 and targets < docs):
+   533	            raise ValueError(f"inconsistent dataset split: {split}")
+   534	    files = data.get("files")
+   535	    if not isinstance(files, dict) or files.keys() != set(_ARTIFACTS):
+   536	        raise ValueError("invalid dataset manifest files")
+   537	    for name, digest in files.items():
+   538	        checksum = digest.get("sha256") if isinstance(digest, dict) else None
+   539	        if (
+   540	            not isinstance(checksum, str)
+   541	            or len(checksum) != 64
+   542	            or any(char not in "0123456789abcdef" for char in checksum)
+   543	        ):
+   544	            raise ValueError(f"invalid artifact SHA-256: {name}")
+   545	        _integer(digest.get("bytes"), "artifact bytes", 1, (1 << 63) - 1)
+   546	    return data
+   547	
+   548	
+   549	def load_manifest(dataset: Path, *, verify_files: bool = True) -> dict:
+   550	    """Read a prepared manifest and optionally verify the named artifact bytes."""
+   551	    if not stat.S_ISDIR(dataset.lstat().st_mode):
+   552	        raise ValueError("prepared dataset must be a directory")
+   553	    manifest = _verify_manifest(read_json(file_path(dataset, "manifest.json")))
+   554	    if verify_files:
+   555	        for name in _ARTIFACTS:
+   556	            path = file_path(dataset, name)
+   557	            expected = manifest["files"][name]
+   558	            if path.stat().st_size != expected["bytes"] or sha256_file(path) != expected["sha256"]:
+   559	                raise ValueError(f"dataset artifact integrity check failed: {name}")
+   560	    return manifest
+   561	
+   562	
+   563	def _verify_split(path: Path, split: str, manifest: dict) -> None:
+   564	    width = manifest["block_size"] + 1
+   565	    parquet = _parquet_file(path)
+   566	    try:
+   567	        _check_row_groups(parquet)
+   568	        if not parquet.schema_arrow.equals(_schema(width)):
+   569	            raise ValueError(f"invalid packed schema: {path.name}")
+   570	        expected = manifest["splits"][split]
+   571	        if parquet.metadata.num_rows != expected["rows"]:
+   572	            raise ValueError(f"packed row count mismatch: {path.name}")
+   573	        targets = rows = 0
+   574	        previous_last = None
+   575	        pad = manifest["pad_token_id"]
+   576	        for batch in parquet.iter_batches(batch_size=min(256, 65_536 // width), use_threads=False):
+   577	            array = batch.column(0)
+   578	            tokens = array.flatten()
+   579	            if array.null_count or tokens.null_count:
+   580	                raise ValueError(f"null packed token: {path.name}")
+   581	            limits = pc.min_max(tokens).as_py()
+   582	            if limits["min"] < 0 or limits["max"] >= manifest["vocab_size"]:
+   583	                raise ValueError(f"packed token out of range: {path.name}")
+   584	            starts = pc.list_element(array, 0)
+   585	            ends = pc.list_element(array, width - 1)
+   586	            if (previous_last is not None and starts[0].as_py() != previous_last) or pc.any(
+   587	                pc.not_equal(starts.slice(1), ends.slice(0, len(ends) - 1))
+   588	            ).as_py():
+   589	                raise ValueError(f"packed windows do not overlap: {path.name}")
+   590	            previous_last = ends[-1].as_py()
+   591	            target_count = len(array) * (width - 1)
+   592	            if pc.any(pc.equal(tokens, pad)).as_py():
+   593	                for row_index, packed in enumerate(array.to_pylist(), start=rows):
+   594	                    if pad in packed:
+   595	                        first = packed.index(pad)
+   596	                        padding = len(packed) - first
+   597	                        if (
+   598	                            first < 2
+   599	                            or row_index != expected["rows"] - 1
+   600	                            or packed[first:] != [pad] * padding
+   601	                        ):
+   602	                            raise ValueError(f"invalid packed padding: {path.name}")
+   603	                        target_count -= padding
+   604	            targets += target_count
+   605	            rows += len(array)
+   606	        if targets != expected["target_tokens"] or rows != expected["rows"]:
+   607	            raise ValueError(f"packed token or row count mismatch: {path.name}")
+   608	    finally:
+   609	        parquet.close()
+   610	
+   611	
+   612	def verify(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+   613	    """Verify file integrity, tokenizer consistency, and every packed token row."""
+   614	    if spec.keys() != {"dataset"}:
+   615	        raise ValueError("verify_dataset accepts a dataset directory")
+   616	    dataset = workspace_path(workspace, spec["dataset"])
+   617	    manifest = load_manifest(dataset)
+   618	    tokenizer, _ = _read_tokenizer(file_path(dataset, "tokenizer.json"))
+   619	    if tokenizer.get_vocab_size() != manifest["vocab_size"] or any(
+   620	        tokenizer.token_to_id(token) != manifest[key]
+   621	        for key, token in zip(_SPECIAL_KEYS, _SPECIAL, strict=True)
+   622	    ):
+   623	        raise ValueError("dataset tokenizer does not match its manifest")
+   624	    for split in _SPLITS:
+   625	        _verify_split(file_path(dataset, f"{split}.parquet"), split, manifest)
+   626	        progress({"phase": "verify", "split": split, **manifest["splits"][split]})
+   627	    return {"dataset": spec["dataset"], "manifest": manifest}
+     1	"""Bounded batches of packed tokens from verified prepared datasets."""
+     2	
+     3	from collections.abc import Iterator
+     4	from dataclasses import dataclass
+     5	from pathlib import Path
+     6	
+     7	import numpy as np
+     8	import pyarrow as pa
+     9	import pyarrow.parquet as pq
+    10	import torch
+    11	from torch import Tensor
+    12	
+    13	from .paths import file_path, workspace_path
+    14	
+    15	
+    16	@dataclass(frozen=True)
+    17	class PackedDataset:
+    18	    path: Path
+    19	    manifest: dict
+    20	
+    21	    @property
+    22	    def block_size(self) -> int:
+    23	        return self.manifest["block_size"]
+    24	
+    25	    @property
+    26	    def vocab_size(self) -> int:
+    27	        return self.manifest["vocab_size"]
+    28	
+    29	    @property
+    30	    def pad_token_id(self) -> int:
+    31	        return self.manifest["pad_token_id"]
+    32	
+    33	    @property
+    34	    def tokenizer(self) -> Path:
+    35	        return file_path(self.path, "tokenizer.json")
+    36	
+    37	    def rows(self, split: str) -> int:
+    38	        return self.manifest["splits"][split]["rows"]
+    39	
+    40	    def batches(
+    41	        self, split: str, batch_size: int, *, start: int = 0, cycle: bool = False
+    42	    ) -> Iterator[Tensor]:
+    43	        if split not in {"train", "validation"} or batch_size < 1 or start < 0:
+    44	            raise ValueError("invalid dataset batch request")
+    45	        count = self.rows(split)
+    46	        if not count:
+    47	            if cycle:
+    48	                raise ValueError(f"{split} dataset has no packed rows")
+    49	            return
+    50	        width = self.block_size + 1
+    51	        expected_type = pa.list_(pa.field("element", pa.int32(), nullable=False), width)
+    52	        path = file_path(self.path, f"{split}.parquet")
+    53	        with pq.ParquetFile(path) as parquet:
+    54	            if parquet.schema_arrow.names != ["input_ids"] or (
+    55	                parquet.schema_arrow.field(0).type != expected_type
+    56	            ):
+    57	                raise ValueError(f"invalid packed dataset schema: {split}")
+    58	            if parquet.metadata.num_rows != count:
+    59	                raise ValueError(f"packed dataset row count mismatch: {split}")
+    60	            while cycle or start < count:
+    61	                skip = start % count
+    62	                group = 0
+    63	                while skip >= parquet.metadata.row_group(group).num_rows:
+    64	                    skip -= parquet.metadata.row_group(group).num_rows
+    65	                    group += 1
+    66	                parts = []
+    67	                buffered = 0
+    68	                for record_batch in parquet.iter_batches(
+    69	                    batch_size=batch_size,
+    70	                    row_groups=range(group, parquet.num_row_groups),
+    71	                    columns=["input_ids"],
+    72	                    use_threads=False,
+    73	                ):
+    74	                    rows = record_batch.column(0)
+    75	                    if skip:
+    76	                        drop = min(skip, len(rows))
+    77	                        rows = rows.slice(drop)
+    78	                        skip -= drop
+    79	                    if not len(rows):
+    80	                        continue
+    81	                    values = rows.values.slice(rows.offset * width, len(rows) * width)
+    82	                    if rows.null_count or values.null_count:
+    83	                        raise ValueError(f"packed dataset contains null tokens: {split}")
+    84	                    raw = values.to_numpy(zero_copy_only=True)
+    85	                    if raw.min() < 0 or raw.max() >= self.vocab_size:
+    86	                        raise ValueError(f"packed dataset contains out-of-range tokens: {split}")
+    87	                    tensor = torch.from_numpy(raw.astype(np.int64).reshape(-1, width))
+    88	                    room = batch_size - buffered
+    89	                    parts.append(tensor[:room])
+    90	                    if len(tensor) >= room:
+    91	                        yield parts[0] if len(parts) == 1 else torch.cat(parts)
+    92	                        parts = [tensor[room:]] if len(tensor) > room else []
+    93	                        buffered = len(tensor) - room
+    94	                    else:
+    95	                        buffered += len(tensor)
+    96	                if parts:
+    97	                    yield parts[0] if len(parts) == 1 else torch.cat(parts)
+    98	                start = 0
+    99	                if not cycle:
+   100	                    return
+   101	
+   102	
+   103	def open_dataset(workspace: Path, relative: object) -> PackedDataset:
+   104	    from .data import load_manifest
+   105	
+   106	    path = workspace_path(workspace, relative)
+   107	    return PackedDataset(path, load_manifest(path, verify_files=True))
+     1	"""Resolve managed artifact paths and publish complete directories on Linux."""
+     2	
+     3	import ctypes
+     4	import hashlib
+     5	import json
+     6	import os
+     7	import shutil
+     8	import stat
+     9	import tempfile
+    10	from collections.abc import Iterator
+    11	from contextlib import contextmanager
+    12	from pathlib import Path
+    13	
+    14	_MAX_JSON_BYTES = 1 << 20
+    15	
+    16	
+    17	def workspace_path(workspace: Path, value: object, *, must_exist: bool = True) -> Path:
+    18	    if not isinstance(value, str) or len(value) > 1024 or any(ord(char) < 32 for char in value):
+    19	        raise ValueError("artifact path must be a project-relative string")
+    20	    parts = value.split("/")
+    21	    if any(part in {"", ".", ".."} or "\\" in part for part in parts):
+    22	        raise ValueError("artifact path must be a project-relative path without traversal")
+    23	    current = workspace
+    24	    for index, part in enumerate(parts):
+    25	        current /= part
+    26	        try:
+    27	            mode = current.lstat().st_mode
+    28	        except FileNotFoundError:
+    29	            if must_exist:
+    30	                raise
+    31	            continue
+    32	        if stat.S_ISLNK(mode):
+    33	            raise ValueError(f"symbolic links are forbidden in artifact paths: {value}")
+    34	        if index < len(parts) - 1 and not stat.S_ISDIR(mode):
+    35	            raise ValueError(f"artifact path has a component that is not a directory: {value}")
+    36	    return current
+    37	
+    38	
+    39	def file_path(directory: Path, name: str) -> Path:
+    40	    path = workspace_path(directory, name)
+    41	    if not stat.S_ISREG(path.lstat().st_mode):
+    42	        raise ValueError(f"artifact file is not a regular file: {name}")
+    43	    return path
+    44	
+    45	
+    46	def read_json(path: Path) -> object:
+    47	    with path.open("rb") as stream:
+    48	        encoded = stream.read(_MAX_JSON_BYTES + 1)
+    49	    if len(encoded) > _MAX_JSON_BYTES:
+    50	        raise ValueError(f"JSON document is too large: {path.name}")
+    51	    return json.loads(encoded, parse_constant=_invalid_constant)
+    52	
+    53	
+    54	def _invalid_constant(constant: str) -> None:
+    55	    raise ValueError(f"non-finite JSON number: {constant}")
+    56	
+    57	
+    58	def write_json(path: Path, value: object) -> None:
+    59	    path.write_text(
+    60	        json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n",
+    61	        encoding="utf-8",
+    62	    )
+    63	
+    64	
+    65	def sha256_file(path: Path) -> str:
+    66	    with path.open("rb") as stream:
+    67	        return hashlib.file_digest(stream, "sha256").hexdigest()
+    68	
+    69	
+    70	def sync_directory(directory: Path) -> None:
+    71	    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    72	    try:
+    73	        os.fsync(fd)
+    74	    finally:
+    75	        os.close(fd)
+    76	
+    77	
+    78	def _rename_new(source: Path, destination: Path) -> None:
+    79	    libc = ctypes.CDLL(None, use_errno=True)
+    80	    renameat2 = libc.renameat2
+    81	    renameat2.argtypes = (
+    82	        ctypes.c_int,
+    83	        ctypes.c_char_p,
+    84	        ctypes.c_int,
+    85	        ctypes.c_char_p,
+    86	        ctypes.c_uint,
+    87	    )
+    88	    renameat2.restype = ctypes.c_int
+    89	    at_fdcwd, rename_noreplace = -100, 1
+    90	    if renameat2(
+    91	        at_fdcwd,
+    92	        os.fsencode(source),
+    93	        at_fdcwd,
+    94	        os.fsencode(destination),
+    95	        rename_noreplace,
+    96	    ):
+    97	        errno = ctypes.get_errno()
+    98	        raise OSError(errno, os.strerror(errno), destination)
+    99	
+   100	
+   101	def _create_durable_parents(directory: Path) -> None:
+   102	    missing = []
+   103	    current = directory
+   104	    while not current.exists():
+   105	        missing.append(current)
+   106	        current = current.parent
+   107	    for parent in reversed(missing):
+   108	        parent.mkdir(exist_ok=True)
+   109	        sync_directory(parent.parent)
+   110	
+   111	
+   112	@contextmanager
+   113	def atomic_directory(path: Path) -> Iterator[Path]:
+   114	    """Stage a new artifact on the same filesystem and publish it without overwriting."""
+   115	    if os.path.lexists(path):
+   116	        raise FileExistsError(f"artifact already exists: {path.name}")
+   117	    _create_durable_parents(path.parent)
+   118	    staged = Path(tempfile.mkdtemp(prefix=f".{path.name}-", dir=path.parent))
+   119	    try:
+   120	        yield staged
+   121	        for directory, _, filenames in os.walk(staged, topdown=False):
+   122	            for filename in filenames:
+   123	                with file_path(Path(directory), filename).open("rb") as stream:
+   124	                    os.fsync(stream.fileno())
+   125	            sync_directory(Path(directory))
+   126	        _rename_new(staged, path)
+   127	        sync_directory(path.parent)
+   128	    finally:
+   129	        if staged.exists():
+   130	            shutil.rmtree(staged)
+     1	import hashlib
+     2	import json
+     3	from concurrent.futures import ThreadPoolExecutor
+     4	from pathlib import Path
+     5	from threading import Barrier
+     6	
+     7	import pyarrow as pa
+     8	import pyarrow.parquet as pq
+     9	import pytest
+    10	from local_ai_worker.data import prepare, verify
+    11	from tokenizers import Tokenizer
+    12	
+    13	
+    14	def ignore(_event: dict) -> None:
+    15	    pass
+    16	
+    17	
+    18	def spec(*paths: str, **changes) -> dict:
+    19	    return {
+    20	        "sources": list(paths),
+    21	        "output": "datasets/example",
+    22	        "vocab_size": 280,
+    23	        "block_size": 8,
+    24	        "validation_fraction": 0.25,
+    25	        "seed": 871,
+    26	        **changes,
+    27	    }
+    28	
+    29	
+    30	def packed_documents(dataset: Path, split: str, manifest: dict) -> list[str]:
+    31	    tokenizer = Tokenizer.from_file(str(dataset / "tokenizer.json"))
+    32	    blocks = pq.read_table(dataset / f"{split}.parquet")["input_ids"].to_pylist()
+    33	    tokens = []
+    34	    for row, block in enumerate(blocks):
+    35	        assert len(block) == manifest["block_size"] + 1
+    36	        if row:
+    37	            assert tokens[-1] == block[0]
+    38	        tokens.extend(block[int(row > 0) :])
+    39	    documents = []
+    40	    document = None
+    41	    for token in tokens:
+    42	        if token == manifest["bos_token_id"]:
+    43	            assert document is None
+    44	            document = []
+    45	        elif token == manifest["eos_token_id"]:
+    46	            assert document is not None
+    47	            documents.append(tokenizer.decode(document))
+    48	            document = None
+    49	        elif token == manifest["pad_token_id"]:
+    50	            assert document is None
+    51	        else:
+    52	            assert document is not None
+    53	            document.append(token)
+    54	    assert document is None
+    55	    return documents
+    56	
+    57	
+    58	def test_stream_formats_split_pack_and_reproduce(tmp_path):
+    59	    (tmp_path / "one.jsonl").write_text(
+    60	        '{"content":" café "}\n\n{"content":"an example"}\n{"content":"x"}\n',
+    61	        encoding="utf-8",
+    62	    )
+    63	    (tmp_path / "two.CSV").write_text(
+    64	        'id,content\r\n1,"first line\r\nsecond line"\r\n2,cafe\u0301\r\n',
+    65	        encoding="utf-8",
+    66	    )
+    67	    (tmp_path / "three.txt").write_text("literal <pad>\nan example\n", encoding="utf-8")
+    68	    pq.write_table(
+    69	        pa.table({"id": [1, 2], "content": ["こんにちは", "catalog entry"]}),
+    70	        tmp_path / "four.parquet",
+    71	        row_group_size=1,
+    72	    )
+    73	    options = spec(
+    74	        "one.jsonl", "two.CSV", "three.txt", "four.parquet", text_column="content", min_chars=2
+    75	    )
+    76	    events = []
+    77	    initial = prepare(tmp_path, options, events.append)
+    78	    result = prepare(tmp_path, {**options, "output": "datasets/repeat"}, ignore)
+    79	    assert initial["manifest"] == result["manifest"]
+    80	    first = tmp_path / initial["dataset"]
+    81	    second = tmp_path / result["dataset"]
+    82	    assert sorted(file.name for file in first.iterdir()) == sorted(
+    83	        ["manifest.json", "tokenizer.json", "train.parquet", "validation.parquet"]
+    84	    )
+    85	    for file in first.iterdir():
+    86	        assert file.read_bytes() == (second / file.name).read_bytes()
+    87	    manifest = initial["manifest"]
+    88	    assert manifest["counts"] == {"seen": 9, "filtered": 1, "duplicates": 2, "retained": 6}
+    89	    assert [source["records"] for source in manifest["sources"]] == [3, 2, 2, 2]
+    90	    assert manifest["splits"]["train"]["documents"] == 4
+    91	    assert manifest["splits"]["validation"]["documents"] == 2
+    92	    assert {"ingest", "tokenizer", "pack"} == {event["phase"] for event in events}
+    93	    assert verify(tmp_path, {"dataset": initial["dataset"]}, ignore) == initial
+    94	
+    95	    corpus = [
+    96	        "café",
+    97	        "an example",
+    98	        "first line\nsecond line",
+    99	        "literal <pad>",
+   100	        "こんにちは",
+   101	        "catalog entry",
+   102	    ]
+   103	    ranked = sorted(
+   104	        corpus,
+   105	        key=lambda text: hashlib.sha256(
+   106	            options["seed"].to_bytes(8, "big") + hashlib.sha256(text.encode()).digest()
+   107	        ).digest(),
+   108	    )
+   109	    validation = set(ranked[:2])
+   110	    assert packed_documents(first, "validation", manifest) == [
+   111	        text for text in corpus if text in validation
+   112	    ]
+   113	    assert packed_documents(first, "train", manifest) == [
+   114	        text for text in corpus if text not in validation
+   115	    ]
+   116	
+   117	
+   118	def test_reuse_tokenizer_and_allow_empty_validation(tmp_path):
+   119	    (tmp_path / "old.txt").write_text("initial text\nmore material\n", encoding="utf-8")
+   120	    (tmp_path / "new.txt").write_text("domain text\n", encoding="utf-8")
+   121	    initial = prepare(tmp_path, spec("old.txt"), ignore)
+   122	    supplied = Path(initial["dataset"]) / "tokenizer.json"
+   123	    result = prepare(
+   124	        tmp_path,
+   125	        spec(
+   126	            "new.txt",
+   127	            tokenizer=str(supplied),
+   128	            output="datasets/new",
+   129	            validation_fraction=0,
+   130	            block_size=1,
+   131	        ),
+   132	        ignore,
+   133	    )
+   134	    output = tmp_path / result["dataset"]
+   135	    assert (output / "tokenizer.json").read_bytes() == (tmp_path / supplied).read_bytes()
+   136	    assert result["manifest"]["splits"]["validation"] == {
+   137	        "documents": 0,
+   138	        "rows": 0,
+   139	        "target_tokens": 0,
+   140	    }
+   141	    assert packed_documents(output, "train", result["manifest"]) == ["domain text"]
+   142	    assert verify(tmp_path, {"dataset": result["dataset"]}, ignore) == result
+   143	
+   144	
+   145	@pytest.mark.parametrize(
+   146	    ("filename", "contents", "message"),
+   147	    [
+   148	        ("bad.jsonl", b'{"title":"missing text"}\n', "must include"),
+   149	        ("bad.jsonl", b'{"text":17}\n', "must be a string"),
+   150	        ("bad.csv", b'text,other\n"unclosed\n', "unexpected end of data"),
+   151	        ("bad.csv", b"text,text\nvalue,other", "exactly one"),
+   152	        ("bad.txt", b"a" * ((1 << 20) + 1), "record limit"),
+   153	        ("bad.txt", b"\xff\n", "can't decode"),
+   154	        ("bad.xml", b"<xml/>", "unsupported dataset format"),
+   155	    ],
+   156	)
+   157	def test_malformed_inputs_leave_no_published_or_staged_dataset(
+   158	    tmp_path, filename, contents, message
+   159	):
+   160	    (tmp_path / filename).write_bytes(contents)
+   161	    with pytest.raises(ValueError, match=message):
+   162	        prepare(tmp_path, spec(filename), ignore)
+   163	    assert not list((tmp_path / "datasets").iterdir())
+   164	
+   165	
+   166	def test_filtered_corpus_and_parquet_type(tmp_path):
+   167	    (tmp_path / "empty.txt").write_text(" \n\x00\n", encoding="utf-8")
+   168	    with pytest.raises(ValueError, match="no documents"):
+   169	        prepare(tmp_path, spec("empty.txt"), ignore)
+   170	    pq.write_table(pa.table({"text": [1, 2]}), tmp_path / "number.parquet")
+   171	    with pytest.raises(ValueError, match="must contain strings"):
+   172	        prepare(tmp_path, spec("number.parquet"), ignore)
+   173	    (tmp_path / "single.txt").write_text("same\nsame\n", encoding="utf-8")
+   174	    with pytest.raises(ValueError, match="two distinct"):
+   175	        prepare(tmp_path, spec("single.txt"), ignore)
+   176	
+   177	
+   178	def test_traversal_symlinks_and_no_overwrite(tmp_path):
+   179	    workspace = tmp_path / "project"
+   180	    workspace.mkdir()
+   181	    (workspace / "source.txt").write_text("apple\npear\n", encoding="utf-8")
+   182	    (tmp_path / "external.txt").write_text("external\n", encoding="utf-8")
+   183	    (workspace / "link.txt").symlink_to(tmp_path / "external.txt")
+   184	    (workspace / "link").symlink_to(tmp_path, target_is_directory=True)
+   185	    with pytest.raises(ValueError, match="traversal"):
+   186	        prepare(workspace, spec("../external.txt"), ignore)
+   187	    with pytest.raises(ValueError, match="symbolic links"):
+   188	        prepare(workspace, spec("link.txt"), ignore)
+   189	    with pytest.raises(ValueError, match="symbolic links"):
+   190	        prepare(workspace, spec("source.txt", output="link/escape"), ignore)
+   191	    original = prepare(workspace, spec("source.txt"), ignore)
+   192	    with pytest.raises(FileExistsError):
+   193	        prepare(workspace, spec("source.txt", seed=10), ignore)
+   194	    assert verify(workspace, {"dataset": original["dataset"]}, ignore) == original
+   195	    assert not (tmp_path / "escape").exists()
+   196	
+   197	
+   198	def test_concurrent_prepare_publishes_once(tmp_path):
+   199	    (tmp_path / "source.txt").write_text("apple\npear\n", encoding="utf-8")
+   200	    barrier = Barrier(2)
+   201	
+   202	    def operation(seed: int) -> dict | None:
+   203	        def progress(event: dict) -> None:
+   204	            if event.get("split") == "validation":
+   205	                barrier.wait(timeout=10)
+   206	
+   207	        try:
+   208	            return prepare(tmp_path, spec("source.txt", seed=seed), progress)
+   209	        except FileExistsError:
+   210	            return None
+   211	
+   212	    with ThreadPoolExecutor(max_workers=2) as workers:
+   213	        results = list(workers.map(operation, (7, 8)))
+   214	    (winner,) = [result for result in results if result is not None]
+   215	    assert verify(tmp_path, {"dataset": winner["dataset"]}, ignore) == winner
+   216	    assert list((tmp_path / "datasets").iterdir()) == [tmp_path / winner["dataset"]]
+   217	
+   218	
+   219	def test_artifact_checksum_and_semantic_verification(tmp_path):
+   220	    (tmp_path / "source.txt").write_text(
+   221	        "a lengthy document\nanother long document\n", encoding="utf-8"
+   222	    )
+   223	    result = prepare(tmp_path, spec("source.txt", block_size=2), ignore)
+   224	    directory = tmp_path / result["dataset"]
+   225	    packed = directory / "train.parquet"
+   226	    table = pq.read_table(packed)
+   227	    rows = table["input_ids"].to_pylist()
+   228	    manifest = result["manifest"]
+   229	    rows[1][0] = manifest["vocab_size"]
+   230	    pq.write_table(
+   231	        pa.Table.from_arrays([pa.array(rows, type=table.schema[0].type)], schema=table.schema),
+   232	        packed,
+   233	    )
+   234	    with pytest.raises(ValueError, match="integrity check failed"):
+   235	        verify(tmp_path, {"dataset": result["dataset"]}, ignore)
+   236	
+   237	    raw = packed.read_bytes()
+   238	    manifest["files"]["train.parquet"] = {
+   239	        "bytes": len(raw),
+   240	        "sha256": hashlib.sha256(raw).hexdigest(),
+   241	    }
+   242	    manifest.pop("id")
+   243	    manifest["id"] = hashlib.sha256(
+   244	        json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+   245	    ).hexdigest()
+   246	    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+   247	    with pytest.raises(ValueError, match="packed token out of range"):
+   248	        verify(tmp_path, {"dataset": result["dataset"]}, ignore)
+   249	
+   250	
+   251	@pytest.mark.parametrize("vocab_size", [16, 260])
+   252	def test_vocabulary_respects_requested_limit(tmp_path, vocab_size):
+   253	    (tmp_path / "vocab.txt").write_text(
+   254	        "many French words: café, répare, garçon\n한국어 그리고 English\n",
+   255	        encoding="utf-8",
+   256	    )
+   257	    result = prepare(tmp_path, spec("vocab.txt", vocab_size=vocab_size), ignore)
+   258	    assert 4 < result["manifest"]["vocab_size"] <= vocab_size
+   259	    assert verify(tmp_path, {"dataset": result["dataset"]}, ignore) == result
+     1	# Prepared datasets
+     2	
+     3	The worker operations `prepare_dataset` and `verify_dataset` use project-relative paths. Preparation requires a new output directory and publishes it atomically on the same filesystem. An existing artifact is left intact.
+     4	
+     5	```json
+     6	{
+     7	  "sources": ["inputs/training.jsonl", "inputs/notes.txt"],
+     8	  "output": "datasets/domain",
+     9	  "vocab_size": 1024,
+    10	  "block_size": 128,
+    11	  "validation_fraction": 0.1,
+    12	  "seed": 11,
+    13	  "text_column": "text",
+    14	  "min_chars": 1
+    15	}
+    16	```
+    17	
+    18	Only `sources` and `output` are required. The defaults are a vocabulary target of 4096, 128 input positions, a 0.1 validation fraction, seed 0, column `text`, and minimum document length of one Unicode code point. The optional `tokenizer` path reuses a tokenizer from a prepared dataset or model. It preserves the supplied tokenizer bytes and uses its vocabulary size. The tokenizer must have contiguous IDs and distinct `<pad>`, `<bos>`, `<eos>`, and `<unk>` tokens.
+    19	
+    20	## Ingestion and tokenizer
+    21	
+    22	- `.jsonl` uses one object per nonblank line, with a string in the selected field.
+    23	- `.csv` uses a header and supports quoted multiline records and LF or CRLF line endings.
+    24	- `.txt` uses one document per line.
+    25	- `.parquet` reads the selected string column in Arrow batches.
+    26	
+    27	Text inputs are UTF-8. Preparation normalizes line endings and Unicode NFC, removes NUL characters and trims outer whitespace. It filters short documents and keeps the first copy of each cleaned document, identified by SHA-256. A temporary disk-backed database stores the cleaned text and deduplication index. The worker removes it before publication.
+    28	
+    29	The seed and cleaned text digest determine the validation rank. The lowest ranks become validation documents. A nonzero fraction uses the nearest whole document count, bounded to leave at least one document in each split. Zero creates an empty validation file. The original stream order within each split is preserved.
+    30	
+    31	A new byte-level BPE tokenizer learns from the first 10,000 training documents or 8 MiB of training text, whichever limit is reached first. Tokenizer vocabulary targets range from 16 to 100,000. Starting at 260, the vocabulary reserves all 256 byte values and the four reserved tokens. Smaller vocabularies can emit unknown IDs for bytes outside the training alphabet. The manifest records the actual vocabulary size.
+    32	
+    33	Sources must be regular files under the project directory. A request may contain up to 256 sources, with a 768 KiB aggregate JSON filename budget. Text records may be up to 1 MiB. Parquet row groups may declare up to 256 MiB of uncompressed data. Tokenizer files may be up to 128 MiB.
+    34	
+    35	## Artifact layout and integrity
+    36	
+    37	Each output contains `tokenizer.json`, `manifest.json`, `train.parquet`, and `validation.parquet`. Each Parquet file has one non-null `input_ids` column of fixed-size lists of 32-bit token IDs.
+    38	
+    39	Within each split, a BOS and EOS delimit each document. Packed rows have `block_size + 1` IDs with a stride of `block_size`. Use the first `block_size` IDs for input and the last `block_size` IDs for next-token targets. Only the final row can have right padding. Exclude padding IDs from the loss. Blocks never span the training and validation splits.
+    40	
+    41	Manifest version 1 records source filenames, byte counts and SHA-256 checksums, settings, cleaning counts, per-split document, row and target counts, reserved token IDs, and every artifact's byte count and checksum. Its ID is the SHA-256 of the sorted, compact JSON manifest without the ID itself. Deterministic artifacts are expected with the same configuration, ordered inputs and dependency versions.
+    42	
+    43	`verify_dataset` takes `{"dataset":"datasets/domain"}`. It checks the manifest fingerprint and file hashes, then checks the tokenizer vocabulary and streams both splits to check schema, row counts, token ranges, padding and overlap. Both worker operations return the project-relative dataset path and the complete manifest.
+    44	
+    45	## Local measurement
+    46	
+    47	On one Ubuntu 24.04 x86-64 VM with four CPUs available to the process, Python 3.12.3, PyArrow 24.0.0 and Tokenizers 0.23.3, the fixture below prepared 50,000 documents and 4,759,850 source bytes in 1.82 seconds. Process CPU time was 99.6% of elapsed time and peak process RSS was 98.7 MiB. Verifying the result took 0.036 seconds. This is one run on a synthetic corpus.
+    48	
+    49	```bash
+    50	RAYON_NUM_THREADS=4 uv run --locked python - <<'PY'
+    51	import resource
+    52	import tempfile
+    53	import time
+    54	from pathlib import Path
+    55	
+    56	from local_ai_worker.data import prepare, verify
+    57	
+    58	with tempfile.TemporaryDirectory() as temporary:
+    59	    root = Path(temporary)
+    60	    source = root / "corpus.txt"
+    61	    with source.open("w", encoding="utf-8") as output:
+    62	        for index in range(50_000):
+    63	            output.write(
+    64	                f"Document {index:06} covers local CPU model training, café and Arabic مرحبا. "
+    65	                f"Sample group {index % 137}.\n"
+    66	            )
+    67	    options = {
+    68	        "sources": ["corpus.txt"], "output": "dataset", "vocab_size": 1024,
+    69	        "block_size": 128, "validation_fraction": 0.1, "seed": 11,
+    70	    }
+    71	    start, cpu = time.perf_counter(), time.process_time()
+    72	    prepared = prepare(root, options, lambda _: None)
+    73	    elapsed = time.perf_counter() - start
+    74	    print("prepare_seconds", elapsed)
+    75	    print("mib_per_second", source.stat().st_size / 2**20 / elapsed)
+    76	    print("process_cpu_fraction", (time.process_time() - cpu) / elapsed)
+    77	    print("peak_rss_mib", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
+    78	    start = time.perf_counter()
+    79	    checked = verify(root, {"dataset": "dataset"}, lambda _: None)
+    80	    print("verify_seconds", time.perf_counter() - start)
+    81	    assert prepared == checked
+    82	PY
+    83	```
+
+exit_code=0
+end_utc=2026-12-03T17:41:31Z

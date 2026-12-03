@@ -1,0 +1,27 @@
+$ bash audit/evidence/rust/prepare_two_vm.sh local-ai-independent-audit8 /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh 26431
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:24:53Z
++ boxd machine exec local-ai-independent-audit8 -- 'umask 077 && mkdir '\''/home/boxd/independent-audit/rust-ssh'\'''
++ ssh-keygen -q -t ed25519 -f /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/client -N ''
++ boxd machine cp /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/client.pub local-ai-independent-audit8:/home/boxd/independent-audit/rust-ssh/client.pub
+copied /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/client.pub → local-ai-independent-audit8:/home/boxd/independent-audit/rust-ssh/client.pub (94 bytes, mode 644)
++ boxd machine cp /home/boxd/local_ai/audit/evidence/rust/remote_sshd.sh local-ai-independent-audit8:/home/boxd/independent-audit/rust-ssh/remote_sshd.sh
+copied /home/boxd/local_ai/audit/evidence/rust/remote_sshd.sh → local-ai-independent-audit8:/home/boxd/independent-audit/rust-ssh/remote_sshd.sh (1330 bytes, mode 644)
++ boxd machine exec local-ai-independent-audit8 -- 'bash '\''/home/boxd/independent-audit/rust-ssh/remote_sshd.sh'\'' '\''10.122.108.255'\'' '\''26431'\'''
+Peer: 10.122.76.99
+Port: 26431
+Interface: eth0
+256 SHA256:jpiFxWBId8j2qhFjxTrJM1FmCb0dz7o7tlSEwWik7Gw boxd@local-ai-independent-audit8 (ED25519)
++ boxd machine cp local-ai-independent-audit8:/home/boxd/independent-audit/rust-ssh/host.pub /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/host.pub
+copied local-ai-independent-audit8:/home/boxd/independent-audit/rust-ssh/host.pub → /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/host.pub (114 bytes)
++ boxd machine cp local-ai-independent-audit8:/home/boxd/independent-audit/rust-ssh/network /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/network
+copied local-ai-independent-audit8:/home/boxd/independent-audit/rust-ssh/network → /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/network (18 bytes)
++ read -r peer device
+++ cut -d ' ' -f1,2 /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/host.pub
++ printf '[%s]:%s %s\n' 10.122.76.99 26431 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBPI9ypbeiNd99GJRFdwlsUPSI1O9VCKdxg+2ohrnsTe'
++ ssh -p 26431 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o BatchMode=yes -i /home/boxd/.cache/local-ai-independent-audit/rust-scratch/ssh/client boxd@10.122.76.99 'uname -m && nproc'
+x86_64
+8
+
+exit_code=0
+end_utc=2026-12-03T18:24:53Z

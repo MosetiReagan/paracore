@@ -1,0 +1,1561 @@
+$ bash -c nl\ -ba\ crates/local-ai/src/distributed.rs\ \&\&\ nl\ -ba\ crates/local-ai/tests/worker_lifecycle.rs\ \&\&\ nl\ -ba\ tests/e2e/verify_distributed.py
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:40:44Z
+     1	use crate::{
+     2	    hardware,
+     3	    worker::{self, CancellationToken, Cancelled, Operation, Request, WorkerConfig},
+     4	};
+     5	use anyhow::{Context, Result, anyhow, bail, ensure};
+     6	use serde::{Deserialize, Serialize};
+     7	use serde_json::{Value, json};
+     8	use std::{
+     9	    collections::HashMap,
+    10	    fs::File,
+    11	    io::{self, BufRead, Read, Write},
+    12	    net::IpAddr,
+    13	    path::{Path, PathBuf},
+    14	    process::Stdio,
+    15	    time::Duration,
+    16	};
+    17	use tokio::{
+    18	    io::{AsyncReadExt, AsyncWrite, AsyncWriteExt},
+    19	    process::{Child, Command},
+    20	    sync::{mpsc, oneshot, watch},
+    21	    task::JoinSet,
+    22	    time::{Instant, timeout, timeout_at},
+    23	};
+    24	use tokio_util::task::AbortOnDropHandle;
+    25	
+    26	const MAX_WORKERS: usize = 64;
+    27	const PROFILE_TIMEOUT: Duration = Duration::from_secs(30);
+    28	const LEASE_CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
+    29	const LEASE_VERSION: u32 = 2;
+    30	const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
+    31	const LEASE_TTL: Duration = Duration::from_secs(20);
+    32	const HEARTBEAT_FRAME_LIMIT: usize = 128;
+    33	const EVENT_QUEUE_CAPACITY: usize = 32;
+    34	const RANK_FIELDS: [&str; 6] = [
+    35	    "rank",
+    36	    "world_size",
+    37	    "master_addr",
+    38	    "master_port",
+    39	    "timeout_seconds",
+    40	    "interface",
+    41	];
+    42	
+    43	#[derive(Debug, Deserialize)]
+    44	#[serde(deny_unknown_fields)]
+    45	pub struct Config {
+    46	    version: u32,
+    47	    master_addr: String,
+    48	    master_port: u16,
+    49	    #[serde(default = "default_timeout")]
+    50	    timeout_seconds: u16,
+    51	    spec: Value,
+    52	    workers: Vec<Worker>,
+    53	}
+    54	
+    55	#[derive(Clone, Debug, Deserialize)]
+    56	struct Worker {
+    57	    workspace: PathBuf,
+    58	    #[serde(default)]
+    59	    python: Option<PathBuf>,
+    60	    threads: usize,
+    61	    #[serde(default)]
+    62	    memory_limit_bytes: Option<u64>,
+    63	    #[serde(default)]
+    64	    interface: Option<String>,
+    65	    #[serde(flatten)]
+    66	    transport: Transport,
+    67	}
+    68	
+    69	#[derive(Clone, Debug, Deserialize)]
+    70	#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+    71	enum Transport {
+    72	    Local {},
+    73	    Ssh {
+    74	        user: String,
+    75	        host: String,
+    76	        #[serde(default = "ssh_port")]
+    77	        port: u16,
+    78	        identity_file: PathBuf,
+    79	        known_hosts: PathBuf,
+    80	        #[serde(default)]
+    81	        executable: Option<PathBuf>,
+    82	    },
+    83	}
+    84	
+    85	#[derive(Debug, Serialize, Deserialize)]
+    86	struct Capacity {
+    87	    architecture: String,
+    88	    effective_threads: usize,
+    89	    memory_available_bytes: u64,
+    90	}
+    91	
+    92	#[derive(Debug, Serialize, Deserialize)]
+    93	#[serde(deny_unknown_fields)]
+    94	struct Lease {
+    95	    version: u32,
+    96	    workspace: PathBuf,
+    97	    python: PathBuf,
+    98	    threads: usize,
+    99	    memory_limit_bytes: Option<u64>,
+   100	    spec: Value,
+   101	}
+   102	
+   103	#[derive(Deserialize, Serialize)]
+   104	#[serde(deny_unknown_fields)]
+   105	struct Heartbeat {
+   106	    version: u32,
+   107	    #[serde(rename = "type")]
+   108	    kind: HeartbeatKind,
+   109	}
+   110	
+   111	#[derive(Deserialize, Serialize)]
+   112	#[serde(rename_all = "snake_case")]
+   113	enum HeartbeatKind {
+   114	    Heartbeat,
+   115	}
+   116	
+   117	#[derive(Clone)]
+   118	enum LeaseStatus {
+   119	    Renewed(Instant),
+   120	    Revoked(String),
+   121	}
+   122	
+   123	fn default_timeout() -> u16 {
+   124	    60
+   125	}
+   126	
+   127	fn ssh_port() -> u16 {
+   128	    22
+   129	}
+   130	
+   131	impl Config {
+   132	    pub fn load(path: &Path) -> Result<Self> {
+   133	        let mut raw = Vec::new();
+   134	        File::open(path)
+   135	            .with_context(|| format!("open distributed configuration {}", path.display()))?
+   136	            .take((worker::MAX_MESSAGE_BYTES + 1) as u64)
+   137	            .read_to_end(&mut raw)?;
+   138	        ensure!(
+   139	            raw.len() <= worker::MAX_MESSAGE_BYTES,
+   140	            "distributed configuration is too large"
+   141	        );
+   142	        let config: Self =
+   143	            serde_json::from_slice(&raw).context("decode distributed configuration")?;
+   144	        config.validate()?;
+   145	        Ok(config)
+   146	    }
+   147	
+   148	    fn validate(&self) -> Result<()> {
+   149	        ensure!(
+   150	            self.version == worker::VERSION,
+   151	            "unsupported distributed configuration version"
+   152	        );
+   153	        ensure!(
+   154	            (2..=MAX_WORKERS).contains(&self.workers.len()),
+   155	            "distributed training requires 2 through {MAX_WORKERS} workers"
+   156	        );
+   157	        validate_host(&self.master_addr).context("invalid Gloo master_addr")?;
+   158	        ensure!(
+   159	            self.master_port >= 1024,
+   160	            "master_port must be at least 1024"
+   161	        );
+   162	        ensure!(
+   163	            (10..=600).contains(&self.timeout_seconds),
+   164	            "timeout_seconds must be between 10 and 600"
+   165	        );
+   166	        let spec = self
+   167	            .spec
+   168	            .as_object()
+   169	            .context("distributed training spec must be an object")?;
+   170	        for field in RANK_FIELDS {
+   171	            ensure!(
+   172	                !spec.contains_key(field),
+   173	                "distributed training spec must omit coordinator field {field}"
+   174	            );
+   175	        }
+   176	
+   177	        for (rank, worker) in self.workers.iter().enumerate() {
+   178	            worker
+   179	                .validate()
+   180	                .with_context(|| format!("invalid worker {rank}"))?;
+   181	        }
+   182	        let rank0_host = self.workers[0].node_key();
+   183	        let spans_hosts = self
+   184	            .workers
+   185	            .iter()
+   186	            .any(|worker| worker.node_key() != rank0_host);
+   187	        ensure!(
+   188	            !spans_hosts || !is_loopback(&self.master_addr),
+   189	            "workers on different hosts need a reachable master_addr on rank 0"
+   190	        );
+   191	        Ok(())
+   192	    }
+   193	
+   194	    fn lease(&self, rank: usize) -> Lease {
+   195	        let worker = &self.workers[rank];
+   196	        let mut spec = self.spec.clone();
+   197	        spec["rank"] = json!(rank);
+   198	        spec["world_size"] = json!(self.workers.len());
+   199	        spec["master_addr"] = json!(self.master_addr);
+   200	        spec["master_port"] = json!(self.master_port);
+   201	        spec["timeout_seconds"] = json!(self.timeout_seconds);
+   202	        if let Some(interface) = &worker.interface {
+   203	            spec["interface"] = json!(interface);
+   204	        }
+   205	        let python = worker.python.clone().unwrap_or_else(|| {
+   206	            std::env::var_os("LOCAL_AI_PYTHON")
+   207	                .map_or_else(|| PathBuf::from("python3"), PathBuf::from)
+   208	        });
+   209	        Lease {
+   210	            version: LEASE_VERSION,
+   211	            workspace: worker.workspace.clone(),
+   212	            python,
+   213	            threads: worker.threads,
+   214	            memory_limit_bytes: worker.memory_limit_bytes,
+   215	            spec,
+   216	        }
+   217	    }
+   218	}
+   219	
+   220	impl Worker {
+   221	    fn validate(&self) -> Result<()> {
+   222	        ensure!(
+   223	            !self.workspace.as_os_str().is_empty(),
+   224	            "workspace must not be empty"
+   225	        );
+   226	        ensure!(self.threads > 0, "threads must be positive");
+   227	        ensure!(
+   228	            self.memory_limit_bytes != Some(0),
+   229	            "memory_limit_bytes must be positive"
+   230	        );
+   231	        if let Some(interface) = &self.interface {
+   232	            ensure!(
+   233	                (1..=15).contains(&interface.len())
+   234	                    && interface
+   235	                        .bytes()
+   236	                        .all(|byte| byte.is_ascii_alphanumeric() || b"_.:-".contains(&byte)),
+   237	                "invalid Gloo interface name"
+   238	            );
+   239	        }
+   240	        if let Transport::Ssh {
+   241	            user,
+   242	            host,
+   243	            port,
+   244	            identity_file,
+   245	            known_hosts,
+   246	            executable,
+   247	        } = &self.transport
+   248	        {
+   249	            validate_host(host)?;
+   250	            ensure!(
+   251	                (1..=64).contains(&user.len())
+   252	                    && !user.starts_with('-')
+   253	                    && user
+   254	                        .bytes()
+   255	                        .all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte)),
+   256	                "invalid SSH user"
+   257	            );
+   258	            ensure!(*port > 0, "invalid SSH port");
+   259	            ensure!(
+   260	                self.workspace.is_absolute(),
+   261	                "remote workspace must be absolute"
+   262	            );
+   263	            ensure!(
+   264	                self.python.as_ref().is_some_and(|path| path.is_absolute()),
+   265	                "remote python executable must be absolute"
+   266	            );
+   267	            verify_ssh_file(identity_file, "identity_file")?;
+   268	            verify_ssh_file(known_hosts, "known_hosts")?;
+   269	            if let Some(path) = executable {
+   270	                ensure!(
+   271	                    path.is_absolute()
+   272	                        && path
+   273	                            .to_str()
+   274	                            .is_some_and(|name| !name.chars().any(char::is_control)),
+   275	                    "SSH executable must be an absolute remote path"
+   276	                );
+   277	            }
+   278	        }
+   279	        Ok(())
+   280	    }
+   281	
+   282	    fn node_key(&self) -> String {
+   283	        match &self.transport {
+   284	            Transport::Local {} => "local".to_owned(),
+   285	            Transport::Ssh { host, .. } if is_loopback(host) => "local".to_owned(),
+   286	            Transport::Ssh { host, .. } => match host.parse::<IpAddr>() {
+   287	                Ok(address) => format!("ip:{address}"),
+   288	                Err(_) => format!("dns:{}", host.trim_end_matches('.').to_ascii_lowercase()),
+   289	            },
+   290	        }
+   291	    }
+   292	}
+   293	
+   294	fn validate_host(host: &str) -> Result<()> {
+   295	    if let Ok(ip) = host.parse::<IpAddr>() {
+   296	        ensure!(
+   297	            !ip.is_unspecified() && !ip.is_multicast(),
+   298	            "host must identify a unicast address"
+   299	        );
+   300	        return Ok(());
+   301	    }
+   302	    ensure!(
+   303	        (1..=253).contains(&host.len())
+   304	            && host.trim_end_matches('.').split('.').all(|label| {
+   305	                (1..=63).contains(&label.len())
+   306	                    && !label.starts_with('-')
+   307	                    && !label.ends_with('-')
+   308	                    && label
+   309	                        .bytes()
+   310	                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+   311	            }),
+   312	        "invalid IP address or DNS hostname"
+   313	    );
+   314	    Ok(())
+   315	}
+   316	
+   317	fn is_loopback(host: &str) -> bool {
+   318	    host.trim_end_matches('.').eq_ignore_ascii_case("localhost")
+   319	        || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+   320	}
+   321	
+   322	fn verify_ssh_file(path: &Path, field: &str) -> Result<()> {
+   323	    ensure!(
+   324	        path.is_absolute()
+   325	            && path.to_str().is_some_and(|name| {
+   326	                !name
+   327	                    .chars()
+   328	                    .any(|char| char.is_control() || "{}\"'\\%$".contains(char))
+   329	            })
+   330	            && path.is_file(),
+   331	        "{field} must be an existing absolute file without SSH expansion characters"
+   332	    );
+   333	    Ok(())
+   334	}
+   335	
+   336	impl Transport {
+   337	    fn ssh_command(&self, subcommand: &str) -> Option<Command> {
+   338	        let Self::Ssh {
+   339	            user,
+   340	            host,
+   341	            port,
+   342	            identity_file,
+   343	            known_hosts,
+   344	            executable,
+   345	        } = self
+   346	        else {
+   347	            return None;
+   348	        };
+   349	        let program = executable
+   350	            .as_ref()
+   351	            .map(|path| format!("'{}'", path.to_string_lossy().replace('\'', "'\\''")))
+   352	            .unwrap_or_else(|| "local-ai".to_owned());
+   353	        let mut command = Command::new("ssh");
+   354	        command
+   355	            .args([
+   356	                "-F",
+   357	                "/dev/null",
+   358	                "-T",
+   359	                "-o",
+   360	                "BatchMode=yes",
+   361	                "-o",
+   362	                "PreferredAuthentications=publickey",
+   363	                "-o",
+   364	                "PasswordAuthentication=no",
+   365	                "-o",
+   366	                "KbdInteractiveAuthentication=no",
+   367	                "-o",
+   368	                "StrictHostKeyChecking=yes",
+   369	                "-o",
+   370	                "UpdateHostKeys=no",
+   371	                "-o",
+   372	                "GlobalKnownHostsFile=/dev/null",
+   373	                "-o",
+   374	                "IdentitiesOnly=yes",
+   375	                "-o",
+   376	                "IdentityAgent=none",
+   377	                "-o",
+   378	                "ClearAllForwardings=yes",
+   379	                "-o",
+   380	                "ForwardAgent=no",
+   381	                "-o",
+   382	                "ForwardX11=no",
+   383	                "-o",
+   384	                "ConnectTimeout=10",
+   385	                "-o",
+   386	                "ServerAliveInterval=5",
+   387	                "-o",
+   388	                "ServerAliveCountMax=2",
+   389	            ])
+   390	            .arg("-o")
+   391	            .arg(format!("UserKnownHostsFile=\"{}\"", known_hosts.display()))
+   392	            .arg("-i")
+   393	            .arg(identity_file)
+   394	            .arg("-p")
+   395	            .arg(port.to_string())
+   396	            .arg("-l")
+   397	            .arg(user)
+   398	            .arg("--")
+   399	            .arg(host)
+   400	            .arg(format!("{program} {subcommand}"))
+   401	            .stdout(Stdio::piped())
+   402	            .stderr(Stdio::piped())
+   403	            .kill_on_drop(true);
+   404	        Some(command)
+   405	    }
+   406	}
+   407	
+   408	impl Lease {
+   409	    async fn execute(
+   410	        self,
+   411	        cancellation: CancellationToken,
+   412	        on_progress: impl FnMut(Value),
+   413	    ) -> Result<Value> {
+   414	        worker::run(
+   415	            &WorkerConfig {
+   416	                python: self.python,
+   417	                memory_limit_bytes: self.memory_limit_bytes,
+   418	            },
+   419	            Request {
+   420	                operation: Operation::TrainDistributedRank,
+   421	                workspace: self.workspace,
+   422	                threads: self.threads,
+   423	                spec: self.spec,
+   424	            },
+   425	            cancellation,
+   426	            on_progress,
+   427	        )
+   428	        .await
+   429	    }
+   430	}
+   431	
+   432	async fn discover(worker: &Worker, cancellation: &CancellationToken) -> Result<Capacity> {
+   433	    if let Some(mut command) = worker.transport.ssh_command("hardware") {
+   434	        let mut child = command
+   435	            .stdin(Stdio::null())
+   436	            .spawn()
+   437	            .context("launch SSH registration")?;
+   438	        let stderr = child.stderr.take().context("SSH stderr unavailable")?;
+   439	        let mut diagnostics =
+   440	            AbortOnDropHandle::new(tokio::spawn(worker::drain_diagnostics(stderr)));
+   441	        let result = tokio::select! {
+   442	            biased;
+   443	            _ = cancellation.cancelled() => Err(Cancelled.into()),
+   444	            result = timeout(PROFILE_TIMEOUT, async {
+   445	                let mut raw = Vec::new();
+   446	                child.stdout.take().context("SSH stdout unavailable")?
+   447	                    .take((worker::MAX_MESSAGE_BYTES + 1) as u64).read_to_end(&mut raw).await?;
+   448	                ensure!(raw.len() <= worker::MAX_MESSAGE_BYTES, "SSH registration output is too large");
+   449	                ensure!(child.wait().await?.success(), "SSH registration failed");
+   450	                serde_json::from_slice(&raw).context("decode remote hardware profile")
+   451	            }) => result.context("SSH registration timed out").and_then(|result| result),
+   452	        };
+   453	        if result.is_err() && child.id().is_some() {
+   454	            let _ = child.kill().await;
+   455	        }
+   456	        add_diagnostics(result, &mut diagnostics).await
+   457	    } else {
+   458	        let profile = hardware::profile()?;
+   459	        Ok(Capacity {
+   460	            architecture: profile.architecture.to_owned(),
+   461	            effective_threads: profile.effective_threads,
+   462	            memory_available_bytes: profile.memory_available_bytes,
+   463	        })
+   464	    }
+   465	}
+   466	
+   467	async fn add_diagnostics<T>(
+   468	    result: Result<T>,
+   469	    diagnostics: &mut AbortOnDropHandle<String>,
+   470	) -> Result<T> {
+   471	    let Err(error) = result else {
+   472	        return result;
+   473	    };
+   474	    let raw = timeout(Duration::from_secs(1), diagnostics)
+   475	        .await
+   476	        .ok()
+   477	        .and_then(|result| result.ok())
+   478	        .unwrap_or_default();
+   479	    if raw.trim().is_empty() {
+   480	        Err(error)
+   481	    } else {
+   482	        Err(error.context(format!("remote diagnostics: {}", raw.trim())))
+   483	    }
+   484	}
+   485	
+   486	fn admission(workers: &[Worker], capacities: &[Capacity]) -> Result<()> {
+   487	    #[derive(Default)]
+   488	    struct HostBudget {
+   489	        requested_threads: usize,
+   490	        requested_bytes: u64,
+   491	        available_threads: Option<usize>,
+   492	        available_bytes: Option<u64>,
+   493	    }
+   494	
+   495	    let mut groups = HashMap::<String, HostBudget>::new();
+   496	    for (rank, (worker, capacity)) in workers.iter().zip(capacities).enumerate() {
+   497	        let budget = groups.entry(worker.node_key()).or_default();
+   498	        budget.requested_threads = budget
+   499	            .requested_threads
+   500	            .checked_add(worker.threads)
+   501	            .context("aggregate thread budget overflow")?;
+   502	        budget.requested_bytes = budget
+   503	            .requested_bytes
+   504	            .checked_add(worker.memory_limit_bytes.unwrap_or(0))
+   505	            .context("aggregate memory budget overflow")?;
+   506	        let threads = budget
+   507	            .available_threads
+   508	            .unwrap_or(usize::MAX)
+   509	            .min(capacity.effective_threads);
+   510	        let bytes = budget
+   511	            .available_bytes
+   512	            .unwrap_or(u64::MAX)
+   513	            .min(capacity.memory_available_bytes);
+   514	        budget.available_threads = Some(threads);
+   515	        budget.available_bytes = Some(bytes);
+   516	        ensure!(
+   517	            budget.requested_threads <= threads,
+   518	            "workers through rank {rank} request {} threads on one host; {threads} are available",
+   519	            budget.requested_threads
+   520	        );
+   521	        ensure!(
+   522	            budget.requested_bytes <= bytes,
+   523	            "workers through rank {rank} reserve {} bytes on one host; {bytes} are available",
+   524	            budget.requested_bytes
+   525	        );
+   526	    }
+   527	    Ok(())
+   528	}
+   529	
+   530	async fn launch_ssh(
+   531	    mut command: Command,
+   532	    lease: &Lease,
+   533	    cancellation: CancellationToken,
+   534	    mut on_progress: impl FnMut(Value),
+   535	) -> Result<Value> {
+   536	    let mut request = serde_json::to_vec(lease)?;
+   537	    ensure!(
+   538	        request.len() < worker::MAX_MESSAGE_BYTES,
+   539	        "SSH lease request is too large"
+   540	    );
+   541	    request.push(b'\n');
+   542	    let mut child = command
+   543	        .stdin(Stdio::piped())
+   544	        .spawn()
+   545	        .context("launch SSH worker")?;
+   546	    let stderr = child.stderr.take().context("SSH stderr unavailable")?;
+   547	    let mut diagnostics = AbortOnDropHandle::new(tokio::spawn(worker::drain_diagnostics(stderr)));
+   548	    let result = tokio::select! {
+   549	        biased;
+   550	        _ = cancellation.cancelled() => Err(Cancelled.into()),
+   551	        result = async {
+   552	            let mut stdin = child.stdin.take().context("SSH lease unavailable")?;
+   553	            stdin.write_all(&request).await.context("send SSH lease request")?;
+   554	            let heartbeats = AbortOnDropHandle::new(tokio::spawn(send_heartbeats(stdin)));
+   555	            worker::receive(&mut child, || drop(heartbeats), &mut on_progress).await
+   556	        } => result,
+   557	    };
+   558	    if result.is_err() {
+   559	        // Cancellation may win before the protocol future takes its stdin.
+   560	        drop(child.stdin.take());
+   561	        close_ssh(&mut child).await;
+   562	    }
+   563	    add_diagnostics(result, &mut diagnostics).await
+   564	}
+   565	
+   566	async fn send_heartbeats(mut output: impl AsyncWrite + Unpin) -> Result<()> {
+   567	    let mut frame = serde_json::to_vec(&Heartbeat {
+   568	        version: LEASE_VERSION,
+   569	        kind: HeartbeatKind::Heartbeat,
+   570	    })?;
+   571	    frame.push(b'\n');
+   572	    loop {
+   573	        tokio::time::sleep(HEARTBEAT_INTERVAL).await;
+   574	        output
+   575	            .write_all(&frame)
+   576	            .await
+   577	            .context("send SSH lease heartbeat")?;
+   578	    }
+   579	}
+   580	
+   581	async fn close_ssh(child: &mut Child) {
+   582	    if child.id().is_some() && timeout(LEASE_CLOSE_TIMEOUT, child.wait()).await.is_err() {
+   583	        let _ = child.kill().await;
+   584	    }
+   585	}
+   586	
+   587	pub async fn run(
+   588	    config: Config,
+   589	    cancellation: CancellationToken,
+   590	    progress: impl Fn(usize, Value) + Clone + Send + 'static,
+   591	) -> Result<Value> {
+   592	    let world_size = config.workers.len();
+   593	    let mut registrations = JoinSet::new();
+   594	    for (rank, worker) in config.workers.iter().cloned().enumerate() {
+   595	        let cancellation = cancellation.clone();
+   596	        registrations.spawn(async move {
+   597	            let capacity = discover(&worker, &cancellation)
+   598	                .await
+   599	                .with_context(|| format!("register distributed worker {rank}"))?;
+   600	            Ok::<_, anyhow::Error>((rank, capacity))
+   601	        });
+   602	    }
+   603	    let mut capacities = Vec::from_iter((0..world_size).map(|_| None));
+   604	    while let Some(registration) = registrations.join_next().await {
+   605	        let (rank, capacity) = registration.context("join distributed registration")??;
+   606	        capacities[rank] = Some(capacity);
+   607	    }
+   608	    let capacities: Vec<_> = capacities
+   609	        .into_iter()
+   610	        .collect::<Option<_>>()
+   611	        .context("missing distributed worker registration")?;
+   612	    admission(&config.workers, &capacities)?;
+   613	    if cancellation.is_cancelled() {
+   614	        return Err(Cancelled.into());
+   615	    }
+   616	
+   617	    let mut jobs = JoinSet::new();
+   618	    for (rank, node) in config.workers.iter().enumerate() {
+   619	        let lease = config.lease(rank);
+   620	        let transport = node.transport.ssh_command("distributed-worker");
+   621	        let cancellation = cancellation.clone();
+   622	        let progress = progress.clone();
+   623	        jobs.spawn(async move {
+   624	            let on_progress = move |event| progress(rank, event);
+   625	            let output = match transport {
+   626	                Some(command) => launch_ssh(command, &lease, cancellation, on_progress).await,
+   627	                None => lease.execute(cancellation, on_progress).await,
+   628	            }
+   629	            .with_context(|| format!("distributed rank {rank}"))?;
+   630	            ensure!(
+   631	                output["rank"] == json!(rank) && output["world_size"] == json!(world_size),
+   632	                "distributed rank {rank} returned a mismatched identity"
+   633	            );
+   634	            Ok::<_, anyhow::Error>((rank, output))
+   635	        });
+   636	    }
+   637	
+   638	    let mut output = vec![Value::Null; world_size];
+   639	    let mut failure = None;
+   640	    while let Some(result) = jobs.join_next().await {
+   641	        match result
+   642	            .context("join distributed worker")
+   643	            .and_then(|result| result)
+   644	        {
+   645	            Ok((rank, result)) => output[rank] = result,
+   646	            Err(error) if failure.is_none() => {
+   647	                cancellation.cancel();
+   648	                failure = Some(error);
+   649	            }
+   650	            Err(_) => {}
+   651	        }
+   652	    }
+   653	    if let Some(error) = failure {
+   654	        return Err(error);
+   655	    }
+   656	    Ok(json!({"world_size": world_size, "ranks": output, "registrations": capacities}))
+   657	}
+   658	
+   659	fn read_lease(input: &mut impl BufRead) -> Result<Lease> {
+   660	    let mut raw = Vec::new();
+   661	    input
+   662	        .take((worker::MAX_MESSAGE_BYTES + 1) as u64)
+   663	        .read_until(b'\n', &mut raw)?;
+   664	    ensure!(
+   665	        raw.len() <= worker::MAX_MESSAGE_BYTES && raw.last() == Some(&b'\n'),
+   666	        "invalid SSH lease framing"
+   667	    );
+   668	    let lease: Lease = serde_json::from_slice(&raw).context("decode SSH lease")?;
+   669	    ensure!(
+   670	        lease.version == LEASE_VERSION,
+   671	        "unsupported SSH lease version"
+   672	    );
+   673	    ensure!(
+   674	        lease.workspace.is_absolute() && lease.python.is_absolute(),
+   675	        "SSH worker needs absolute workspace and Python paths"
+   676	    );
+   677	    Ok(lease)
+   678	}
+   679	
+   680	fn read_heartbeat(input: &mut impl BufRead) -> Result<()> {
+   681	    let mut frame = Vec::new();
+   682	    let size = input
+   683	        .take((HEARTBEAT_FRAME_LIMIT + 1) as u64)
+   684	        .read_until(b'\n', &mut frame)?;
+   685	    ensure!(size > 0, "SSH worker lease closed");
+   686	    ensure!(
+   687	        size <= HEARTBEAT_FRAME_LIMIT && frame.last() == Some(&b'\n'),
+   688	        "invalid SSH lease heartbeat framing"
+   689	    );
+   690	    let message: Heartbeat =
+   691	        serde_json::from_slice(&frame).context("decode SSH lease heartbeat")?;
+   692	    ensure!(
+   693	        message.version == LEASE_VERSION,
+   694	        "unsupported SSH lease heartbeat version"
+   695	    );
+   696	    Ok(())
+   697	}
+   698	
+   699	async fn lease_revoked(mut updates: watch::Receiver<LeaseStatus>, ttl: Duration) -> anyhow::Error {
+   700	    loop {
+   701	        let expires = match &*updates.borrow_and_update() {
+   702	            LeaseStatus::Renewed(received) => *received + ttl,
+   703	            LeaseStatus::Revoked(message) => return anyhow!("{message}"),
+   704	        };
+   705	        match timeout_at(expires, updates.changed()).await {
+   706	            Ok(Ok(())) => {}
+   707	            Ok(Err(_)) => return anyhow!("SSH worker lease reader stopped"),
+   708	            Err(_) => return anyhow!("SSH worker lease heartbeat expired"),
+   709	        }
+   710	    }
+   711	}
+   712	
+   713	fn emit(kind: &str, data: Value) -> Result<()> {
+   714	    let mut lock = io::stdout().lock();
+   715	    serde_json::to_writer(
+   716	        &mut lock,
+   717	        &json!({"version": worker::VERSION, "type": kind, "data": data}),
+   718	    )?;
+   719	    writeln!(lock)?;
+   720	    lock.flush().context("send SSH worker event")
+   721	}
+   722	
+   723	pub async fn serve_lease(cancellation: CancellationToken) -> Result<()> {
+   724	    let (send_lease, lease) = oneshot::channel();
+   725	    let (heartbeats, updates) = watch::channel(LeaseStatus::Renewed(Instant::now()));
+   726	    // A detached reader waits for SSH stdin without holding the Tokio runtime open.
+   727	    std::thread::Builder::new()
+   728	        .name("ssh-lease".to_owned())
+   729	        .spawn(move || {
+   730	            let mut stdin = io::stdin().lock();
+   731	            let lease = read_lease(&mut stdin);
+   732	            let mut last_seen = Instant::now();
+   733	            if lease.is_ok() {
+   734	                heartbeats.send_replace(LeaseStatus::Renewed(last_seen));
+   735	            }
+   736	            let valid = lease.is_ok();
+   737	            if send_lease.send(lease).is_err() || !valid {
+   738	                return;
+   739	            }
+   740	            loop {
+   741	                let update = match read_heartbeat(&mut stdin) {
+   742	                    Ok(()) => {
+   743	                        let received = Instant::now();
+   744	                        if received.duration_since(last_seen) >= LEASE_TTL {
+   745	                            let _ = heartbeats.send(LeaseStatus::Revoked(
+   746	                                "SSH worker lease heartbeat expired".to_owned(),
+   747	                            ));
+   748	                            break;
+   749	                        }
+   750	                        last_seen = received;
+   751	                        LeaseStatus::Renewed(received)
+   752	                    }
+   753	                    Err(error) => {
+   754	                        let _ = heartbeats.send(LeaseStatus::Revoked(format!("{error:#}")));
+   755	                        break;
+   756	                    }
+   757	                };
+   758	                if heartbeats.send(update).is_err() {
+   759	                    break;
+   760	                }
+   761	            }
+   762	        })?;
+   763	
+   764	    let lease = tokio::select! {
+   765	        biased;
+   766	        _ = cancellation.cancelled() => return Err(Cancelled.into()),
+   767	        result = timeout(LEASE_TTL, lease) => {
+   768	            result.context("SSH worker lease was not opened")?.context("SSH lease reader exited")?
+   769	        }
+   770	    };
+   771	    let output = lease_output(cancellation.clone())?;
+   772	    let result = match lease {
+   773	        Ok(lease) => execute_monitored(lease, &output, updates, cancellation).await,
+   774	        Err(error) => Err(error),
+   775	    };
+   776	    match result {
+   777	        Ok(result) => emit_terminal(output, "result", result).await,
+   778	        Err(error) => {
+   779	            let message: String = format!("{error:#}").chars().take(4096).collect();
+   780	            let _ = emit_terminal(output, "error", json!({"message": message})).await;
+   781	            bail!("{message}");
+   782	        }
+   783	    }
+   784	}
+   785	
+   786	async fn execute_monitored(
+   787	    lease: Lease,
+   788	    output: &mpsc::Sender<LeaseEvent>,
+   789	    updates: watch::Receiver<LeaseStatus>,
+   790	    cancellation: CancellationToken,
+   791	) -> Result<Value> {
+   792	    let execution = lease.execute(cancellation.clone(), |event| {
+   793	        if output.try_send(LeaseEvent::Progress(event)).is_err() {
+   794	            cancellation.cancel();
+   795	        }
+   796	    });
+   797	    tokio::pin!(execution);
+   798	    tokio::select! {
+   799	        biased;
+   800	        error = lease_revoked(updates, LEASE_TTL) => {
+   801	            cancellation.cancel();
+   802	            let _ = execution.await;
+   803	            Err(error)
+   804	        }
+   805	        result = &mut execution => result,
+   806	    }
+   807	}
+   808	
+   809	enum LeaseEvent {
+   810	    Progress(Value),
+   811	    Terminal(&'static str, Value, oneshot::Sender<Result<()>>),
+   812	}
+   813	
+   814	fn lease_output(cancellation: CancellationToken) -> Result<mpsc::Sender<LeaseEvent>> {
+   815	    let (output, mut events) = mpsc::channel(EVENT_QUEUE_CAPACITY);
+   816	    // A stalled SSH stdout must never prevent a rank from being cancelled.
+   817	    std::thread::Builder::new()
+   818	        .name("ssh-output".to_owned())
+   819	        .spawn(move || {
+   820	            while let Some(event) = events.blocking_recv() {
+   821	                match event {
+   822	                    LeaseEvent::Progress(data) => {
+   823	                        if emit("progress", data).is_err() {
+   824	                            cancellation.cancel();
+   825	                            break;
+   826	                        }
+   827	                    }
+   828	                    LeaseEvent::Terminal(kind, data, sent) => {
+   829	                        let _ = sent.send(emit(kind, data));
+   830	                        break;
+   831	                    }
+   832	                }
+   833	            }
+   834	        })?;
+   835	    Ok(output)
+   836	}
+   837	
+   838	async fn emit_terminal(
+   839	    output: mpsc::Sender<LeaseEvent>,
+   840	    kind: &'static str,
+   841	    data: Value,
+   842	) -> Result<()> {
+   843	    let (sent, delivery) = oneshot::channel();
+   844	    timeout(LEASE_CLOSE_TIMEOUT, async {
+   845	        output
+   846	            .send(LeaseEvent::Terminal(kind, data, sent))
+   847	            .await
+   848	            .context("SSH event writer stopped")?;
+   849	        delivery.await.context("SSH event writer stopped")?
+   850	    })
+   851	    .await
+   852	    .context("SSH terminal event delivery timed out")?
+   853	}
+   854	
+   855	#[cfg(test)]
+   856	mod tests {
+   857	    use super::*;
+   858	
+   859	    fn local() -> Value {
+   860	        json!({"kind": "local", "workspace": "/project", "threads": 2, "interface": "lo"})
+   861	    }
+   862	
+   863	    fn sample() -> Value {
+   864	        json!({
+   865	            "version": 1,
+   866	            "master_addr": "127.0.0.1",
+   867	            "master_port": 29501,
+   868	            "spec": {"dataset": "data/prepared", "output": "models/distributed"},
+   869	            "workers": [local(), local()],
+   870	        })
+   871	    }
+   872	
+   873	    #[test]
+   874	    fn injects_rank_fields_from_inventory_only() -> Result<()> {
+   875	        let mut raw = sample();
+   876	        let config: Config = serde_json::from_value(raw.clone())?;
+   877	        config.validate()?;
+   878	        let lease = config.lease(1);
+   879	        assert_eq!(lease.spec["rank"], 1);
+   880	        assert_eq!(lease.spec["world_size"], 2);
+   881	        assert_eq!(lease.spec["timeout_seconds"], 60);
+   882	        assert_eq!(lease.spec["interface"], "lo");
+   883	        assert_eq!(lease.spec["dataset"], "data/prepared");
+   884	        raw["spec"]["world_size"] = json!(10);
+   885	        let config: Config = serde_json::from_value(raw)?;
+   886	        assert!(
+   887	            config
+   888	                .validate()
+   889	                .unwrap_err()
+   890	                .to_string()
+   891	                .contains("world_size")
+   892	        );
+   893	        Ok(())
+   894	    }
+   895	
+   896	    #[test]
+   897	    fn rejects_unrecognized_worker_fields() {
+   898	        let mut raw = sample();
+   899	        raw["workers"][0]["extra_command"] = json!("other-command");
+   900	        assert!(serde_json::from_value::<Config>(raw).is_err());
+   901	    }
+   902	
+   903	    #[test]
+   904	    fn enforces_aggregate_host_budgets() -> Result<()> {
+   905	        let mut raw = sample();
+   906	        raw["workers"][0]["memory_limit_bytes"] = json!(725);
+   907	        raw["workers"][1]["memory_limit_bytes"] = json!(600);
+   908	        let config: Config = serde_json::from_value(raw)?;
+   909	        let capacity = |threads, bytes| Capacity {
+   910	            architecture: "x86_64".to_owned(),
+   911	            effective_threads: threads,
+   912	            memory_available_bytes: bytes,
+   913	        };
+   914	        assert!(admission(&config.workers, &[capacity(3, 2000), capacity(4, 2000)]).is_err());
+   915	        assert!(admission(&config.workers, &[capacity(4, 2000), capacity(4, 1300)]).is_err());
+   916	        admission(&config.workers, &[capacity(4, 2000), capacity(4, 1500)])?;
+   917	        Ok(())
+   918	    }
+   919	
+   920	    #[test]
+   921	    fn checks_remote_transport_host_and_workspace() -> Result<()> {
+   922	        let temp = tempfile::tempdir()?;
+   923	        let key = temp.path().join("id key");
+   924	        let hosts = temp.path().join("known hosts");
+   925	        File::create(&key)?;
+   926	        File::create(&hosts)?;
+   927	        let mut raw = sample();
+   928	        raw["master_addr"] = json!("rank0.cluster.example");
+   929	        raw["workers"][1] = json!({
+   930	            "kind": "ssh",
+   931	            "host": "rank1.cluster.example",
+   932	            "user": "operator",
+   933	            "identity_file": key,
+   934	            "known_hosts": hosts,
+   935	            "executable": "/path/to/a'quoted worker",
+   936	            "python": "/path/to/python",
+   937	            "threads": 1,
+   938	            "workspace": "/remote/project",
+   939	        });
+   940	        let config: Config = serde_json::from_value(raw.clone())?;
+   941	        config.validate()?;
+   942	        let command = config.workers[1]
+   943	            .transport
+   944	            .ssh_command("distributed-worker")
+   945	            .unwrap();
+   946	        assert_eq!(
+   947	            command.as_std().get_args().last().unwrap(),
+   948	            "'/path/to/a'\\''quoted worker' distributed-worker"
+   949	        );
+   950	        raw["workers"][1]["host"] = json!("-oProxyCommand=wrong");
+   951	        let config: Config = serde_json::from_value(raw)?;
+   952	        assert!(config.validate().is_err());
+   953	        Ok(())
+   954	    }
+   955	
+   956	    #[test]
+   957	    fn rejects_unterminated_and_malformed_remote_leases() {
+   958	        for payload in [
+   959	            "".to_owned(),
+   960	            "{}".to_owned(),
+   961	            "{}\n".to_owned(),
+   962	            "x".repeat(worker::MAX_MESSAGE_BYTES + 1) + "\n",
+   963	        ] {
+   964	            assert!(read_lease(&mut payload.as_bytes()).is_err());
+   965	        }
+   966	    }
+   967	
+   968	    #[test]
+   969	    fn only_versioned_and_bounded_heartbeat_frames_renew_a_lease() -> Result<()> {
+   970	        read_heartbeat(&mut b"{\"version\":2,\"type\":\"heartbeat\"}\n".as_slice())?;
+   971	        for invalid in [
+   972	            b"".as_slice(),
+   973	            b"{\"version\":1,\"type\":\"heartbeat\"}\n",
+   974	            b"{\"version\":2,\"type\":\"heartbeat\"}",
+   975	            b"{\"version\":2,\"type\":\"result\"}\n",
+   976	            b"{\"version\":2,\"type\":\"heartbeat\",\"extra\":true}\n",
+   977	            &[b'a'; HEARTBEAT_FRAME_LIMIT + 1],
+   978	        ] {
+   979	            assert!(read_heartbeat(&mut &*invalid).is_err());
+   980	        }
+   981	        Ok(())
+   982	    }
+   983	
+   984	    #[tokio::test]
+   985	    async fn silent_lease_expires_while_its_reader_is_open() {
+   986	        let ttl = Duration::from_millis(20);
+   987	        let (controller, updates) = watch::channel(LeaseStatus::Renewed(Instant::now()));
+   988	        let error = lease_revoked(updates, ttl).await;
+   989	        assert_eq!(error.to_string(), "SSH worker lease heartbeat expired");
+   990	        drop(controller);
+   991	    }
+   992	
+   993	    #[tokio::test]
+   994	    async fn an_expired_lease_cancels_and_reaps_an_active_rank() -> Result<()> {
+   995	        use std::{fs, os::unix::fs::PermissionsExt};
+   996	
+   997	        let workspace = tempfile::tempdir()?;
+   998	        let interpreter = workspace.path().join("worker");
+   999	        fs::write(
+  1000	            &interpreter,
+  1001	            r#"#!/bin/sh
+  1002	cat >/dev/null
+  1003	printf '{"version":1,"type":"progress","data":{"pid":%s}}\n' "$$"
+  1004	exec sleep 60
+  1005	"#,
+  1006	        )?;
+  1007	        fs::set_permissions(&interpreter, fs::Permissions::from_mode(0o700))?;
+  1008	        let lease = Lease {
+  1009	            version: LEASE_VERSION,
+  1010	            workspace: workspace.path().to_owned(),
+  1011	            python: interpreter,
+  1012	            threads: 1,
+  1013	            memory_limit_bytes: None,
+  1014	            spec: json!({}),
+  1015	        };
+  1016	        let (output, mut events) = mpsc::channel(4);
+  1017	        let (controller, updates) = watch::channel(LeaseStatus::Renewed(Instant::now()));
+  1018	        let worker = tokio::spawn(async move {
+  1019	            execute_monitored(lease, &output, updates, CancellationToken::new()).await
+  1020	        });
+  1021	        let Some(LeaseEvent::Progress(activity)) =
+  1022	            timeout(Duration::from_secs(10), events.recv()).await?
+  1023	        else {
+  1024	            bail!("worker did not report its PID");
+  1025	        };
+  1026	        let pid = activity["pid"].as_u64().context("invalid worker PID")?;
+  1027	        let process = PathBuf::from(format!("/proc/{pid}"));
+  1028	        assert!(process.exists());
+  1029	
+  1030	        controller.send_replace(LeaseStatus::Renewed(Instant::now() - LEASE_TTL));
+  1031	        let error = timeout(Duration::from_secs(5), worker).await??.unwrap_err();
+  1032	        assert_eq!(error.to_string(), "SSH worker lease heartbeat expired");
+  1033	        assert!(!process.exists());
+  1034	        Ok(())
+  1035	    }
+  1036	}
+     1	use anyhow::{Context, Result};
+     2	use local_ai::worker::{self, CancellationToken, Operation, Request, WorkerConfig};
+     3	use serde_json::{Value, json};
+     4	use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Stdio, time::Duration};
+     5	use tempfile::TempDir;
+     6	use tokio::io::AsyncWriteExt;
+     7	
+     8	struct Fixture {
+     9	    workspace: TempDir,
+    10	    config: WorkerConfig,
+    11	}
+    12	
+    13	impl Fixture {
+    14	    fn new(script: &str) -> Result<Self> {
+    15	        let workspace = tempfile::tempdir()?;
+    16	        let interpreter = workspace.path().join("fixture-worker");
+    17	        fs::write(&interpreter, format!("#!/bin/sh\nset -eu\n{script}"))?;
+    18	        fs::set_permissions(&interpreter, fs::Permissions::from_mode(0o700))?;
+    19	        Ok(Self {
+    20	            workspace,
+    21	            config: WorkerConfig {
+    22	                python: interpreter,
+    23	                memory_limit_bytes: None,
+    24	            },
+    25	        })
+    26	    }
+    27	
+    28	    fn request(&self) -> Request {
+    29	        Request {
+    30	            operation: Operation::PrepareDataset,
+    31	            workspace: self.workspace.path().to_owned(),
+    32	            threads: 1,
+    33	            spec: json!({"input": "uploads/data.txt"}),
+    34	        }
+    35	    }
+    36	
+    37	    async fn run(&self) -> Result<Value> {
+    38	        worker::run(
+    39	            &self.config,
+    40	            self.request(),
+    41	            CancellationToken::new(),
+    42	            |_| {},
+    43	        )
+    44	        .await
+    45	    }
+    46	}
+    47	
+    48	#[tokio::test]
+    49	async fn passes_a_versioned_request_and_collects_progress_and_result() -> Result<()> {
+    50	    let fixture = Fixture::new(
+    51	        r#"
+    52	test "$1" = "-I" && test "$2" = "-u" && test "$3" = "-m" && test "$4" = "local_ai_worker"
+    53	test -z "${DATABASE_URL:-}" && test -z "${LOCAL_AI_API_TOKEN:-}" && test -z "${PYTHONPATH:-}"
+    54	test "$CUDA_VISIBLE_DEVICES" = "" && test "$OMP_NUM_THREADS" = "1"
+    55	cat > request.json
+    56	printf '%s\n' '{"version":1,"type":"progress","data":{"step":3}}'
+    57	printf '%s\n' '{"version":1,"type":"result","data":{"dataset":"datasets/demo"}}'
+    58	"#,
+    59	    )?;
+    60	    let mut updates = Vec::new();
+    61	    let result = worker::run(
+    62	        &fixture.config,
+    63	        fixture.request(),
+    64	        CancellationToken::new(),
+    65	        |event| updates.push(event),
+    66	    )
+    67	    .await?;
+    68	    let request: Value =
+    69	        serde_json::from_slice(&fs::read(fixture.workspace.path().join("request.json"))?)?;
+    70	    assert_eq!(
+    71	        request,
+    72	        json!({
+    73	            "version": 1,
+    74	            "operation": "prepare_dataset",
+    75	            "workspace": fixture.workspace.path().canonicalize()?,
+    76	            "threads": 1,
+    77	            "spec": {"input": "uploads/data.txt"}
+    78	        })
+    79	    );
+    80	    assert_eq!(updates, [json!({"step": 3})]);
+    81	    assert_eq!(result, json!({"dataset": "datasets/demo"}));
+    82	    Ok(())
+    83	}
+    84	
+    85	#[tokio::test]
+    86	async fn rejects_invalid_framing_and_wrong_exit_status() -> Result<()> {
+    87	    for (script, diagnostic) in [
+    88	        (
+    89	            "cat >/dev/null\nprintf '%s\\n' '{\"version\":2,\"type\":\"result\",\"data\":{}}'",
+    90	            "version mismatch",
+    91	        ),
+    92	        (
+    93	            "cat >/dev/null\nprintf '%s' '{\"version\":1,\"type\":\"result\",\"data\":{}}'",
+    94	            "must end with a newline",
+    95	        ),
+    96	        (
+    97	            "cat >/dev/null\nprintf '%s\\n' '{\"version\":1,\"type\":\"result\",\"data\":{}}' '{\"version\":1,\"type\":\"progress\",\"data\":{}}'",
+    98	            "after its terminal event",
+    99	        ),
+   100	        (
+   101	            "cat >/dev/null\nprintf '%s\\n' '{\"version\":1,\"type\":\"result\",\"data\":{}}'\nexit 3",
+   102	            "reported success but process ended",
+   103	        ),
+   104	        (
+   105	            "cat >/dev/null\nprintf '%s\\n' '{\"version\":1,\"type\":\"error\",\"data\":{\"message\":\"bad spec\"}}'\nexit 2",
+   106	            "bad spec",
+   107	        ),
+   108	    ] {
+   109	        let error = Fixture::new(script)?.run().await.unwrap_err();
+   110	        assert!(format!("{error:#}").contains(diagnostic), "{error:#}");
+   111	    }
+   112	    Ok(())
+   113	}
+   114	
+   115	#[tokio::test]
+   116	async fn caps_protocol_lines_and_stderr_without_deadlock() -> Result<()> {
+   117	    let fixture = Fixture::new(
+   118	        r#"
+   119	cat >/dev/null
+   120	head -c 524288 /dev/zero | tr '\000' x >&2
+   121	printf '%s\n' retained-diagnostic >&2
+   122	head -c 1048577 /dev/zero | tr '\000' x
+   123	"#,
+   124	    )?;
+   125	    let error = tokio::time::timeout(Duration::from_secs(10), fixture.run())
+   126	        .await?
+   127	        .unwrap_err();
+   128	    let message = format!("{error:#}");
+   129	    assert!(message.contains("protocol size limit"));
+   130	    assert!(message.contains("retained-diagnostic"));
+   131	    assert!(message.len() < 17 * 1024);
+   132	    Ok(())
+   133	}
+   134	
+   135	#[tokio::test]
+   136	async fn cancellation_kills_the_worker_before_returning() -> Result<()> {
+   137	    let fixture = Fixture::new(
+   138	        r#"
+   139	cat >/dev/null
+   140	printf '%s\n' "$$" > pid
+   141	sleep 60
+   142	"#,
+   143	    )?;
+   144	    let cancellation = CancellationToken::new();
+   145	    let request = fixture.request();
+   146	    let config = fixture.config.clone();
+   147	    let task = tokio::spawn({
+   148	        let cancellation = cancellation.clone();
+   149	        async move { worker::run(&config, request, cancellation, |_| {}).await }
+   150	    });
+   151	    let pid = wait_for_worker_pid(fixture.workspace.path()).await?;
+   152	
+   153	    cancellation.cancel();
+   154	    let result = tokio::time::timeout(Duration::from_secs(5), task).await??;
+   155	    assert!(result.unwrap_err().is::<worker::Cancelled>());
+   156	    assert!(!Path::new(&format!("/proc/{pid}")).exists());
+   157	    Ok(())
+   158	}
+   159	
+   160	async fn wait_for_worker_pid(workspace: &Path) -> Result<u32> {
+   161	    let pid_file = workspace.join("pid");
+   162	    tokio::time::timeout(Duration::from_secs(10), async {
+   163	        loop {
+   164	            if let Ok(contents) = fs::read_to_string(&pid_file)
+   165	                && let Ok(pid) = contents.trim().parse::<u32>()
+   166	            {
+   167	                break pid;
+   168	            }
+   169	            tokio::time::sleep(Duration::from_millis(10)).await;
+   170	        }
+   171	    })
+   172	    .await
+   173	    .context("worker never started")
+   174	}
+   175	
+   176	#[tokio::test]
+   177	async fn explicit_memory_limit_reaches_the_worker() -> Result<()> {
+   178	    let mut fixture = Fixture::new(
+   179	        r#"
+   180	cat >/dev/null
+   181	test "$(ulimit -v)" = 65536
+   182	printf '%s\n' '{"version":1,"type":"result","data":{}}'
+   183	"#,
+   184	    )?;
+   185	    fixture.config.memory_limit_bytes = Some(64 * 1024 * 1024);
+   186	    assert_eq!(fixture.run().await?, json!({}));
+   187	    Ok(())
+   188	}
+   189	
+   190	#[tokio::test]
+   191	async fn abrupt_cli_exit_signals_the_worker() -> Result<()> {
+   192	    let fixture = Fixture::new(
+   193	        r#"
+   194	cat >/dev/null
+   195	test -z "${DATABASE_URL:-}" && test -z "${LOCAL_AI_API_TOKEN:-}" && test -z "${PYTHONPATH:-}"
+   196	printf '%s\n' "$$" > pid
+   197	exec sleep 60
+   198	"#,
+   199	    )?;
+   200	    let spec = fixture.workspace.path().join("spec.json");
+   201	    fs::write(&spec, "{}")?;
+   202	    let mut cli = tokio::process::Command::new(env!("CARGO_BIN_EXE_local-ai"))
+   203	        .args(["run", "train", "--workspace"])
+   204	        .arg(fixture.workspace.path())
+   205	        .arg("--spec")
+   206	        .arg(spec)
+   207	        .env("LOCAL_AI_PYTHON", &fixture.config.python)
+   208	        .env("LOCAL_AI_API_TOKEN", "fixture-value")
+   209	        .env("DATABASE_URL", "fixture-value")
+   210	        .env("PYTHONPATH", "/tmp")
+   211	        .stdout(Stdio::null())
+   212	        .kill_on_drop(true)
+   213	        .spawn()?;
+   214	    let pid = wait_for_worker_pid(fixture.workspace.path()).await?;
+   215	
+   216	    cli.kill().await?;
+   217	    let stat = format!("/proc/{pid}/stat");
+   218	    tokio::time::timeout(Duration::from_secs(5), async {
+   219	        loop {
+   220	            match fs::read_to_string(&stat) {
+   221	                // The worker can be a zombie until the namespace reaper collects it.
+   222	                Ok(stat)
+   223	                    if stat
+   224	                        .rsplit_once(") ")
+   225	                        .is_some_and(|(_, fields)| fields.starts_with('Z')) =>
+   226	                {
+   227	                    break Ok(());
+   228	                }
+   229	                Err(error) if error.kind() == std::io::ErrorKind::NotFound => break Ok(()),
+   230	                Err(error) => break Err(error),
+   231	                _ => tokio::time::sleep(Duration::from_millis(10)).await,
+   232	            }
+   233	        }
+   234	    })
+   235	    .await
+   236	    .context("worker stayed alive after its parent was killed")??;
+   237	    Ok(())
+   238	}
+   239	
+   240	#[tokio::test]
+   241	async fn ssh_lease_eof_revokes_and_reaps_a_worker() -> Result<()> {
+   242	    verify_lease_revocation(None, "SSH worker lease closed").await
+   243	}
+   244	
+   245	#[tokio::test]
+   246	async fn ssh_lease_rejects_malformed_heartbeat_and_reaps_a_worker() -> Result<()> {
+   247	    verify_lease_revocation(
+   248	        Some(b"{\"version\":2,\"type\":\"heartbeat\"}\n{\"version\":1,\"type\":\"heartbeat\"}\n"),
+   249	        "unsupported SSH lease heartbeat version",
+   250	    )
+   251	    .await
+   252	}
+   253	
+   254	async fn verify_lease_revocation(frames: Option<&[u8]>, reason: &str) -> Result<()> {
+   255	    let fixture = Fixture::new(
+   256	        r#"
+   257	cat >/dev/null
+   258	printf '%s\n' "$$" > pid
+   259	exec sleep 60
+   260	"#,
+   261	    )?;
+   262	    let lease = json!({
+   263	        "version": 2,
+   264	        "workspace": fixture.workspace.path(),
+   265	        "python": fixture.config.python,
+   266	        "threads": 1,
+   267	        "memory_limit_bytes": null,
+   268	        "spec": {}
+   269	    });
+   270	    let mut remote = tokio::process::Command::new(env!("CARGO_BIN_EXE_local-ai"))
+   271	        .arg("distributed-worker")
+   272	        .stdin(Stdio::piped())
+   273	        .stdout(Stdio::piped())
+   274	        .stderr(Stdio::piped())
+   275	        .kill_on_drop(true)
+   276	        .spawn()?;
+   277	    let mut lease_channel = remote.stdin.take().context("lease pipe not opened")?;
+   278	    lease_channel
+   279	        .write_all(format!("{lease}\n").as_bytes())
+   280	        .await?;
+   281	    let pid = wait_for_worker_pid(fixture.workspace.path()).await?;
+   282	    let _open_lease = if let Some(frames) = frames {
+   283	        lease_channel.write_all(frames).await?;
+   284	        Some(lease_channel)
+   285	    } else {
+   286	        drop(lease_channel);
+   287	        None
+   288	    };
+   289	
+   290	    let output = tokio::time::timeout(Duration::from_secs(5), remote.wait_with_output()).await??;
+   291	    assert!(!output.status.success());
+   292	    let terminal: Value = serde_json::from_slice(&output.stdout)?;
+   293	    assert_eq!(terminal["type"], "error");
+   294	    assert_eq!(terminal["data"]["message"], reason);
+   295	    assert!(!Path::new(&format!("/proc/{pid}")).exists());
+   296	    Ok(())
+   297	}
+     1	"""Check Rust-supervised distributed CPU training and worker failure recovery."""
+     2	
+     3	import argparse
+     4	import json
+     5	import math
+     6	import os
+     7	import select
+     8	import shutil
+     9	import signal
+    10	import socket
+    11	import subprocess
+    12	import sys
+    13	import tempfile
+    14	import time
+    15	from pathlib import Path
+    16	
+    17	import torch
+    18	from safetensors.torch import load_file
+    19	from verify_cli import (
+    20	    TIMEOUT,
+    21	    Cli,
+    22	    assert_equal_weights,
+    23	    create_corpus,
+    24	    dataset_spec,
+    25	    interrupt_after_checkpoint,
+    26	    model_spec,
+    27	    model_weights,
+    28	    train_spec,
+    29	)
+    30	
+    31	
+    32	def local_workers(clis, spec):
+    33	    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+    34	        listener.bind(("127.0.0.1", 0))
+    35	        master_port = listener.getsockname()[1]
+    36	    config = clis[0].workspace / "distributed.json"
+    37	    config.write_text(
+    38	        json.dumps(
+    39	            {
+    40	                "version": 1,
+    41	                "master_addr": "127.0.0.1",
+    42	                "master_port": master_port,
+    43	                "timeout_seconds": 10,
+    44	                "spec": spec,
+    45	                "workers": [
+    46	                    {
+    47	                        "kind": "local",
+    48	                        "workspace": str(cli.workspace),
+    49	                        "threads": 1,
+    50	                        "python": str(cli.python),
+    51	                        "interface": "lo",
+    52	                    }
+    53	                    for cli in clis
+    54	                ],
+    55	            }
+    56	        ),
+    57	        encoding="utf-8",
+    58	    )
+    59	    return [clis[0].binary, "distributed", "run", "--config", config]
+    60	
+    61	
+    62	def complete(clis, spec, should_fail=False):
+    63	    start = time.perf_counter()
+    64	    completed = subprocess.run(
+    65	        local_workers(clis, spec), capture_output=True, text=True, timeout=TIMEOUT, check=False
+    66	    )
+    67	    wall_seconds = time.perf_counter() - start
+    68	    if should_fail:
+    69	        assert completed.returncode != 0, completed.stdout
+    70	        return completed.stderr
+    71	    assert completed.returncode == 0, completed.stderr
+    72	    result = json.loads(completed.stdout)
+    73	    assert result["world_size"] == 2
+    74	    assert [rank["rank"] for rank in result["ranks"]] == [0, 1]
+    75	    leader, peer = result["ranks"]
+    76	    assert all(
+    77	        rank["world_size"] == 2 and rank["steps"] == spec["steps"] for rank in (leader, peer)
+    78	    )
+    79	    assert leader["tokens"] == peer["tokens"]
+    80	    assert leader["loss"] == peer["loss"]
+    81	    assert "model" not in peer
+    82	    assert "checkpoint" not in peer
+    83	    return leader, wall_seconds
+    84	
+    85	
+    86	def worker_processes(coordinator):
+    87	    children = set()
+    88	    for path in Path(f"/proc/{coordinator}/task").glob("*/children"):
+    89	        try:
+    90	            children.update(int(pid) for pid in path.read_text().split())
+    91	        except (FileNotFoundError, ProcessLookupError):
+    92	            continue
+    93	    return sorted(children)
+    94	
+    95	
+    96	def kill_one_worker(process):
+    97	    children = worker_processes(process.pid)
+    98	    assert len(children) == 2, f"expected two live rank workers, observed {children}"
+    99	    pidfd = os.pidfd_open(children[1])
+   100	    try:
+   101	        signal.pidfd_send_signal(pidfd, signal.SIGKILL)
+   102	        readable, _, _ = select.select([pidfd], [], [], 5)
+   103	        assert readable, "rank did not exit after SIGKILL"
+   104	    finally:
+   105	        os.close(pidfd)
+   106	
+   107	
+   108	def verify_equivalent_training(clis, manifest):
+   109	    leader, peer = clis
+   110	    params = model_spec(manifest, "models/single-reference")
+   111	    params["config"]["dropout"] = 0.0
+   112	    model = leader.run("create_model", params)["model"]
+   113	    shutil.copytree(leader.workspace / model, peer.workspace / model)
+   114	    spec = {
+   115	        **train_spec(model, "runs/single-reference"),
+   116	        "batch_size": 4,
+   117	        "steps": 12,
+   118	        "grad_accum": 2,
+   119	        "checkpoint_every": 4,
+   120	    }
+   121	    start = time.perf_counter()
+   122	    baseline = leader.run("train", spec)
+   123	    baseline_wall = time.perf_counter() - start
+   124	    expected = model_weights(leader, baseline["model"])
+   125	    result, distributed_wall = complete(clis, {**spec, "batch_size": 2, "output": "runs/two-ranks"})
+   126	    assert result["tokens"] == baseline["tokens"]
+   127	    assert math.isclose(result["loss"], baseline["loss"], rel_tol=1e-5)
+   128	    observed = model_weights(leader, result["model"])
+   129	    assert expected.keys() == observed.keys()
+   130	    for name in expected:
+   131	        torch.testing.assert_close(observed[name], expected[name], atol=2e-5, rtol=5e-4)
+   132	    assert not (peer.workspace / "runs/two-ranks").exists()
+   133	    print(
+   134	        json.dumps(
+   135	            {
+   136	                "loopback_comparison": {
+   137	                    "steps": spec["steps"],
+   138	                    "tokens": result["tokens"],
+   139	                    "single_cli_wall_seconds": baseline_wall,
+   140	                    "two_rank_cli_wall_seconds": distributed_wall,
+   141	                    "wall_speedup": baseline_wall / distributed_wall,
+   142	                    "wall_scaling_efficiency": baseline_wall / distributed_wall / 2,
+   143	                    "single_update_tokens_per_second": baseline["tokens_per_second"],
+   144	                    "two_rank_update_tokens_per_second": result["tokens_per_second"],
+   145	                    "update_scaling_efficiency": (
+   146	                        result["tokens_per_second"] / baseline["tokens_per_second"] / 2
+   147	                    ),
+   148	                }
+   149	            }
+   150	        ),
+   151	        flush=True,
+   152	    )
+   153	    print("PASS distributed gradient updates match an equivalent global batch", flush=True)
+   154	
+   155	
+   156	def verify_worker_failure(clis, manifest):
+   157	    leader, peer = clis
+   158	    model = leader.run("create_model", model_spec(manifest, "models/rng"))["model"]
+   159	    shutil.copytree(leader.workspace / model, peer.workspace / model)
+   160	    spec = {
+   161	        **train_spec(model, "runs/distributed-baseline"),
+   162	        "batch_size": 2,
+   163	        "grad_accum": 2,
+   164	        "checkpoint_every": 1,
+   165	    }
+   166	    uninterrupted, _ = complete(clis, spec)
+   167	    spec["output"] = "runs/distributed-recovery"
+   168	    checkpoint, _ = interrupt_after_checkpoint(
+   169	        local_workers(clis, spec), leader.workspace, spec["steps"], kill_one_worker
+   170	    )
+   171	    saved = load_file(leader.workspace / checkpoint / "optimizer.safetensors", device="cpu")
+   172	    assert "rng.0" in saved and "rng.1" in saved
+   173	    assert not torch.equal(saved["rng.0"], saved["rng.1"])
+   174	    assert not (leader.workspace / spec["output"] / "model").exists()
+   175	    shutil.copytree(leader.workspace / spec["output"], peer.workspace / spec["output"])
+   176	    resumed, _ = complete(clis, {**spec, "resume": True})
+   177	    assert resumed["tokens"] == uninterrupted["tokens"]
+   178	    assert resumed["loss"] == uninterrupted["loss"]
+   179	    assert_equal_weights(
+   180	        model_weights(leader, uninterrupted["model"]), model_weights(leader, resumed["model"])
+   181	    )
+   182	    print("PASS coordinator stops on worker loss and resumes bit-exactly", flush=True)
+   183	
+   184	
+   185	def verify_rank_mismatch(clis):
+   186	    leader, peer = clis
+   187	    before = peer.workspace / "datasets/base/manifest.json"
+   188	    # An extra newline keeps the dataset manifest valid while changing its file fingerprint.
+   189	    with before.open("ab") as handle:
+   190	        handle.write(b"\n")
+   191	    mismatch = complete(
+   192	        clis,
+   193	        {**train_spec("models/rng", "runs/distributed-mismatch"), "steps": 6},
+   194	        should_fail=True,
+   195	    )
+   196	    assert "disagree" in mismatch.lower(), mismatch
+   197	    assert not (leader.workspace / "runs/distributed-mismatch").exists()
+   198	    print("PASS ranks reject incompatible artifact fingerprints", flush=True)
+   199	
+   200	
+   201	def main():
+   202	    parser = argparse.ArgumentParser(description=__doc__)
+   203	    parser.add_argument("--binary", required=True, type=Path)
+   204	    parser.add_argument("--python", default=Path(sys.executable), type=Path)
+   205	    args = parser.parse_args()
+   206	    torch.set_num_threads(1)
+   207	    with tempfile.TemporaryDirectory(prefix="local-ai-gloo-") as directory:
+   208	        base = Path(directory)
+   209	        leader = Cli(args.binary.absolute(), args.python.absolute(), base / "leader")
+   210	        peer = Cli(args.binary.absolute(), args.python.absolute(), base / "peer")
+   211	        leader.workspace.mkdir()
+   212	        create_corpus(leader.workspace)
+   213	        dataset = leader.run("prepare_dataset", dataset_spec())
+   214	        shutil.copytree(leader.workspace / "datasets", peer.workspace / "datasets")
+   215	        clis = (leader, peer)
+   216	        verify_equivalent_training(clis, dataset["manifest"])
+   217	        verify_worker_failure(clis, dataset["manifest"])
+   218	        verify_rank_mismatch(clis)
+   219	
+   220	
+   221	if __name__ == "__main__":
+   222	    main()
+
+exit_code=0
+end_utc=2026-12-03T17:40:44Z

@@ -1,0 +1,12 @@
+$ python3 -c $'\nfrom pathlib import Path\nimport subprocess\np = Path("audit/evidence/repository/before.log")\noriginal = {}\nfor chapter in p.read_text().split("$ git ")[1:]:\n    command, _, content = chapter.partition("\\n")\n    original[command] = content\nfor command in ("rev-parse HEAD","show-ref","worktree list --porcelain","ls-files -s","status --porcelain=v1 --untracked-files=no"):\n    actual = subprocess.check_output(["git",*command.split()],text=True)\n    assert actual == original[command], command\n    print("UNCHANGED: git",command)\nfor cmd in (["git","diff","--exit-code"],["git","diff","--cached","--exit-code"]):\n    subprocess.run(cmd,check=True)\nuntracked = subprocess.check_output(["git","status","--porcelain=v1"],text=True).strip()\nassert untracked == "?? audit/", untracked\nprint("Only untracked path is the requested audit directory.")\n'
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T18:33:00Z
+UNCHANGED: git rev-parse HEAD
+UNCHANGED: git show-ref
+UNCHANGED: git worktree list --porcelain
+UNCHANGED: git ls-files -s
+UNCHANGED: git status --porcelain=v1 --untracked-files=no
+Only untracked path is the requested audit directory.
+
+exit_code=0
+end_utc=2026-12-03T18:33:00Z

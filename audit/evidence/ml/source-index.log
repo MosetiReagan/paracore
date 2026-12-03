@@ -1,0 +1,27 @@
+$ bash -c git\ rev-parse\ HEAD\ \&\&\ rg\ -n\ \"def\ \(_train\|train_rank\|verify_model\|create_model\|_update\|_schedule\|_restore_optimizer_state\|restore\|atomic_directory\|write_gguf\|_load_quantized\|_write_int8\|infer\|evaluate\|export\|available_memory\)\|rg_scope\"\ python/local_ai_worker\ \&\&\ rg\ -ni\ \"regression\|baseline\|max_loss_increase\"\ crates/local-ai/src\ python/local_ai_worker\ dashboard/src\ \|\|\ status=\$\?\;\ test\ \"\$\{status:-0\}\"\ -le\ 1
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:46:43Z
+37e31c35ac0330b1dfb8ef3467b50e10ab66e20d
+python/local_ai_worker/resources.py:8:def available_memory() -> int | None:
+python/local_ai_worker/paths.py:113:def atomic_directory(path: Path) -> Iterator[Path]:
+python/local_ai_worker/model.py:147:def verify_model(path: Path) -> tuple[ModelConfig, dict]:
+python/local_ai_worker/model.py:190:def create_model(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+python/local_ai_worker/gguf_export.py:169:def write_gguf(model: Decoder, tokenizer_path: Path, output_file: Path) -> None:
+python/local_ai_worker/distributed.py:105:def train_rank(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+python/local_ai_worker/checkpoints.py:137:def _restore_optimizer_state(
+python/local_ai_worker/checkpoints.py:209:def restore(
+python/local_ai_worker/data.py:348:def _train_tokenizer(database: sqlite3.Connection, vocab_size: int) -> Tokenizer:
+python/local_ai_worker/training.py:148:def _schedule(optimizer: optim.Optimizer, config: TrainingConfig) -> optim.lr_scheduler.LambdaLR:
+python/local_ai_worker/training.py:158:def _update(
+python/local_ai_worker/training.py:227:def _train(
+python/local_ai_worker/training.py:356:        def restore(selected_step: int | None = None) -> tuple[Path | None, dict | None]:
+python/local_ai_worker/operations.py:44:def _load_quantized(path: Path) -> tuple[Decoder, dict]:
+python/local_ai_worker/operations.py:96:def evaluate(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+python/local_ai_worker/operations.py:154:def _write_int8(model: Decoder, path: Path, model_path: Path, tokenizer: Path | None) -> None:
+python/local_ai_worker/operations.py:183:def export(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+python/local_ai_worker/operations.py:222:def infer(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+dashboard/src/style.css:244:.values > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; min-width: 0; font-size: 0.82rem; line-height: 1.55; }
+dashboard/src/style.css:261:.report header { display: flex; align-items: baseline; justify-content: space-between; gap: 7px; padding-bottom: 6px; font-size: 0.83rem; }
+
+exit_code=0
+end_utc=2026-12-03T17:46:43Z

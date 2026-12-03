@@ -1,0 +1,9 @@
+$ uv audit --locked
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:41:25Z
+warning: `uv audit` is experimental and may change without warning. Pass `--preview-features audit-command` to disable this warning.
+Resolved 37 packages in 1ms
+Found no known vulnerabilities and no adverse project statuses in 36 packages
+
+exit_code=0
+end_utc=2026-12-03T17:41:26Z

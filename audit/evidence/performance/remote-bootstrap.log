@@ -1,0 +1,508 @@
+$ bash -euc $'\nroot=/home/boxd/.cache/local-ai-independent-audit\ngit archive --format=tar.gz --prefix=source/ HEAD > "$root/source.tar.gz"\nsha256sum "$root/source.tar.gz"\nboxd machine cp "$root/source.tar.gz" local-ai-independent-audit8:audit-37e31c3.tar.gz\nboxd machine exec local-ai-independent-audit8 --timeout 360 -- \'mkdir -p independent-audit && tar -xzf audit-37e31c3.tar.gz -C independent-audit && cd independent-audit/source && sha256sum /home/boxd/audit-37e31c3.tar.gz && uname -m && nproc && free -h && curl -fsSL https://sh.rustup.rs -o /home/boxd/audit-rustup.sh && sh /home/boxd/audit-rustup.sh -y --profile minimal --default-toolchain none && uv sync --locked && "$HOME/.cargo/bin/cargo" build --locked --release -j 6\'\n'
+working_directory=/home/boxd/local_ai
+start_utc=2026-12-03T17:42:19Z
+1e1a0c0beb944f65fd77137af70981ac76618ddf265219994dac4c00b6990705  /home/boxd/.cache/local-ai-independent-audit/source.tar.gz
+copied /home/boxd/.cache/local-ai-independent-audit/source.tar.gz → local-ai-independent-audit8:/home/boxd/audit-37e31c3.tar.gz (221766 bytes, mode 644)
+1e1a0c0beb944f65fd77137af70981ac76618ddf265219994dac4c00b6990705  /home/boxd/audit-37e31c3.tar.gz
+x86_64
+8
+               total        used        free      shared  buff/cache   available
+Mem:            31Gi       538Mi        30Gi       120Ki       278Mi        30Gi
+Swap:          1.0Gi          0B       1.0Gi
+info: downloading installer
+info: profile set to minimal
+info: default host tuple is x86_64-unknown-linux-gnu
+info: skipping toolchain installation
+
+
+Rust is installed now. Great!
+
+To get started you may need to restart your current shell.
+This would reload your PATH environment variable to include
+Cargo's bin directory ($HOME/.cargo/bin).
+
+To configure your current shell, you need to source the
+corresponding env file under $HOME/.cargo.
+
+Consider running the right command for your shell (note the leading DOT):
+. "$HOME/.cargo/env" # For sh/ash/dash/pdksh/bash
+cargo:rerun-if-env-changed=CC_x86_64-unknown-linux-gnu
+CC_x86_64-unknown-linux-gnu = None
+cargo:rerun-if-env-changed=CC_x86_64_unknown_linux_gnu
+CC_x86_64_unknown_linux_gnu = None
+cargo:rerun-if-env-changed=HOST_CC
+HOST_CC = None
+cargo:rerun-if-env-changed=CC
+CC = None
+cargo:rerun-if-env-changed=CC_ENABLE_DEBUG_OUTPUT
+cargo:rerun-if-env-changed=CPATH
+cargo:rerun-if-env-changed=C_INCLUDE_PATH
+cargo:rerun-if-env-changed=CPLUS_INCLUDE_PATH
+cargo:rerun-if-env-changed=OBJC_INCLUDE_PATH
+cargo:rerun-if-env-changed=OBJCPLUS_INCLUDE_PATH
+cargo:rerun-if-env-changed=COMPILER_PATH
+cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
+cargo:rerun-if-env-changed=GCC_EXEC_PREFIX
+cargo:rerun-if-env-changed=CRATE_CC_NO_DEFAULTS
+CRATE_CC_NO_DEFAULTS = None
+cargo:rerun-if-env-changed=CFLAGS
+CFLAGS = None
+cargo:rerun-if-env-changed=HOST_CFLAGS
+HOST_CFLAGS = None
+cargo:rerun-if-env-changed=CFLAGS_x86_64_unknown_linux_gnu
+CFLAGS_x86_64_unknown_linux_gnu = None
+cargo:rerun-if-env-changed=CFLAGS_x86_64-unknown-linux-gnu
+CFLAGS_x86_64-unknown-linux-gnu = None
+Using CPython 3.12.3 interpreter at: /usr/bin/python3
+Creating virtual environment at: .venv
+Resolved 37 packages in 1ms
+   Building local-ai-worker @ file:///home/boxd/independent-audit/source
+Downloading pyarrow (46.6MiB)
+Downloading numpy (15.0MiB)
+Downloading sympy (6.0MiB)
+Downloading ruff (10.2MiB)
+Downloading tokenizers (3.2MiB)
+Downloading pygments (1.2MiB)
+Downloading networkx (2.0MiB)
+Downloading hf-xet (4.1MiB)
+Downloading torch (199.8MiB)
+ Downloaded pygments
+ Downloaded networkx
+ Downloaded tokenizers
+ Downloaded hf-xet
+ Downloaded ruff
+ Downloaded sympy
+ Downloaded numpy
+      Built local-ai-worker @ file:///home/boxd/independent-audit/source
+ Downloaded pyarrow
+ Downloaded torch
+Prepared 37 packages in 2.87s
+Installed 37 packages in 256ms
+ + anyio==4.16.0
+ + certifi==2026.11.20
+ + charset-normalizer==3.5.3
+ + click==8.5.1
+ + filelock==4.3.2
+ + fsspec==2026.9.0
+ + gguf==0.19.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore2==2.17.1
+ + httpx2==2.17.1
+ + huggingface-hub==2.5.0
+ + idna==3.20
+ + iniconfig==2.3.1
+ + jinja2==3.1.6
+ + local-ai-worker==0.1.0 (from file:///home/boxd/independent-audit/source)
+ + markupsafe==3.0.4
+ + mpmath==1.3.0
+ + networkx==3.7
+ + numpy==2.5.5
+ + packaging==26.4
+ + pluggy==1.7.0
+ + pyarrow==24.0.0
+ + pygments==2.21.0
+ + pytest==9.2.0
+ + pyyaml==6.0.4
+ + requests==2.34.2
+ + ruff==0.17.6
+ + safetensors==0.8.0
+ + setuptools==84.2.1
+ + sympy==1.14.0
+ + tokenizers==0.23.3
+ + torch==2.15.0+cpu
+ + tqdm==4.70.1
+ + truststore==0.10.5
+ + typing-extensions==4.16.0
+ + urllib3==2.8.0
+info: syncing channel updates for 1.100.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-11-27 for version 1.100.1 (20ddd0171 2026-11-25)
+info: downloading 5 components
+warn: the missing active toolchain `1.100.1-x86_64-unknown-linux-gnu` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded colorchoice v1.0.6
+  Downloaded anstyle-query v1.1.6
+  Downloaded atoi v2.0.0
+  Downloaded atomic-waker v1.1.2
+  Downloaded clap_lex v1.1.2
+  Downloaded cpufeatures v0.2.17
+  Downloaded crc v3.4.0
+  Downloaded errno v0.3.15
+  Downloaded fnv v1.0.7
+  Downloaded anstream v1.0.1
+  Downloaded anstyle v1.0.15
+  Downloaded anstyle-parse v1.0.1
+  Downloaded axum-core v0.5.6
+  Downloaded cfg-if v1.0.5
+  Downloaded futures-core v0.3.34
+  Downloaded crossbeam-queue v0.3.14
+  Downloaded dotenvy v0.15.7
+  Downloaded anyhow v1.0.105
+  Downloaded crypto-common v0.1.7
+  Downloaded form_urlencoded v1.2.3
+  Downloaded allocator-api2 v0.2.22
+  Downloaded futures-task v0.3.34
+  Downloaded generic-array v0.14.7
+  Downloaded either v1.19.0
+  Downloaded equivalent v1.0.3
+  Downloaded fastrand v2.5.0
+  Downloaded futures-io v0.3.34
+  Downloaded futures-macro v0.3.34
+  Downloaded futures-sink v0.3.34
+  Downloaded home v0.5.12
+  Downloaded http-range-header v0.4.2
+  Downloaded httpdate v1.0.3
+  Downloaded is_terminal_polyfill v1.70.2
+  Downloaded log v0.4.35
+  Downloaded num-conv v0.2.2
+  Downloaded parking v2.2.1
+  Downloaded autocfg v1.5.1
+  Downloaded block-buffer v0.10.4
+  Downloaded byteorder v1.5.1
+  Downloaded deranged v0.5.9
+  Downloaded digest v0.10.7
+  Downloaded find-msvc-tools v0.1.16
+  Downloaded foldhash v0.1.5
+  Downloaded futures-channel v0.3.34
+  Downloaded heck v0.5.0
+  Downloaded hex v0.4.3
+  Downloaded http-body v1.1.0
+  Downloaded http-body-util v0.1.5
+  Downloaded idna_adapter v1.2.2
+  Downloaded itoa v1.0.19
+  Downloaded lock_api v0.4.14
+  Downloaded md-5 v0.10.6
+  Downloaded mime v0.3.18
+  Downloaded mime_guess v2.0.5
+  Downloaded powerfmt v0.2.1
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded quote v1.0.47
+  Downloaded rand_chacha v0.3.1
+  Downloaded rand_core v0.6.4
+  Downloaded slab v0.4.12
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded version_check v0.9.5
+  Downloaded arc-swap v1.9.5
+  Downloaded axum-server v0.8.0
+  Downloaded clap v4.6.10
+  Downloaded clap_derive v4.6.9
+  Downloaded crc-catalog v2.5.0
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded displaydoc v0.2.7
+  Downloaded event-listener v5.4.2
+  Downloaded fs-err v3.3.2
+  Downloaded getrandom v0.2.17
+  Downloaded getrandom v0.4.3
+  Downloaded hashlink v0.10.0
+  Downloaded hmac v0.12.1
+  Downloaded httparse v1.10.1
+  Downloaded icu_provider v2.4.0
+  Downloaded litemap v0.8.3
+  Downloaded matchit v0.8.4
+  Downloaded num-traits v0.2.19
+  Downloaded once_cell v1.21.4
+  Downloaded parking_lot_core v0.9.12
+  Downloaded proc-macro2 v1.0.107
+  Downloaded smallvec v1.16.6
+  Downloaded tracing-core v0.1.36
+  Downloaded unicode-properties v0.1.5
+  Downloaded uuid v1.29.3
+  Downloaded yoke v0.8.4
+  Downloaded axum v0.8.9
+  Downloaded base64 v0.22.1
+  Downloaded bitflags v2.13.2
+  Downloaded bytes v1.12.2
+  Downloaded futures-intrusive v0.5.0
+  Downloaded icu_locale_core v2.4.0
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded indexmap v2.14.2
+  Downloaded memchr v2.8.3
+  Downloaded rand v0.8.8
+  Downloaded serde_urlencoded v0.7.1
+  Downloaded socket2 v0.6.5
+  Downloaded sqlx-core v0.8.6
+  Downloaded typenum v1.20.1
+  Downloaded zerotrie v0.2.5
+  Downloaded http v1.6.0
+  Downloaded icu_collections v2.4.0
+  Downloaded mio v1.2.5
+  Downloaded percent-encoding v2.3.2
+  Downloaded potential_utf v0.1.6
+  Downloaded rustversion v1.0.23
+  Downloaded scopeguard v1.2.0
+  Downloaded serde_path_to_error v0.1.20
+  Downloaded sqlx-postgres v0.8.6
+  Downloaded zerovec v0.11.9
+  Downloaded cc v1.12.0
+  Downloaded clap_builder v4.6.10
+  Downloaded futures-util v0.3.34
+  Downloaded hashbrown v0.15.5
+  Downloaded hashbrown v0.17.2
+  Downloaded hyper v1.13.0
+  Downloaded hyper-util v0.1.21
+  Downloaded icu_properties v2.4.0
+  Downloaded idna v1.1.0
+  Downloaded parking_lot v0.12.5
+  Downloaded pin-project-lite v0.2.19
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded ryu v1.0.23
+  Downloaded serde_core v1.0.229
+  Downloaded serde_derive v1.0.229
+  Downloaded sha2 v0.10.9
+  Downloaded subtle v2.6.1
+  Downloaded h2 v0.4.21
+  Downloaded hkdf v0.12.4
+  Downloaded icu_properties_data v2.4.0
+  Downloaded rustls-webpki v0.103.17
+  Downloaded serde v1.0.229
+  Downloaded sync_wrapper v1.0.2
+  Downloaded unicode-ident v1.0.27
+  Downloaded stringprep v0.1.5
+  Downloaded untrusted v0.9.0
+  Downloaded strsim v0.11.1
+  Downloaded synstructure v0.14.0
+  Downloaded tokio-macros v2.7.2
+  Downloaded tokio-rustls v0.26.6
+  Downloaded signal-hook-registry v1.4.8
+  Downloaded time-core v0.1.9
+  Downloaded webpki-roots v0.26.11
+  Downloaded shlex v2.0.1
+  Downloaded thiserror v2.0.21
+  Downloaded thiserror-impl v2.0.21
+  Downloaded time-macros v0.2.32
+  Downloaded tokio-stream v0.1.19
+  Downloaded serde_json v1.0.154
+  Downloaded tempfile v3.27.0
+  Downloaded tinystr v0.8.5
+  Downloaded tinyvec v1.13.3
+  Downloaded tokio-util v0.7.20
+  Downloaded url v2.5.9
+  Downloaded utf8_iter v1.1.0
+  Downloaded tracing-attributes v0.1.31
+  Downloaded time v0.3.55
+  Downloaded rustls v0.23.47
+  Downloaded yoke-derive v0.8.4
+  Downloaded zerofrom v0.1.8
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded tower-service v0.3.3
+  Downloaded syn v3.0.10
+  Downloaded tower-layer v0.3.3
+  Downloaded unicode-bidi v0.3.18
+  Downloaded icu_normalizer v2.4.0
+  Downloaded utf8parse v0.2.2
+  Downloaded syn v2.0.119
+  Downloaded utf_types v1.0.0
+  Downloaded whoami v1.6.1
+  Downloaded zeroize v1.9.2
+  Downloaded zerovec-derive v0.11.7
+  Downloaded zmij v1.0.23
+  Downloaded tower v0.5.3
+  Downloaded unicase v2.10.0
+  Downloaded writeable v0.6.4
+  Downloaded rustix v1.1.6
+  Downloaded libc v0.2.191
+  Downloaded tower-http v0.6.11
+  Downloaded unicode-normalization v0.1.26
+  Downloaded webpki-roots v1.0.12
+  Downloaded zerocopy v0.8.66
+  Downloaded tokio v1.54.1
+  Downloaded tracing v0.1.44
+  Downloaded ring v0.17.14
+  Downloaded linux-raw-sys v0.12.1
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling libc v0.2.191
+   Compiling serde_core v1.0.229
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.229
+   Compiling pin-project-lite v0.2.19
+   Compiling bytes v1.12.2
+   Compiling parking_lot_core v0.9.12
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling futures-core v0.3.34
+   Compiling itoa v1.0.19
+   Compiling stable_deref_trait v1.2.1
+   Compiling once_cell v1.21.4
+   Compiling version_check v0.9.5
+   Compiling syn v3.0.10
+   Compiling futures-sink v0.3.34
+   Compiling memchr v2.8.3
+   Compiling generic-array v0.14.7
+   Compiling syn v2.0.119
+   Compiling shlex v2.0.1
+   Compiling futures-task v0.3.34
+   Compiling slab v0.4.12
+   Compiling find-msvc-tools v0.1.16
+   Compiling errno v0.3.15
+   Compiling signal-hook-registry v1.4.8
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.5
+   Compiling futures-io v0.3.34
+   Compiling cc v1.12.0
+   Compiling getrandom v0.2.17
+   Compiling tracing-core v0.1.36
+   Compiling log v0.4.35
+   Compiling typenum v1.20.1
+   Compiling equivalent v1.0.3
+   Compiling subtle v2.6.1
+   Compiling http v1.6.0
+   Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
+   Compiling utf_types v1.0.0
+   Compiling ring v0.17.14
+   Compiling zeroize v1.9.2
+   Compiling autocfg v1.5.1
+   Compiling utf8_iter v1.1.0
+   Compiling synstructure v0.14.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling hashbrown v0.17.2
+   Compiling icu_properties_data v2.4.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling http-body v1.1.0
+   Compiling percent-encoding v2.3.2
+   Compiling untrusted v0.9.0
+   Compiling digest v0.10.7
+   Compiling indexmap v2.14.2
+   Compiling tower-service v0.3.3
+   Compiling zerocopy v0.8.66
+   Compiling rustls v0.23.47
+   Compiling tracing-attributes v0.1.31
+   Compiling getrandom v0.4.3
+   Compiling serde_derive v1.0.229
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling tokio-macros v2.7.2
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+   Compiling futures-macro v0.3.34
+   Compiling zerofrom v0.1.8
+   Compiling yoke v0.8.4
+   Compiling tracing v0.1.44
+   Compiling zerotrie v0.2.5
+   Compiling futures-util v0.3.34
+   Compiling zmij v1.0.23
+   Compiling httparse v1.10.1
+   Compiling zerovec v0.11.9
+   Compiling form_urlencoded v1.2.3
+   Compiling futures-channel v0.3.34
+   Compiling httpdate v1.0.3
+   Compiling serde_json v1.0.154
+   Compiling fnv v1.0.7
+   Compiling atomic-waker v1.1.2
+   Compiling crossbeam-utils v0.8.23
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.4.0
+   Compiling icu_locale_core v2.4.0
+   Compiling smallvec v1.16.6
+   Compiling icu_provider v2.4.0
+   Compiling parking_lot v0.12.5
+   Compiling tokio v1.54.1
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling num-traits v0.2.19
+   Compiling tower-layer v0.3.3
+   Compiling mime v0.3.18
+   Compiling allocator-api2 v0.2.22
+   Compiling idna_adapter v1.2.2
+   Compiling rustversion v1.0.23
+   Compiling foldhash v0.1.5
+   Compiling bitflags v2.13.2
+   Compiling thiserror v2.0.21
+   Compiling num-conv v0.2.2
+   Compiling unicase v2.10.0
+   Compiling utf8parse v0.2.2
+   Compiling time-core v0.1.9
+   Compiling mime_guess v2.0.5
+   Compiling anstyle-parse v1.0.1
+   Compiling time-macros v0.2.32
+   Compiling hashbrown v0.15.5
+   Compiling idna v1.1.0
+   Compiling ppv-lite86 v0.2.21
+   Compiling rustls-webpki v0.103.17
+   Compiling thiserror-impl v2.0.21
+   Compiling http-body-util v0.1.5
+   Compiling webpki-roots v1.0.12
+   Compiling fs-err v3.3.2
+   Compiling tokio-util v0.7.20
+   Compiling h2 v0.4.21
+   Compiling rand_core v0.6.4
+   Compiling deranged v0.5.9
+   Compiling anstyle v1.0.15
+   Compiling tinyvec v1.13.3
+   Compiling crc-catalog v2.5.0
+   Compiling anstyle-query v1.1.6
+   Compiling colorchoice v1.0.6
+   Compiling rustix v1.1.6
+   Compiling parking v2.2.1
+   Compiling powerfmt v0.2.1
+   Compiling cpufeatures v0.2.17
+   Compiling either v1.19.0
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling sync_wrapper v1.0.2
+   Compiling anstream v1.0.1
+   Compiling time v0.3.55
+   Compiling sha2 v0.10.9
+   Compiling event-listener v5.4.2
+   Compiling crc v3.4.0
+   Compiling unicode-normalization v0.1.26
+   Compiling rand_chacha v0.3.1
+   Compiling tokio-stream v0.1.19
+   Compiling webpki-roots v0.26.11
+   Compiling crossbeam-queue v0.3.14
+   Compiling hashlink v0.10.0
+   Compiling url v2.5.9
+   Compiling hyper v1.13.0
+   Compiling futures-intrusive v0.5.0
+   Compiling uuid v1.29.3
+   Compiling hyper-util v0.1.21
+   Compiling hmac v0.12.1
+   Compiling anyhow v1.0.105
+   Compiling linux-raw-sys v0.12.1
+   Compiling clap_lex v1.1.2
+   Compiling base64 v0.22.1
+   Compiling ryu v1.0.23
+   Compiling strsim v0.11.1
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-bidi v0.3.18
+   Compiling heck v0.5.0
+   Compiling clap_derive v4.6.9
+   Compiling stringprep v0.1.5
+   Compiling sqlx-core v0.8.6
+   Compiling clap_builder v4.6.10
+   Compiling serde_urlencoded v0.7.1
+   Compiling hkdf v0.12.4
+   Compiling arc-swap v1.9.5
+   Compiling atoi v2.0.0
+   Compiling rand v0.8.8
+   Compiling tokio-rustls v0.26.6
+   Compiling axum-core v0.5.6
+   Compiling tower v0.5.3
+   Compiling md-5 v0.10.6
+   Compiling serde_path_to_error v0.1.20
+   Compiling hex v0.4.3
+   Compiling matchit v0.8.4
+   Compiling byteorder v1.5.1
+   Compiling dotenvy v0.15.7
+   Compiling http-range-header v0.4.2
+   Compiling home v0.5.12
+   Compiling whoami v1.6.1
+   Compiling fastrand v2.5.0
+   Compiling tower-http v0.6.11
+   Compiling sqlx-postgres v0.8.6
+   Compiling tempfile v3.27.0
+   Compiling axum v0.8.9
+   Compiling clap v4.6.10
+   Compiling axum-server v0.8.0
+   Compiling local-ai v0.1.0 (/home/boxd/independent-audit/source/crates/local-ai)
+    Finished `release` profile [optimized] target(s) in 45.52s
+
+exit_code=0
+end_utc=2026-12-03T17:43:18Z

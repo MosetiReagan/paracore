@@ -1,0 +1,19 @@
+$ npm test
+working_directory=/home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/frontend/dashboard
+start_utc=2026-12-03T17:43:09Z
+
+> @local-ai/dashboard@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 /home/boxd/.cache/local-ai-browser-audit.mIXzZAWI/frontend/dashboard
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  17:43:10
+   Duration  4.89s (transform 198ms, setup 0ms, import 413ms, tests 3.87s, environment 492ms)
+
+
+exit_code=0
+end_utc=2026-12-03T17:43:15Z

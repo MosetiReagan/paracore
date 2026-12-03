@@ -1,0 +1,281 @@
+sha256sum: ./ARCHITECTURE_AUDIT.md: No such file or directory
+./ARCHITECTURE_AUDIT.md: FAILED open or read
+sha256sum: ./DOCUMENTATION_AUDIT.md: No such file or directory
+./DOCUMENTATION_AUDIT.md: FAILED open or read
+sha256sum: ./END_TO_END_RESULTS.md: No such file or directory
+./END_TO_END_RESULTS.md: FAILED open or read
+sha256sum: ./EXECUTIVE_SUMMARY.md: No such file or directory
+./EXECUTIVE_SUMMARY.md: FAILED open or read
+sha256sum: ./FEATURE_VERIFICATION.md: No such file or directory
+./FEATURE_VERIFICATION.md: FAILED open or read
+sha256sum: ./PERFORMANCE_AUDIT.md: No such file or directory
+./PERFORMANCE_AUDIT.md: FAILED open or read
+sha256sum: ./RELEASE_READINESS.md: No such file or directory
+./RELEASE_READINESS.md: FAILED open or read
+sha256sum: ./SECURITY_AUDIT.md: No such file or directory
+./SECURITY_AUDIT.md: FAILED open or read
+sha256sum: ./TEST_QUALITY.md: No such file or directory
+./TEST_QUALITY.md: FAILED open or read
+sha256sum: ./evidence/browser/ancillary.json: No such file or directory
+./evidence/browser/ancillary.json: FAILED open or read
+sha256sum: ./evidence/browser/browser-ancillary.log: No such file or directory
+./evidence/browser/browser-ancillary.log: FAILED open or read
+sha256sum: ./evidence/browser/browser-final-checks.log: No such file or directory
+./evidence/browser/browser-final-checks.log: FAILED open or read
+sha256sum: ./evidence/browser/browser-workflow-v2.log: No such file or directory
+./evidence/browser/browser-workflow-v2.log: FAILED open or read
+sha256sum: ./evidence/browser/browser-workflow.log: No such file or directory
+./evidence/browser/browser-workflow.log: FAILED open or read
+sha256sum: ./evidence/browser/chromium-launch.log: No such file or directory
+./evidence/browser/chromium-launch.log: FAILED open or read
+sha256sum: ./evidence/browser/cleanup.log: No such file or directory
+./evidence/browser/cleanup.log: FAILED open or read
+sha256sum: ./evidence/browser/deployment.png: No such file or directory
+./evidence/browser/deployment.png: FAILED open or read
+sha256sum: ./evidence/browser/experiment.png: No such file or directory
+./evidence/browser/experiment.png: FAILED open or read
+sha256sum: ./evidence/browser/frontend-build.log: No such file or directory
+./evidence/browser/frontend-build.log: FAILED open or read
+sha256sum: ./evidence/browser/frontend-lint.log: No such file or directory
+./evidence/browser/frontend-lint.log: FAILED open or read
+sha256sum: ./evidence/browser/frontend-lock-audit.log: No such file or directory
+./evidence/browser/frontend-lock-audit.log: FAILED open or read
+sha256sum: ./evidence/browser/frontend-npm-ci.log: No such file or directory
+./evidence/browser/frontend-npm-ci.log: FAILED open or read
+sha256sum: ./evidence/browser/frontend-tests.log: No such file or directory
+./evidence/browser/frontend-tests.log: FAILED open or read
+sha256sum: ./evidence/browser/hardware-mobile.png: No such file or directory
+./evidence/browser/hardware-mobile.png: FAILED open or read
+sha256sum: ./evidence/browser/initial.log: No such file or directory
+./evidence/browser/initial.log: FAILED open or read
+sha256sum: ./evidence/browser/login-steps.log: No such file or directory
+./evidence/browser/login-steps.log: FAILED open or read
+sha256sum: ./evidence/browser/overview-recheck.log: No such file or directory
+./evidence/browser/overview-recheck.log: FAILED open or read
+sha256sum: ./evidence/browser/postgres-create.log: No such file or directory
+./evidence/browser/postgres-create.log: FAILED open or read
+sha256sum: ./evidence/browser/postgres-init.log: No such file or directory
+./evidence/browser/postgres-init.log: FAILED open or read
+sha256sum: ./evidence/browser/postgres-start.log: No such file or directory
+./evidence/browser/postgres-start.log: FAILED open or read
+sha256sum: ./evidence/browser/reopen.log: No such file or directory
+./evidence/browser/reopen.log: FAILED open or read
+sha256sum: ./evidence/browser/scratch-path.txt: No such file or directory
+./evidence/browser/scratch-path.txt: FAILED open or read
+sha256sum: ./evidence/browser/server-launch.log: No such file or directory
+./evidence/browser/server-launch.log: FAILED open or read
+sha256sum: ./evidence/browser/verify_ancillary.py: No such file or directory
+./evidence/browser/verify_ancillary.py: FAILED open or read
+sha256sum: ./evidence/browser/verify_browser.py: No such file or directory
+./evidence/browser/verify_browser.py: FAILED open or read
+sha256sum: ./evidence/browser/verify_browser_v2.py: No such file or directory
+./evidence/browser/verify_browser_v2.py: FAILED open or read
+sha256sum: ./evidence/catalog.py: No such file or directory
+./evidence/catalog.py: FAILED open or read
+sha256sum: ./evidence/data/audit_data_cli.py: No such file or directory
+./evidence/data/audit_data_cli.py: FAILED open or read
+sha256sum: ./evidence/data/cli-environment.log: No such file or directory
+./evidence/data/cli-environment.log: FAILED open or read
+sha256sum: ./evidence/data/data-cli.log: No such file or directory
+./evidence/data/data-cli.log: FAILED open or read
+sha256sum: ./evidence/data/source-index.log: No such file or directory
+./evidence/data/source-index.log: FAILED open or read
+sha256sum: ./evidence/data/source-review.log: No such file or directory
+./evidence/data/source-review.log: FAILED open or read
+sha256sum: ./evidence/findings.json: No such file or directory
+./evidence/findings.json: FAILED open or read
+sha256sum: ./evidence/integration/corpus-download.log: No such file or directory
+./evidence/integration/corpus-download.log: FAILED open or read
+sha256sum: ./evidence/integration/corpus-extract.log: No such file or directory
+./evidence/integration/corpus-extract.log: FAILED open or read
+sha256sum: ./evidence/integration/corpus-fallback.log: No such file or directory
+./evidence/integration/corpus-fallback.log: FAILED open or read
+sha256sum: ./evidence/integration/fresh-cli.log: No such file or directory
+./evidence/integration/fresh-cli.log: FAILED open or read
+sha256sum: ./evidence/integration/gguf-context-matrix.log: No such file or directory
+./evidence/integration/gguf-context-matrix.log: FAILED open or read
+sha256sum: ./evidence/integration/postgresql-and-corpus-v2.log: No such file or directory
+./evidence/integration/postgresql-and-corpus-v2.log: FAILED open or read
+sha256sum: ./evidence/integration/postgresql-and-corpus.log: No such file or directory
+./evidence/integration/postgresql-and-corpus.log: FAILED open or read
+sha256sum: ./evidence/integration/run_postgres.sh: No such file or directory
+./evidence/integration/run_postgres.sh: FAILED open or read
+sha256sum: ./evidence/integration/run_postgres_v2.sh: No such file or directory
+./evidence/integration/run_postgres_v2.sh: FAILED open or read
+sha256sum: ./evidence/integration/verify_real.py: No such file or directory
+./evidence/integration/verify_real.py: FAILED open or read
+sha256sum: ./evidence/integration/verify_real_v2.py: No such file or directory
+./evidence/integration/verify_real_v2.py: FAILED open or read
+sha256sum: ./evidence/ml/FINDINGS.md: No such file or directory
+./evidence/ml/FINDINGS.md: FAILED open or read
+sha256sum: ./evidence/ml/cgroup-admission.log: No such file or directory
+./evidence/ml/cgroup-admission.log: FAILED open or read
+sha256sum: ./evidence/ml/checkpoint-syscalls.log: No such file or directory
+./evidence/ml/checkpoint-syscalls.log: FAILED open or read
+sha256sum: ./evidence/ml/fresh-build-workflow.log: No such file or directory
+./evidence/ml/fresh-build-workflow.log: FAILED open or read
+sha256sum: ./evidence/ml/gguf-llama-runtime.log: No such file or directory
+./evidence/ml/gguf-llama-runtime.log: FAILED open or read
+sha256sum: ./evidence/ml/gloo-worker.log: No such file or directory
+./evidence/ml/gloo-worker.log: FAILED open or read
+sha256sum: ./evidence/ml/independent-workflow.log: No such file or directory
+./evidence/ml/independent-workflow.log: FAILED open or read
+sha256sum: ./evidence/ml/llama-trained-export.log: No such file or directory
+./evidence/ml/llama-trained-export.log: FAILED open or read
+sha256sum: ./evidence/ml/memory-admission-negative.log: No such file or directory
+./evidence/ml/memory-admission-negative.log: FAILED open or read
+sha256sum: ./evidence/ml/source-index.log: No such file or directory
+./evidence/ml/source-index.log: FAILED open or read
+sha256sum: ./evidence/ml/verify_ml.py: No such file or directory
+./evidence/ml/verify_ml.py: FAILED open or read
+sha256sum: ./evidence/packaging/archive-entries.txt: No such file or directory
+./evidence/packaging/archive-entries.txt: FAILED open or read
+sha256sum: ./evidence/packaging/container_install_probe.sh: No such file or directory
+./evidence/packaging/container_install_probe.sh: FAILED open or read
+sha256sum: ./evidence/packaging/container_install_probe_v2.sh: No such file or directory
+./evidence/packaging/container_install_probe_v2.sh: FAILED open or read
+sha256sum: ./evidence/packaging/container_install_probe_v3.sh: No such file or directory
+./evidence/packaging/container_install_probe_v3.sh: FAILED open or read
+sha256sum: ./evidence/packaging/images-pull.log: No such file or directory
+./evidence/packaging/images-pull.log: FAILED open or read
+sha256sum: ./evidence/packaging/install-debian-12-retry.log: No such file or directory
+./evidence/packaging/install-debian-12-retry.log: FAILED open or read
+sha256sum: ./evidence/packaging/install-debian-12-v3.log: No such file or directory
+./evidence/packaging/install-debian-12-v3.log: FAILED open or read
+sha256sum: ./evidence/packaging/install-debian-12.log: No such file or directory
+./evidence/packaging/install-debian-12.log: FAILED open or read
+sha256sum: ./evidence/packaging/install-debian-13-v3.log: No such file or directory
+./evidence/packaging/install-debian-13-v3.log: FAILED open or read
+sha256sum: ./evidence/packaging/install-debian-13.log: No such file or directory
+./evidence/packaging/install-debian-13.log: FAILED open or read
+sha256sum: ./evidence/packaging/install-ubuntu-22.04-v3.log: No such file or directory
+./evidence/packaging/install-ubuntu-22.04-v3.log: FAILED open or read
+sha256sum: ./evidence/packaging/install-ubuntu-22.04.log: No such file or directory
+./evidence/packaging/install-ubuntu-22.04.log: FAILED open or read
+sha256sum: ./evidence/packaging/install-ubuntu-24.04-retry.log: No such file or directory
+./evidence/packaging/install-ubuntu-24.04-retry.log: FAILED open or read
+sha256sum: ./evidence/packaging/install-ubuntu-24.04-v3.log: No such file or directory
+./evidence/packaging/install-ubuntu-24.04-v3.log: FAILED open or read
+sha256sum: ./evidence/packaging/install-ubuntu-24.04.log: No such file or directory
+./evidence/packaging/install-ubuntu-24.04.log: FAILED open or read
+sha256sum: ./evidence/packaging/metadata.log: No such file or directory
+./evidence/packaging/metadata.log: FAILED open or read
+sha256sum: ./evidence/packaging/package_probe.sh: No such file or directory
+./evidence/packaging/package_probe.sh: FAILED open or read
+sha256sum: ./evidence/packaging/revision-upgrade.log: No such file or directory
+./evidence/packaging/revision-upgrade.log: FAILED open or read
+sha256sum: ./evidence/packaging/revision_upgrade_probe.sh: No such file or directory
+./evidence/packaging/revision_upgrade_probe.sh: FAILED open or read
+sha256sum: ./evidence/packaging/run_container.sh: No such file or directory
+./evidence/packaging/run_container.sh: FAILED open or read
+sha256sum: ./evidence/packaging/run_container_v3.sh: No such file or directory
+./evidence/packaging/run_container_v3.sh: FAILED open or read
+sha256sum: ./evidence/packaging/scratch-location.txt: No such file or directory
+./evidence/packaging/scratch-location.txt: FAILED open or read
+sha256sum: ./evidence/packaging/source-contract.log: No such file or directory
+./evidence/packaging/source-contract.log: FAILED open or read
+sha256sum: ./evidence/packaging/source-package.log: No such file or directory
+./evidence/packaging/source-package.log: FAILED open or read
+sha256sum: ./evidence/packaging/umask-package.log: No such file or directory
+./evidence/packaging/umask-package.log: FAILED open or read
+sha256sum: ./evidence/performance/4cpu.json: No such file or directory
+./evidence/performance/4cpu.json: FAILED open or read
+sha256sum: ./evidence/performance/8cpu.json: No such file or directory
+./evidence/performance/8cpu.json: FAILED open or read
+sha256sum: ./evidence/performance/distributed.json: No such file or directory
+./evidence/performance/distributed.json: FAILED open or read
+sha256sum: ./evidence/performance/provision.log: No such file or directory
+./evidence/performance/provision.log: FAILED open or read
+sha256sum: ./evidence/performance/remote-bootstrap.log: No such file or directory
+./evidence/performance/remote-bootstrap.log: FAILED open or read
+sha256sum: ./evidence/performance/remote-measurements.log: No such file or directory
+./evidence/performance/remote-measurements.log: FAILED open or read
+sha256sum: ./evidence/performance/remote-retry.log: No such file or directory
+./evidence/performance/remote-retry.log: FAILED open or read
+sha256sum: ./evidence/performance/vm-cleanup.log: No such file or directory
+./evidence/performance/vm-cleanup.log: FAILED open or read
+sha256sum: ./evidence/repository/aarch64-link.log: No such file or directory
+./evidence/repository/aarch64-link.log: FAILED open or read
+sha256sum: ./evidence/repository/before.log: No such file or directory
+./evidence/repository/before.log: FAILED open or read
+sha256sum: ./evidence/repository/build-dashboard.log: No such file or directory
+./evidence/repository/build-dashboard.log: FAILED open or read
+sha256sum: ./evidence/repository/build-python.log: No such file or directory
+./evidence/repository/build-python.log: FAILED open or read
+sha256sum: ./evidence/repository/build-rust.log: No such file or directory
+./evidence/repository/build-rust.log: FAILED open or read
+sha256sum: ./evidence/repository/clean-checkout.log: No such file or directory
+./evidence/repository/clean-checkout.log: FAILED open or read
+sha256sum: ./evidence/repository/preservation.log: No such file or directory
+./evidence/repository/preservation.log: FAILED open or read
+sha256sum: ./evidence/repository/python-quality.log: No such file or directory
+./evidence/repository/python-quality.log: FAILED open or read
+sha256sum: ./evidence/repository/readme-quickstart.log: No such file or directory
+./evidence/repository/readme-quickstart.log: FAILED open or read
+sha256sum: ./evidence/repository/report-validation.log: No such file or directory
+./evidence/repository/report-validation.log: FAILED open or read
+sha256sum: ./evidence/repository/rust-quality.log: No such file or directory
+./evidence/repository/rust-quality.log: FAILED open or read
+sha256sum: ./evidence/repository/source-inventory.log: No such file or directory
+./evidence/repository/source-inventory.log: FAILED open or read
+sha256sum: ./evidence/run.sh: No such file or directory
+./evidence/run.sh: FAILED open or read
+sha256sum: ./evidence/rust/01-protocol-hardware-source.log: No such file or directory
+./evidence/rust/01-protocol-hardware-source.log: FAILED open or read
+sha256sum: ./evidence/rust/02-distributed-lifecycle-source.log: No such file or directory
+./evidence/rust/02-distributed-lifecycle-source.log: FAILED open or read
+sha256sum: ./evidence/rust/03-distributed-local-e2e.log: No such file or directory
+./evidence/rust/03-distributed-local-e2e.log: FAILED open or read
+sha256sum: ./evidence/rust/04-runtime-interface.log: No such file or directory
+./evidence/rust/04-runtime-interface.log: FAILED open or read
+sha256sum: ./evidence/rust/05-rust-lifecycle-tests.log: No such file or directory
+./evidence/rust/05-rust-lifecycle-tests.log: FAILED open or read
+sha256sum: ./evidence/rust/06-api-orchestration-source.log: No such file or directory
+./evidence/rust/06-api-orchestration-source.log: FAILED open or read
+sha256sum: ./evidence/rust/07-host-kernel-comparison.log: No such file or directory
+./evidence/rust/07-host-kernel-comparison.log: FAILED open or read
+sha256sum: ./evidence/rust/08-cgroup-kernel-comparison.log: No such file or directory
+./evidence/rust/08-cgroup-kernel-comparison.log: FAILED open or read
+sha256sum: ./evidence/rust/09-ssh-setup.log: No such file or directory
+./evidence/rust/09-ssh-setup.log: FAILED open or read
+sha256sum: ./evidence/rust/10-live-worker-and-queue-probe.log: No such file or directory
+./evidence/rust/10-live-worker-and-queue-probe.log: FAILED open or read
+sha256sum: ./evidence/rust/11-two-vm-gloo.log: No such file or directory
+./evidence/rust/11-two-vm-gloo.log: FAILED open or read
+sha256sum: ./evidence/rust/12-ssh-cleanup.log: No such file or directory
+./evidence/rust/12-ssh-cleanup.log: FAILED open or read
+sha256sum: ./evidence/rust/13-artifact-digest.log: No such file or directory
+./evidence/rust/13-artifact-digest.log: FAILED open or read
+sha256sum: ./evidence/rust/FINDINGS.md: No such file or directory
+./evidence/rust/FINDINGS.md: FAILED open or read
+sha256sum: ./evidence/rust/check_hardware.py: No such file or directory
+./evidence/rust/check_hardware.py: FAILED open or read
+sha256sum: ./evidence/rust/check_queue_transition.py: No such file or directory
+./evidence/rust/check_queue_transition.py: FAILED open or read
+sha256sum: ./evidence/rust/check_two_vm.py: No such file or directory
+./evidence/rust/check_two_vm.py: FAILED open or read
+sha256sum: ./evidence/rust/prepare_two_vm.sh: No such file or directory
+./evidence/rust/prepare_two_vm.sh: FAILED open or read
+sha256sum: ./evidence/rust/remote_sshd.sh: No such file or directory
+./evidence/rust/remote_sshd.sh: FAILED open or read
+sha256sum: ./evidence/rust/run_queue_probe.sh: No such file or directory
+./evidence/rust/run_queue_probe.sh: FAILED open or read
+sha256sum: ./evidence/rust/stop_rank.py: No such file or directory
+./evidence/rust/stop_rank.py: FAILED open or read
+sha256sum: ./evidence/security/architecture-defenses.log: No such file or directory
+./evidence/security/architecture-defenses.log: FAILED open or read
+sha256sum: ./evidence/security/live-defenses.log: No such file or directory
+./evidence/security/live-defenses.log: FAILED open or read
+sha256sum: ./evidence/security/npm-audit.log: No such file or directory
+./evidence/security/npm-audit.log: FAILED open or read
+sha256sum: ./evidence/security/osv-audit.log: No such file or directory
+./evidence/security/osv-audit.log: FAILED open or read
+sha256sum: ./evidence/security/osv_scan.py: No such file or directory
+./evidence/security/osv_scan.py: FAILED open or read
+sha256sum: ./evidence/security/runtime_checks.py: No such file or directory
+./evidence/security/runtime_checks.py: FAILED open or read
+sha256sum: ./evidence/security/test-inventory.log: No such file or directory
+./evidence/security/test-inventory.log: FAILED open or read
+sha256sum: ./evidence/security/uv-audit.log: No such file or directory
+./evidence/security/uv-audit.log: FAILED open or read
+sha256sum: WARNING: 140 listed files could not be read
