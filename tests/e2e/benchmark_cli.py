@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from itertools import product
 from pathlib import Path
 
 import torch
@@ -43,7 +44,7 @@ def process_tree_rss(pid):
     return total
 
 
-def measure(cli, operation, spec, threads):
+def measure(cli, operation, spec, threads, timeout):
     command = cli.command(operation, spec, threads)
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
     peak_rss = 0
@@ -59,6 +60,8 @@ def measure(cli, operation, spec, threads):
         try:
             while process.poll() is None:
                 sampled_at = time.monotonic()
+                if sampled_at - start >= timeout:
+                    raise TimeoutError(f"{operation} exceeded the {timeout}s benchmark deadline")
                 total_rss_time += rss * (sampled_at - last_sample)
                 last_sample = sampled_at
                 rss = process_tree_rss(process.pid)
@@ -121,19 +124,21 @@ def benchmark(cli, args):
         raise ValueError(f"thread counts must be within 1–{hardware['effective_threads']}")
     bytes_in = create_corpus(cli.workspace, args.documents)
     samples = []
-    for threads in thread_counts:
+    for repetition, threads in product(range(1, args.repeats + 1), thread_counts):
+        name = f"r{repetition}-t{threads}"
         dataset, _, preparation = measure(
             cli,
             "prepare_dataset",
             {
                 "sources": ["corpus.jsonl"],
-                "output": f"datasets/t{threads}",
+                "output": f"datasets/{name}",
                 "block_size": args.context,
                 "vocab_size": 384,
                 "validation_fraction": 0.1,
                 "seed": 41,
             },
             threads,
+            args.timeout,
         )
         documents = sum(split["documents"] for split in dataset["manifest"]["splits"].values())
         preparation.update(
@@ -147,7 +152,7 @@ def benchmark(cli, args):
             "train",
             {
                 "dataset": dataset["dataset"],
-                "output": f"runs/t{threads}",
+                "output": f"runs/{name}",
                 "mode": "scratch",
                 "config": {
                     "d_model": args.width,
@@ -162,6 +167,7 @@ def benchmark(cli, args):
                 "seed": 41,
             },
             threads,
+            args.timeout,
         )
         training.update(
             steps=result["steps"],
@@ -173,7 +179,32 @@ def benchmark(cli, args):
                 event["checkpoint_seconds"] for event in progress if "checkpoint_seconds" in event
             ],
         )
-        samples.append({"threads": threads, "dataset": preparation, "training": training})
+        sample = {
+            "threads": threads,
+            "repetition": repetition,
+            "dataset": preparation,
+            "training": training,
+        }
+        if args.with_evaluation:
+            evaluated, _, evaluation = measure(
+                cli,
+                "evaluate",
+                {
+                    "model": result["model"],
+                    "dataset": dataset["dataset"],
+                    "batch_size": args.batch,
+                },
+                threads,
+                args.timeout,
+            )
+            evaluation.update(
+                tokens=evaluated["tokens"],
+                loss=evaluated["loss"],
+                perplexity=evaluated["perplexity"],
+                tokens_per_second=evaluated["tokens"] / evaluation["wall_seconds"],
+            )
+            sample["evaluation"] = evaluation
+        samples.append(sample)
     return {
         "schema_version": 1,
         "source_revision": args.revision,
@@ -190,6 +221,7 @@ def benchmark(cli, args):
             "context": args.context,
             "checkpoint_every": args.checkpoint_every,
             "rss_sample_seconds": _SAMPLE_SECONDS,
+            "repetitions": args.repeats,
         },
         "samples": samples,
     }
@@ -208,7 +240,12 @@ def main():
     parser.add_argument("--layers", type=int, default=2)
     parser.add_argument("--context", type=int, default=64)
     parser.add_argument("--checkpoint-every", type=int, default=10)
+    parser.add_argument("--timeout", type=int, default=600)
+    parser.add_argument("--repeats", type=int, default=1)
+    parser.add_argument("--with-evaluation", action="store_true")
     args = parser.parse_args()
+    if args.repeats < 1 or args.timeout < 1:
+        parser.error("--repeats and --timeout must be positive")
     with tempfile.TemporaryDirectory(prefix="local-ai-benchmark-") as directory:
         cli = Cli(args.binary.absolute(), args.python.absolute(), Path(directory))
         print(json.dumps(benchmark(cli, args), indent=2, allow_nan=False))
