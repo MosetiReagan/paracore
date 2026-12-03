@@ -382,6 +382,10 @@ def _run_training(
             selected_step = collective.broadcast_step(restored["step"] if restored else 0)
             if not leader and selected_step:
                 current, restored = restore(selected_step)
+            manifest_sha256 = (
+                sha256_file(file_path(current, "manifest.json")) if current is not None else None
+            )
+            collective.validate_checkpoint(manifest_sha256)
         if restored is not None:
             state = TrainingState(**restored)
             if leader:

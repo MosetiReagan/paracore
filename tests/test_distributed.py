@@ -8,6 +8,7 @@ from contextlib import contextmanager
 import pytest
 import torch
 from local_ai_worker.model import load_model
+from local_ai_worker.paths import sha256_file, write_json
 from local_ai_worker.training import train
 from test_training import dataset
 
@@ -154,3 +155,29 @@ def test_gloo_rejects_different_training_configurations(tmp_path):
             error = _receive(worker, succeeded=False)[-1]
             assert "disagree" in error["data"]["message"]
     assert not (tmp_path / "mismatch").exists()
+
+
+@pytest.mark.skipif(not torch.distributed.is_gloo_available(), reason="PyTorch lacks Gloo")
+def test_gloo_rejects_different_verified_checkpoints_at_the_same_step(tmp_path):
+    dataset(tmp_path)
+    follower = tmp_path / "worker2"
+    follower.mkdir()
+    shutil.copytree(tmp_path / "packed", follower / "packed")
+    spec = {"dataset": "packed", "output": "run", "config": _config(), "steps": 1}
+    with _ranks([tmp_path, follower], spec) as workers:
+        main, _ = (_receive(worker) for worker in workers)
+    shutil.copytree(tmp_path / "run", follower / "run")
+    checkpoint = follower / main[-1]["data"]["checkpoint"]
+    state_path = checkpoint / "state.json"
+    state = json.loads(state_path.read_text())
+    state["training"]["loss"] += 1
+    write_json(state_path, state)
+    manifest_path = checkpoint / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["files"]["state.json"] = sha256_file(state_path)
+    write_json(manifest_path, manifest)
+
+    with _ranks([tmp_path, follower], spec | {"resume": True}) as workers:
+        for worker in workers:
+            error = _receive(worker, succeeded=False)[-1]
+            assert "disagree on the restored checkpoint manifest" in error["data"]["message"]

@@ -46,11 +46,25 @@ class GlooRank:
 
     def validate_run(self, metadata: dict) -> None:
         payload = json.dumps(metadata, sort_keys=True, allow_nan=False).encode("utf-8")
-        digest = torch.tensor(list(hashlib.sha256(payload).digest()), dtype=torch.uint8)
-        peers = [torch.empty_like(digest) for _ in range(self.world_size)]
-        distributed.all_gather(peers, digest)
-        if any(not torch.equal(peer, digest) for peer in peers):
-            raise ValueError("Gloo ranks disagree on the dataset, base model or run configuration")
+        self._validate_digest(
+            hashlib.sha256(payload).digest(),
+            "Gloo ranks disagree on the dataset, base model or run configuration",
+        )
+
+    def validate_checkpoint(self, manifest_sha256: str | None) -> None:
+        fingerprint = (
+            bytes(33) if manifest_sha256 is None else b"\x01" + bytes.fromhex(manifest_sha256)
+        )
+        self._validate_digest(
+            fingerprint, "Gloo ranks disagree on the restored checkpoint manifest"
+        )
+
+    def _validate_digest(self, digest: bytes, error: str) -> None:
+        local = torch.tensor(list(digest), dtype=torch.uint8)
+        peers = [torch.empty_like(local) for _ in range(self.world_size)]
+        distributed.all_gather(peers, local)
+        if any(not torch.equal(peer, local) for peer in peers):
+            raise ValueError(error)
 
     def broadcast_model(self, model: nn.Module) -> None:
         with torch.no_grad():
