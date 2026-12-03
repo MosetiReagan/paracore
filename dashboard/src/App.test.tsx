@@ -10,12 +10,13 @@ const token = 'test-only-session-token';
 const routeBase = '/api/v1';
 const projectRoute = `/projects/${initialProject.id}`;
 
-function server({ projects = [initialProject], artifacts = [], jobs = [], deployments = [], prepare = undefined }: {
+function server({ projects = [initialProject], artifacts = [], jobs = [], deployments = [], prepare, respond }: {
   projects?: Project[];
   artifacts?: Artifact[];
   jobs?: Job[];
   deployments?: Deployment[];
   prepare?: (job: Job) => void;
+  respond?: (url: string, init?: RequestInit) => Response | undefined;
 } = {}) {
   const fetch = vi.fn(async (request: string, init?: RequestInit): Promise<Response> => {
     const url = request.replace(routeBase, '');
@@ -23,6 +24,8 @@ function server({ projects = [initialProject], artifacts = [], jobs = [], deploy
     if (new Headers(init?.headers).get('Authorization') !== `Bearer ${token}`) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const response = respond?.(url, init);
+    if (response) return response;
     if (url === '/projects' && method === 'POST') {
       const { name } = JSON.parse(String(init?.body));
       const entry = { ...initialProject, name };
@@ -103,6 +106,82 @@ async function connect() {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe('Remediation workflows', () => {
+  const stopped: Job = {
+    id: 'job-recover', project_id: initialProject.id, operation: 'train', threads: 2,
+    spec: { output: 'runs/training' }, state: 'interrupted', progress: null, result: null, error: null,
+    created_at: timestamp, updated_at: timestamp,
+  };
+  const checkpoint: Artifact = { path: 'runs/training/checkpoints/step-1', kind: 'directory', bytes: null };
+
+  it('submits a pinned baseline comparison and shows a failed quality check on a completed evaluation', async () => {
+    const fetch = server({ prepare: (job) => {
+      job.state = 'succeeded';
+      job.result = {
+        loss: 2.25, perplexity: 9.4877, tokens: 48, batches: 3,
+        provenance: { model: { sha256: 'candidate-digest' }, dataset_fingerprint: 'dataset-digest' },
+        comparison: {
+          baseline: { loss: 2, perplexity: 7.389, tokens: 48, batches: 3,
+            provenance: { model: { sha256: 'baseline-digest' }, dataset_fingerprint: 'dataset-digest' } },
+          loss_delta: 0.25, max_loss_increase: 0.00001, passed: false,
+        },
+      };
+    } });
+    const user = await connect();
+    await screen.findByRole('heading', { name: 'Overview' });
+    await user.click(screen.getByRole('button', { name: 'Evaluation' }));
+    fireEvent.change(screen.getByLabelText('Model', { exact: true }), { target: { value: 'models/candidate' } });
+    fireEvent.change(screen.getByLabelText('Dataset', { exact: true }), { target: { value: 'datasets/stable' } });
+    fireEvent.change(screen.getByLabelText('Baseline model (optional)'), { target: { value: 'models/baseline' } });
+    fireEvent.change(screen.getByLabelText('Maximum loss increase'), { target: { value: '0.00001' } });
+    await user.click(screen.getByRole('button', { name: 'Evaluate model' }));
+    const panel = (await screen.findByRole('heading', { name: 'Evaluate model' })).closest('section')!;
+    await within(panel).findByText('Regression check failed.');
+    expect(within(panel).getByText('succeeded')).toBeTruthy();
+    const decision = within(panel).getByLabelText('Model regression comparison');
+    expect(within(decision).getByText('0.00001')).toBeTruthy();
+    expect(within(decision).getByText('models/baseline')).toBeTruthy();
+    expect(within(decision).getByText(/candidate-digest/)).toBeTruthy();
+    const [, init] = fetch.mock.calls.find(([url, init]) => url.endsWith('/jobs') && init?.method === 'POST')!;
+    expect(JSON.parse(String(init?.body))).toMatchObject({ operation: 'evaluate', spec: {
+      model: 'models/candidate', dataset: 'datasets/stable', baseline: 'models/baseline', max_loss_increase: 0.00001,
+    } });
+    await user.click(screen.getByRole('button', { name: 'Evaluation' }));
+    await screen.findByText('Regression check failed.');
+  });
+
+  it('keeps a rejected resume stopped and displays its capacity explanation', async () => {
+    server({ jobs: [{ ...stopped }], artifacts: [checkpoint], respond: (url) => url.endsWith('/resume')
+      ? Response.json({ error: 'Job requires 2 threads; configured maximum is 1.' }, { status: 400 }) : undefined });
+    const user = await connect();
+    await screen.findByRole('heading', { name: 'Overview' });
+    await user.click(screen.getByRole('button', { name: 'Checkpoints' }));
+    await user.click(await screen.findByRole('button', { name: 'runs/training' }));
+    await user.click(await screen.findByRole('button', { name: 'Resume from checkpoint' }));
+    await screen.findByText('Job requires 2 threads; configured maximum is 1.');
+    const panel = screen.getByRole('heading', { name: 'Train model' }).closest('section')!;
+    expect(within(panel).getByText('interrupted')).toBeTruthy();
+    expect(within(panel).queryByText('Run queued for recovery.')).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Resume from checkpoint' })).toBeTruthy();
+  });
+
+  it('reflects an already-running duplicate resume response without claiming it is queued', async () => {
+    server({ jobs: [{ ...stopped }], artifacts: [checkpoint], respond: (url) => url.endsWith('/resume')
+      ? Response.json({ ...stopped, state: 'running', updated_at: '2026-12-03T16:01:00.000Z' }) : undefined });
+    const user = await connect();
+    await screen.findByRole('heading', { name: 'Overview' });
+    await user.click(screen.getByRole('button', { name: 'Checkpoints' }));
+    await user.click(await screen.findByRole('button', { name: 'runs/training' }));
+    await user.click(await screen.findByRole('button', { name: 'Resume from checkpoint' }));
+    await screen.findByText('Job is running.');
+    const panel = screen.getByRole('heading', { name: 'Train model' }).closest('section')!;
+    expect(within(panel).getByText('running')).toBeTruthy();
+    expect(within(panel).queryByText('Run queued for recovery.')).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Resume from checkpoint' })).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Cancel job' })).toBeTruthy();
+  });
 });
 
 describe('Workbench API integration', () => {

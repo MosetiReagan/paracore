@@ -126,7 +126,11 @@ function SettingsView({ settings, signOut }: { settings?: Settings; signOut: () 
         <Entry name="Database">{settings.database}</Entry>
         <Entry name="Maximum concurrent jobs">{settings.max_jobs}</Entry>
         <Entry name="Maximum threads per job">{settings.max_threads_per_job}</Entry>
+        {settings.max_queued_jobs !== undefined && <Entry name="Maximum queued jobs">{settings.max_queued_jobs}</Entry>}
+        {settings.memory_budget_bytes !== undefined && <Entry name="Worker memory budget">{bytes(settings.memory_budget_bytes)}</Entry>}
+        {settings.worker_memory_reservation_bytes !== undefined && <Entry name="Memory reserved per worker">{bytes(settings.worker_memory_reservation_bytes)}</Entry>}
         <Entry name="Maximum source upload">{bytes(settings.max_upload_bytes)}</Entry>
+        {settings.upload_timeout_seconds !== undefined && <Entry name="Upload timeout">{settings.upload_timeout_seconds} seconds</Entry>}
         <Entry name="Remote access">{settings.remote_access ? 'Enabled' : 'Loopback only'}</Entry>
       </Values> : <Empty>Waiting for runtime settings.</Empty>}
       <p className="muted">Update these settings in the server configuration.</p>

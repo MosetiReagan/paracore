@@ -236,6 +236,8 @@ td time, time { font-size: 0.72rem; color: #5d687a; }
 .status-succeeded { background: #e4f6ed; color: #135f45; }
 .status-failed { background: #fce7eb; color: #962c49; }
 .status-interrupted { background: #fff1d6; color: #80550d; }
+.regression-failed { display: block; margin-top: 6px; color: #962c49; }
+.evaluation-comparison { margin-top: 16px; }
 .summary-list, .events { list-style: none; padding: 0; margin: 0; }
 .summary-list li, .events li { display: flex; align-items: center; justify-content: space-between; gap: 7px 12px; padding: 8px 0; border-bottom: 1px solid #e9ecf3; font-size: 0.82rem; }
 .summary-list li:first-child, .events li:first-child { padding-top: 0; }

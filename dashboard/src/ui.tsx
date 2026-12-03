@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { AlertCircle, Check, File, Folder, LoaderCircle } from 'lucide-react';
 import { bytes, errorMessage } from './api';
@@ -62,20 +62,24 @@ export function RequestForm({
   label,
   submit,
   success,
+  pendingLabel,
   disabled = false,
 }: {
   children: ReactNode;
   label: string;
   submit: (data: FormData) => Promise<void>;
   success?: string;
+  pendingLabel?: string;
   disabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
+  const inFlight = useRef(false);
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy || disabled) return;
+    if (inFlight.current || disabled) return;
+    inFlight.current = true;
     setBusy(true);
     setError('');
     setDone(false);
@@ -85,14 +89,18 @@ export function RequestForm({
     } catch (error) {
       setError(errorMessage(error));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
-  return <form onSubmit={handleSubmit} aria-busy={busy}>
+  return <form onSubmit={handleSubmit} aria-busy={busy} onChange={() => {
+    setDone(false);
+    setError('');
+  }}>
     <fieldset disabled={busy || disabled} className="form-fields">{children}</fieldset>
     <div className="form-actions">
       <button type="submit" className="button primary" disabled={busy || disabled}>
-        {busy && <LoaderCircle className="spin" size={15} />}{label}
+        {busy && <LoaderCircle className="spin" size={15} />}{busy && pendingLabel ? pendingLabel : label}
       </button>
     </div>
     <Notice error>{error}</Notice>

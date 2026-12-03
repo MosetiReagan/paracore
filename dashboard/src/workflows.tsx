@@ -4,6 +4,7 @@ import { bytes, date, errorMessage, isActive, number, operationNames } from './a
 import type { Api, Artifact, Deployment as DeploymentRecord, Generation, Job, JsonObject, Operation, Project, Settings } from './api';
 import { ArtifactList, Empty, Entry, JsonValue, Notice, Panel, RequestForm, Status, Values } from './ui';
 import { usePolling } from './poll';
+import { EvaluationComparison } from './evaluation';
 
 export interface WorkflowProps {
   api: Api;
@@ -112,18 +113,22 @@ export function Datasets(props: WorkflowProps) {
   return <div className="stack">
     <div className="cols">
       <Panel title="Upload source">
-        <RequestForm label="Upload file" success="Source uploaded." submit={async (data) => {
+        <RequestForm label="Upload file" pendingLabel="Uploading source…" success="Source uploaded." submit={async (data) => {
           const file = data.get('file');
           if (!(file instanceof File) || !file.size) throw new Error('Choose a nonempty source file.');
           if (settings && file.size > settings.max_upload_bytes) {
             throw new Error(`The file exceeds the upload limit of ${bytes(settings.max_upload_bytes)}.`);
           }
-          await api.upload(project.id, file);
-          onArtifacts();
+          try {
+            await api.upload(project.id, file);
+          } finally {
+            onArtifacts();
+          }
         }}>
           <Field label="Source file" hint={settings ? `JSONL, CSV, TXT, or Parquet. Up to ${bytes(settings.max_upload_bytes)}.` : 'JSONL, CSV, TXT, or Parquet.'}>
             <input name="file" type="file" required accept=".jsonl,.csv,.txt,.parquet" />
           </Field>
+          <p className="muted">If the upload is interrupted, retry with the same selected file to confirm it.</p>
         </RequestForm>
       </Panel>
       <Panel title="Verify dataset">
@@ -322,6 +327,7 @@ function ResultMetrics({ job }: { job: Job }) {
         {key === 'peak_rss_bytes' ? bytes(value) : number.format(value)}
       </Entry> : null;
     })}</Values>
+    {job.operation === 'evaluate' && <EvaluationComparison job={job} />}
     <details className="diagnostics"><summary>Raw result</summary><JsonValue value={job.result} /></details>
   </>;
 }
@@ -332,11 +338,17 @@ export function Evaluation(props: WorkflowProps) {
       <OperationForm props={props} operation="evaluate" describe={(data) => ({
         model: path(data, 'model'), dataset: path(data, 'dataset'), batch_size: numeric(data, 'batch_size'),
         ...(has(data, 'max_batches') ? { max_batches: numeric(data, 'max_batches') } : {}),
+        ...(has(data, 'baseline') ? {
+          baseline: path(data, 'baseline'), max_loss_increase: numeric(data, 'max_loss_increase'),
+        } : {}),
       })}>
         <ArtifactField label="Model" name="model" choices={modelOptions(props.artifacts, true)} />
         <ArtifactField label="Dataset" name="dataset" choices={datasetOptions(props.artifacts)} />
         <Numeric name="batch_size" label="Batch size" initial={2} />
         <Numeric name="max_batches" label="Maximum batches (optional)" optional />
+        <ArtifactField label="Baseline model (optional)" name="baseline" choices={modelOptions(props.artifacts, true)} optional />
+        <Numeric name="max_loss_increase" label="Maximum loss increase" initial={0} min={0} step="any" />
+        <p className="muted wide">Choose a baseline to check for a regression. The limit is the allowed increase in mean validation loss; a lower loss is better.</p>
       </OperationForm>
     </Panel>
     <Panel title="Evaluation results"><Reports operation="evaluate" jobs={props.jobs} onOpenJob={props.onOpenJob} /></Panel>

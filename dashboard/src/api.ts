@@ -57,6 +57,10 @@ export interface Settings {
   max_upload_bytes: number;
   remote_access: boolean;
   database: string;
+  max_queued_jobs?: number;
+  memory_budget_bytes?: number;
+  worker_memory_reservation_bytes?: number;
+  upload_timeout_seconds?: number;
 }
 
 export type Operation =
@@ -112,6 +116,7 @@ const encode = encodeURIComponent;
 
 export class Api {
   private token: string;
+  private uploadKeys = new WeakMap<File, string>();
 
   constructor(token: string) {
     this.token = token;
@@ -151,12 +156,18 @@ export class Api {
   settings = (signal?: AbortSignal) => this.send<Settings>('/settings', {}, signal);
   artifacts = (project: string, signal?: AbortSignal) =>
     this.send<Artifact[]>(`/projects/${encode(project)}/artifacts`, {}, signal);
-  upload = (project: string, file: File) =>
-    this.send<Artifact>(`/projects/${encode(project)}/sources/${encode(file.name)}`, {
+  upload = (project: string, file: File) => {
+    let key = this.uploadKeys.get(file);
+    if (!key) {
+      key = crypto.randomUUID();
+      this.uploadKeys.set(file, key);
+    }
+    return this.send<Artifact>(`/projects/${encode(project)}/sources/${encode(file.name)}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/octet-stream' },
+      headers: { 'Content-Type': 'application/octet-stream', 'Idempotency-Key': key },
       body: file,
     });
+  };
   jobs = (project: string, signal?: AbortSignal) =>
     this.send<Job[]>(`/projects/${encode(project)}/jobs`, {}, signal);
   submit = (project: string, job: JobRequest) =>

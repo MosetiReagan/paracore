@@ -3,6 +3,7 @@ import { ArrowUpRight, Layers } from 'lucide-react';
 import { date, errorMessage, isActive, number, operationNames } from './api';
 import type { Api, Job, JobEvent, Json } from './api';
 import { usePolling } from './poll';
+import { EvaluationComparison, evaluationComparison } from './evaluation';
 import { Empty, Entry, JsonValue, Notice, Panel, Status, Values } from './ui';
 
 export function RunTable({ jobs, onSelect, selected, empty = 'No jobs have been submitted for this project.' }: {
@@ -19,7 +20,8 @@ export function RunTable({ jobs, onSelect, selected, empty = 'No jobs have been 
         <span>{operationNames[job.operation]}</span><ArrowUpRight size={14} aria-hidden="true" />
         {typeof job.spec.output === 'string' && <small><code>{job.spec.output}</code></small>}
       </button></td>
-      <td><Status value={job.state} /></td>
+      <td><Status value={job.state} />{evaluationComparison(job)?.passed === false &&
+        <small className="regression-failed">Regression check failed</small>}</td>
       <td><time dateTime={job.updated_at}>{date(job.updated_at)}</time></td>
       <td>{job.threads}</td>
     </tr>)}</tbody>
@@ -169,24 +171,35 @@ export function JobDetails({ api, initial, onChange, resumable }: {
   resumable: boolean;
 }) {
   const fetchJob = useCallback((signal: AbortSignal) => api.job(initial.id, signal), [api, initial.id]);
-  const record = usePolling(fetchJob, isActive(initial) ? 1400 : undefined);
-  const job = record.value && record.value.updated_at >= initial.updated_at ? record.value : initial;
+  const record = usePolling(fetchJob, 1400);
+  const [actionRecord, setActionRecord] = useState<Job>();
+  const job = [initial, record.value, actionRecord].filter((item): item is Job => !!item)
+    .reduce((latest, item) => item.updated_at >= latest.updated_at ? item : latest);
   const feed = useJobEvents(api, job.id, job.state);
   const [action, setAction] = useState<'cancel' | 'resume' | ''>('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const actionInFlight = useRef(false);
   async function update(kind: 'cancel' | 'resume') {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setAction(kind);
     setMessage('');
     setError('');
     try {
-      await api[kind](job.id);
-      setMessage(kind === 'cancel' ? 'Cancellation requested.' : 'Run queued for recovery.');
+      const updated = await api[kind](job.id);
+      setActionRecord(updated);
+      setMessage(kind === 'cancel'
+        ? (isActive(updated) ? 'Cancellation requested.' : `Job is ${updated.state}.`)
+        : (updated.state === 'queued' ? 'Run queued for recovery.' : `Job is ${updated.state}.`));
       record.refresh();
       onChange();
     } catch (error) {
       setError(errorMessage(error));
+      record.refresh();
+      onChange();
     } finally {
+      actionInFlight.current = false;
       setAction('');
     }
   }
@@ -205,6 +218,7 @@ export function JobDetails({ api, initial, onChange, resumable }: {
     </div>
     <Notice error>{error || record.error || feed.error || job.error}</Notice>
     <Notice>{message}</Notice>
+    {job.operation === 'evaluate' && <EvaluationComparison job={job} />}
     {job.operation === 'train' && <MetricChart events={feed.events} />}
     {metrics.length > 0 && <details className="diagnostics" open><summary>Latest progress</summary>
       <Values>{metrics.map(([key, value]) => <Entry name={key.replaceAll('_', ' ')} key={key}>{renderMetricValue(value)}</Entry>)}</Values>

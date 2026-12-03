@@ -24,7 +24,9 @@ For development, start the Rust server on loopback, then run `npm run dev --pref
 3. Build an initialized model in Models or configure a from-scratch run in Training. A completed preparation or verification job can supply the vocabulary and context sizes to the model factory.
 4. Select a training mode and launch a job. Watch the Experiments view for progress, loss, throughput, errors and results. Cancel a queued or running job from its details.
 5. Open a stopped run with saved checkpoints from Checkpoints and request recovery.
-6. Evaluate a compatible model on the validation split, or export and generate text from Export & deploy. Register a deployment to retain its model and tokenizer configuration. Enable or disable it from the deployment list. Choose a prepared dataset if the model lacks an embedded tokenizer.
+6. Evaluate a compatible model on the validation split. Set an optional baseline model and maximum allowed loss increase to compare both models on the same validation data and settings. Results show the measured pass/fail decision, both metrics and provenance. A completed evaluation can still fail the regression check. Export and generate text from Export & deploy. Register a deployment to retain its model and tokenizer configuration. Enable or disable it from the deployment list. Choose a prepared dataset if the model lacks an embedded tokenizer.
 7. Download exported files up to 32 MiB from the dashboard. Use the authenticated artifact API or the project workspace for larger files.
 
 Artifact paths are relative to the current project. The API validates job submissions, worker inputs and requests. Runtime settings are displayed from the server configuration.
+
+Rejected submissions and resume requests retain the server's explanation. Upload confirmation appears only after the server acknowledges the source; the selected file remains available for retry when an upload fails. Changing a form clears its previous success message. Check Experiments for the recorded status and error after cancellation or recovery.

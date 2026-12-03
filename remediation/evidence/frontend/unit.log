@@ -1,0 +1,13 @@
+
+> @local-ai/dashboard@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 /home/boxd/local_ai-remediation-frontend/dashboard
+
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  19:02:44
+   Duration  4.78s (transform 510ms, setup 0ms, import 1.02s, tests 3.84s, environment 1.09s)
+
