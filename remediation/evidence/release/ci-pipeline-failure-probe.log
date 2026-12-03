@@ -1,0 +1,10 @@
+observed_utc=2026-12-03T19:41:38.064640+00:00
+source_url=https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+http_status=200
+unspecified_shell=bash -e {0}
+explicit_bash_shell=bash --noprofile --norc -eo pipefail {0}
+scope=Local execution of the documented GitHub runner shell invocations; no hosted CI claim
+pipeline=(exit 23) | tee /dev/null
+unspecified_shell_pipeline_exit=0
+explicit_bash_pipeline_exit=23
+PASS upstream failures propagate with explicit shell bash; unspecified shell hides this fixture failure

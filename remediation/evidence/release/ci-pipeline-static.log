@@ -1,0 +1,7 @@
+start_utc=2026-12-03T19:45:09Z
+scope=Static workflow analysis and local runner-shell negative probe; hosted execution unavailable
+actionlint_exit=0
+audited_source_object_exit=0
+integrated_hardening_script_exit=0
+integrated_backlog_script_exit=0
+end_utc=2026-12-03T19:45:10Z
