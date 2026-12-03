@@ -265,6 +265,36 @@ async fn worker_crash_after_registration_is_observable() -> Result<()> {
 }
 
 #[tokio::test]
+async fn startup_deadline_also_bounds_blocked_request_delivery() -> Result<()> {
+    let fixture = Fixture::new("printf '%s\\n' \"$$\" > pid\nexec sleep 60")?;
+    let mut request = fixture.request();
+    request.spec = json!({"payload": "x".repeat(256 * 1024)});
+    let error = tokio::time::timeout(
+        Duration::from_secs(4),
+        worker::run_with_timeouts(
+            &fixture.config,
+            request,
+            CancellationToken::new(),
+            worker::WorkerTimeouts {
+                startup: Duration::from_millis(150),
+                idle: Duration::from_secs(1),
+                total: Duration::from_secs(3),
+            },
+            |_| {},
+        ),
+    )
+    .await?
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("send worker request timed out"),
+        "{error:#}"
+    );
+    let pid = fs::read_to_string(fixture.workspace.path().join("pid"))?;
+    assert!(!Path::new(&format!("/proc/{}", pid.trim())).exists());
+    Ok(())
+}
+
+#[tokio::test]
 async fn abrupt_cli_exit_signals_the_worker() -> Result<()> {
     let fixture = Fixture::new(
         r#"

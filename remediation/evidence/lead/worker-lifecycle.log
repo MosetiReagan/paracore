@@ -1,18 +1,19 @@
    Compiling local-ai v0.1.0 (/home/boxd/local_ai/crates/local-ai)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.81s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.84s
      Running tests/worker_lifecycle.rs (target/debug/build/local-ai/b343c547776e7db3/out/worker_lifecycle-b343c547776e7db3)
 
-running 10 tests
+running 11 tests
 test cancellation_kills_the_worker_before_returning ... ok
-test caps_protocol_lines_and_stderr_without_deadlock ... ok
 test abrupt_cli_exit_signals_the_worker ... ok
 test explicit_memory_limit_reaches_the_worker ... ok
+test caps_protocol_lines_and_stderr_without_deadlock ... ok
 test passes_a_versioned_request_and_collects_progress_and_result ... ok
-test ssh_lease_eof_revokes_and_reaps_a_worker ... ok
 test ssh_lease_rejects_malformed_heartbeat_and_reaps_a_worker ... ok
-test worker_crash_after_registration_is_observable ... ok
 test rejects_invalid_framing_and_wrong_exit_status ... ok
+test worker_crash_after_registration_is_observable ... ok
+test ssh_lease_eof_revokes_and_reaps_a_worker ... ok
+test startup_deadline_also_bounds_blocked_request_delivery ... ok
 test deadlines_reap_silent_stalled_and_chatty_workers ... ok
 
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
 

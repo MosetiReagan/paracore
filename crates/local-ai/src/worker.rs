@@ -404,9 +404,9 @@ async fn exchange(
     on_progress: &mut impl FnMut(Value),
 ) -> Result<Value> {
     let mut stdin = child.stdin.take().context("worker stdin unavailable")?;
-    stdin
-        .write_all(input)
+    timeout(timeouts.startup, stdin.write_all(input))
         .await
+        .context("send worker request timed out during startup")?
         .context("send worker request")?;
     drop(stdin);
     receive_with_timeouts(child, || {}, timeouts, on_progress).await
