@@ -4,7 +4,7 @@ Local AI builds, trains, fine-tunes, evaluates and serves language models on Lin
 
 ## Install
 
-Follow the [Linux installation guide](docs/deployment/README.md) to install from a source package or Git checkout. It covers diagnostics, rollback, uninstallation and the dashboard. To develop from the repository:
+Follow the [Linux installation guide](docs/deployment/README.md) to install from a source package or Git checkout. It covers diagnostics, rollback, uninstallation and the dashboard. These commands build the repository for development.
 
 ```bash
 uv sync --locked
@@ -15,7 +15,7 @@ target/debug/local-ai hardware
 
 ## Train a local model
 
-From a checkout with the development dependencies installed:
+Run these commands from a checkout with the development dependencies installed.
 
 ```bash
 export LOCAL_AI_PYTHON="$PWD/.venv/bin/python"

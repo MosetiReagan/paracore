@@ -5,6 +5,7 @@ import json
 import os
 import secrets
 import socket
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,7 @@ class Service:
             "32768",
         ]
         self.process = None
+        self.ssl_context = None
 
     def start(self):
         with self.log.open("ab") as log:
@@ -84,11 +86,12 @@ class Service:
         if payload is not None and not isinstance(payload, bytes):
             headers["Content-Type"] = "application/json"
             payload = json.dumps(payload).encode()
+        scheme = "https" if self.ssl_context is not None else "http"
         request = urllib.request.Request(
-            f"http://127.0.0.1:{self.port}{path}", data=payload, method=method, headers=headers
+            f"{scheme}://127.0.0.1:{self.port}{path}", data=payload, method=method, headers=headers
         )
         try:
-            response = urllib.request.urlopen(request, timeout=10)
+            response = urllib.request.urlopen(request, timeout=10, context=self.ssl_context)
         except urllib.error.HTTPError as error:
             response = error
         with response:
@@ -252,10 +255,60 @@ def run(service):
     )
 
 
+def verify_tls_and_rotation(service: Service, directory: Path) -> None:
+    service.stop()
+    unsafe = subprocess.run(
+        [*service.command, "--bind", f"0.0.0.0:{service.port}"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    assert unsafe.returncode != 0 and "--allow-remote" in unsafe.stderr
+    cert = directory / "test.pem"
+    key = directory / "test.key"
+    subprocess.run(
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-days",
+            "1",
+            "-subj",
+            "/CN=localhost",
+            "-addext",
+            "subjectAltName=IP:127.0.0.1",
+            "-addext",
+            "basicConstraints=critical,CA:FALSE",
+            "-keyout",
+            str(key),
+            "-out",
+            str(cert),
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=True,
+        timeout=20,
+    )
+    service.command.extend(["--tls-cert", str(cert), "--tls-key", str(key)])
+    service.ssl_context = ssl.create_default_context(cafile=cert)
+    old_token = service.token
+    service.token = secrets.token_hex(32)
+    service.token_file.write_text(service.token + "\n")
+    service.start()
+    service.request("/api/v1/projects", token=old_token, expected=401)
+    assert service.request("/api/v1/projects")
+    print("PASS verified TLS, remote binding policy, and token rotation", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--python", default=Path(sys.executable), type=Path)
+    parser.add_argument("--verify-tls", action="store_true")
     args = parser.parse_args()
     if not os.environ.get("DATABASE_URL"):
         parser.error("DATABASE_URL must point to an empty, disposable PostgreSQL database")
@@ -264,6 +317,8 @@ def main():
         try:
             service.start()
             run(service)
+            if args.verify_tls:
+                verify_tls_and_rotation(service, Path(directory))
         finally:
             service.stop()
 

@@ -49,7 +49,7 @@ jobs:
       - name: Verify the HTTP service with PostgreSQL
         env:
           DATABASE_URL: postgresql://local_ai:local_ai_test@127.0.0.1:5432/local_ai_test
-        run: uv run --locked --python 3.12 python tests/e2e/verify_api.py --binary target/debug/local-ai
+        run: uv run --locked --python 3.12 python tests/e2e/verify_api.py --binary target/debug/local-ai --verify-tls
 
   worker:
     strategy:

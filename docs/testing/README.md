@@ -29,5 +29,5 @@ Point the test at an empty, disposable PostgreSQL database. It exercises the rea
 
 ```bash
 DATABASE_URL="postgresql:///local_ai_test?host=/var/run/postgresql&user=$USER" \
-  uv run --locked python tests/e2e/verify_api.py --binary target/debug/local-ai
+  uv run --locked python tests/e2e/verify_api.py --binary target/debug/local-ai --verify-tls
 ```
