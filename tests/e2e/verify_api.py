@@ -230,6 +230,12 @@ def run(service):
     request(f"{prefix}/artifacts/%2E%2E/hidden", expected=400)
     deployments = f"{prefix}/deployments"
     request(deployments, method="POST", payload={"name": "bad", "model": "../models"}, expected=400)
+    request(
+        deployments,
+        method="POST",
+        payload={"name": "missing tokenizer", "model": "models/base"},
+        expected=400,
+    )
     deployment = request(
         deployments, method="POST", payload={"name": "CPU text", "model": final_path}, expected=201
     )
@@ -257,8 +263,10 @@ def run(service):
 
 def verify_tls_and_rotation(service: Service, directory: Path) -> None:
     service.stop()
+    unsafe_command = service.command.copy()
+    unsafe_command[unsafe_command.index("--bind") + 1] = f"0.0.0.0:{service.port}"
     unsafe = subprocess.run(
-        [*service.command, "--bind", f"0.0.0.0:{service.port}"],
+        unsafe_command,
         capture_output=True,
         text=True,
         check=False,

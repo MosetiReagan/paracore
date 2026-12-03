@@ -1,4 +1,5 @@
 use super::*;
+use tokio::io::AsyncReadExt;
 
 const COLUMNS: &str = "id, project_id, name, model, dataset, enabled, created_at";
 
@@ -88,13 +89,34 @@ pub(super) async fn create(
             "Deployment requires a managed model artifact",
         ));
     }
-    if let Some(dataset) = &payload.dataset {
-        let dataset = artifact_path(&root, dataset).await?;
-        if !is_regular(&dataset.join("manifest.json")).await {
+    let embedded_tokenizer = model.join("tokenizer.json");
+    let embedded = is_regular(&embedded_tokenizer).await;
+    if let Some(dataset_path) = &payload.dataset {
+        let dataset = artifact_path(&root, dataset_path).await?;
+        let tokenizer = dataset.join("tokenizer.json");
+        let manifest = dataset.join("manifest.json");
+        if !is_regular(&tokenizer).await || !is_regular(&manifest).await {
             return Err(ApiError::invalid(
                 "Dataset tokenizer requires a prepared dataset",
             ));
         }
+        let model_vocabulary = model_vocab(&model.join("config.json")).await?;
+        if model_vocab(&manifest).await? != model_vocabulary {
+            return Err(ApiError::invalid(
+                "Dataset vocabulary does not match the model",
+            ));
+        }
+        if embedded
+            && tokenizer_digest(&embedded_tokenizer).await? != tokenizer_digest(&tokenizer).await?
+        {
+            return Err(ApiError::invalid(
+                "Dataset tokenizer does not match the model tokenizer",
+            ));
+        }
+    } else if !embedded {
+        return Err(ApiError::invalid(
+            "Supply a prepared dataset for a model without a tokenizer",
+        ));
     }
     let mut tx = app.db.begin().await?;
     let deployment = sqlx::query_as::<_, Deployment>(&format!(
@@ -208,4 +230,49 @@ async fn is_regular(path: &Path) -> bool {
     tokio::fs::symlink_metadata(path)
         .await
         .is_ok_and(|metadata| metadata.is_file())
+}
+
+async fn model_vocab(path: &Path) -> HttpResult<u64> {
+    let file = open_metadata(path).await?;
+    let mut data = Vec::new();
+    file.take(1024 * 1024 + 1)
+        .read_to_end(&mut data)
+        .await
+        .map_err(ApiError::internal)?;
+    if data.len() > 1024 * 1024 {
+        return Err(ApiError::invalid("Artifact metadata exceeds 1 MiB"));
+    }
+    let json: Value = serde_json::from_slice(&data)
+        .map_err(|_| ApiError::invalid("Invalid artifact metadata"))?;
+    json.get("vocab_size")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| ApiError::invalid("Invalid artifact vocabulary"))
+}
+
+async fn tokenizer_digest(path: &Path) -> HttpResult<[u8; 32]> {
+    let mut file = open_metadata(path).await?;
+    let mut digest = Sha256::new();
+    let mut buffer = [0u8; 8192];
+    loop {
+        let length = file.read(&mut buffer).await.map_err(ApiError::internal)?;
+        if length == 0 {
+            return Ok(digest.finalize().into());
+        }
+        digest.update(&buffer[..length]);
+    }
+}
+
+async fn open_metadata(path: &Path) -> HttpResult<tokio::fs::File> {
+    let file = tokio::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .await
+        .map_err(|_| ApiError::invalid("Cannot open artifact metadata"))?;
+    if !file.metadata().await.map_err(ApiError::internal)?.is_file() {
+        return Err(ApiError::invalid(
+            "Artifact metadata must be a regular file",
+        ));
+    }
+    Ok(file)
 }

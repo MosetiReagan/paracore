@@ -50,6 +50,8 @@ jobs:
         env:
           DATABASE_URL: postgresql://local_ai:local_ai_test@127.0.0.1:5432/local_ai_test
         run: uv run --locked --python 3.12 python tests/e2e/verify_api.py --binary target/debug/local-ai --verify-tls
+      - name: Verify coordinated CPU training and rank recovery
+        run: uv run --locked --python 3.12 python tests/e2e/verify_distributed.py --binary target/debug/local-ai
 
   worker:
     strategy:
