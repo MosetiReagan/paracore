@@ -20,11 +20,13 @@ The working repository began clean at `31f8a99` with only a README. Work proceed
 - The independent [CLI and API suites](docs/testing/README.md) check mathematical loss, checkpoint replay and live PostgreSQL scheduling. The headed dashboard test exercised login, upload, training, recovery, evaluation, deployment controls, inference and artifact downloads.
 - A pinned CPU llama.cpp build loaded GGUF artifacts and matched greedy tokens and next-token log probabilities on eight prompts. [GGUF checks](docs/implementation/gguf.md)
 - Ubuntu 24.04 and Debian 12 x86-64 installers exercised the packaged worker, upgrade, rollback and data-preserving uninstall. [Installation](docs/deployment/README.md)
-- The local and SSH Gloo example exercised a separate Docker network namespace on the x86-64 VM. Two-rank testing killed a worker and resumed to byte-identical final weights. [Distributed deployment](docs/deployment/distributed.md)
+- The final Rust runtime linked for Linux ARM64. Native execution and compatibility certification are still open.
+
+- Gloo trained across two x86-64 VMs with different network addresses. The remote worker was killed after checkpoint step 2. Recovery matched the uninterrupted weights byte for byte after 32 updates. An isolated SSH lease test also exercised heartbeat expiry and reaping. [Distributed measurements](docs/benchmarking/two-vm-gloo.md)
+- Rust, Python and dashboard lock scans found zero known issues after dependency remediation. [Audit evidence](docs/security/dependency-audit.md)
 
 ## Release gates
 
 - Run the configured installation matrix on native ARM64 and the remaining Ubuntu/Debian versions.
-- Measure the fixed workload on independent 8-core/16 GiB and 16-core/32 GiB hosts, including ARM64. [Four-core measurements](docs/benchmarking/ubuntu-24.04-x86_64-smoke.md)
-- Repeat Gloo failover and scaling across distinct physical or virtual hosts. [Same-host scaling](docs/benchmarking/distributed.md)
+- Measure 16-core/32 GiB and native ARM64 workloads. Current x86-64 evidence includes a four-vCPU/8 GiB scope and an eight-vCPU/16 GiB scope. [Benchmark reports](docs/benchmarking/README.md)
 - Collect the compatibility, performance, recovery and dependency evidence into a release certificate after the outstanding runs.

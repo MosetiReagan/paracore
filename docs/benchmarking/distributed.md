@@ -31,5 +31,5 @@ Median step throughput was 1.32 updates/s for one rank and 1.00 updates/s for
 two ranks. The median throughput ratio was 0.762, equivalent to a parallel
 efficiency of 0.381 after dividing by the two-rank resource ratio. Process peak
 RSS rounded to 452–453 MiB for each rank. The pilot measures this workload's
-loopback scaling under shared VM load. Separate-machine scaling, the requested
-hardware matrix, and ARM64 benchmarks remain pending.
+loopback scaling under shared VM load. See the separate [two-VM run](two-vm-gloo.md) for a private-network scaling and
+recovery sample. Native ARM64 and the largest hardware tier are still pending.

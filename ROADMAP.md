@@ -14,5 +14,5 @@ Statuses describe the acceptance evidence in [TASKS.md](TASKS.md). Tests with na
 | M7 Evaluation | VERIFIED | Reference perplexity, throughput, reloadable Safetensors, int8 storage, GGUF and llama.cpp CPU inference |
 | M8 Interfaces | VERIFIED | Rust CLI, durable PostgreSQL API, TLS and browser workflows through inference deployments |
 | M9 Installation | TESTED | Ubuntu 24.04 and Debian 12 source install on x86-64; remaining distribution/architecture matrix pending |
-| M10 Distributed | TESTED | Two local Gloo ranks and SSH to a network-isolated container; physical multi-host failure and scaling tests pending |
-| M11 Certification | BLOCKED | Native ARM64, independent multi-machine tests and the 8-core/16 GiB and 16-core/32 GiB benchmark tiers remain outstanding |
+| M10 Distributed | VERIFIED | Authenticated SSH across two x86-64 VMs, worker loss, bit-exact recovery and measured two-rank scaling |
+| M11 Certification | BLOCKED | Native ARM64, the remaining Linux distribution matrix and the 16-core/32 GiB benchmark tier remain outstanding |
