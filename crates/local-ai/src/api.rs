@@ -1,12 +1,13 @@
 mod db;
 mod deployments;
+mod uploads;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     io,
     net::SocketAddr,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
@@ -15,19 +16,18 @@ use axum::{
     Json, Router,
     body::Body,
     extract::{DefaultBodyLimit, Path as RoutePath, Query, Request, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
 use clap::Args;
-use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use time::OffsetDateTime;
-use tokio::{io::AsyncWriteExt, sync::mpsc, task::JoinSet};
+use tokio::{sync::mpsc, task::JoinSet};
 use tower_http::services::{ServeDir, ServeFile};
 use uuid::Uuid;
 
@@ -54,6 +54,24 @@ pub struct ServeArgs {
     pub python: PathBuf,
     #[arg(long, default_value_t = 1)]
     pub max_jobs: usize,
+    #[arg(long, default_value_t = 256)]
+    pub max_queued_jobs: usize,
+    #[arg(long, default_value_t = 86400)]
+    pub max_queue_wait_seconds: u64,
+    #[arg(long, default_value_t = 512 * 1024 * 1024)]
+    pub worker_memory_reservation_bytes: u64,
+    #[arg(long)]
+    pub scheduler_memory_budget_bytes: Option<u64>,
+    #[arg(long, default_value_t = 120)]
+    pub worker_startup_timeout_seconds: u64,
+    #[arg(long, default_value_t = 900)]
+    pub worker_idle_timeout_seconds: u64,
+    #[arg(long, default_value_t = 604800)]
+    pub worker_timeout_seconds: u64,
+    #[arg(long, default_value_t = 300)]
+    pub upload_timeout_seconds: u64,
+    #[arg(long, default_value_t = 2)]
+    pub max_concurrent_uploads: usize,
     #[arg(long)]
     pub max_threads_per_job: Option<usize>,
     #[arg(long)]
@@ -73,6 +91,12 @@ pub struct ServeArgs {
 #[derive(Clone, Serialize)]
 struct Settings {
     max_jobs: usize,
+    max_queued_jobs: usize,
+    max_queue_wait_seconds: u64,
+    memory_budget_bytes: u64,
+    worker_memory_reservation_bytes: u64,
+    upload_timeout_seconds: u64,
+    max_concurrent_uploads: usize,
     max_threads_per_job: usize,
     max_upload_bytes: usize,
     remote_access: bool,
@@ -86,6 +110,59 @@ struct App {
     settings: Settings,
     thread_budget: usize,
     worker: WorkerConfig,
+    worker_timeouts: worker::WorkerTimeouts,
+    active_uploads: Mutex<HashSet<Uuid>>,
+    upload_slots: tokio::sync::Semaphore,
+    resources: Arc<Mutex<ResourceUsage>>,
+    shutdown: CancellationToken,
+}
+
+#[derive(Default)]
+struct ResourceUsage {
+    workers: usize,
+    threads: usize,
+    memory: u64,
+}
+
+struct ResourcePermit {
+    usage: Arc<Mutex<ResourceUsage>>,
+    threads: usize,
+    memory: u64,
+}
+
+impl Drop for ResourcePermit {
+    fn drop(&mut self) {
+        let mut usage = self.usage.lock().unwrap_or_else(|error| error.into_inner());
+        usage.workers -= 1;
+        usage.threads -= self.threads;
+        usage.memory -= self.memory;
+    }
+}
+
+fn reserve_worker(app: &App, threads: usize) -> Option<ResourcePermit> {
+    let memory = app.settings.worker_memory_reservation_bytes;
+    let mut usage = app
+        .resources
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    if usage.workers >= app.settings.max_jobs
+        || threads > app.thread_budget.saturating_sub(usage.threads)
+        || memory
+            > app
+                .settings
+                .memory_budget_bytes
+                .saturating_sub(usage.memory)
+    {
+        return None;
+    }
+    usage.workers += 1;
+    usage.threads += threads;
+    usage.memory += memory;
+    Some(ResourcePermit {
+        usage: app.resources.clone(),
+        threads,
+        memory,
+    })
 }
 
 #[derive(Debug)]
@@ -243,10 +320,48 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         "--max-jobs must be between 1 and 32"
     );
     ensure!(
+        (1..=32).contains(&args.max_concurrent_uploads),
+        "--max-concurrent-uploads must be between 1 and 32"
+    );
+    ensure!(
         args.max_upload_bytes > 0,
         "--max-upload-bytes must be positive"
     );
+    ensure!(
+        (1..=100_000).contains(&args.max_queued_jobs),
+        "--max-queued-jobs must be between 1 and 100000"
+    );
+    ensure!(
+        args.max_jobs == 1 || args.worker_memory_limit_bytes.is_some(),
+        "Concurrent workers (--max-jobs > 1) require --worker-memory-limit-bytes to enforce the reserved memory bound"
+    );
+    ensure!(
+        args.worker_memory_reservation_bytes > 0,
+        "Worker memory reservation must be positive"
+    );
+    ensure!(
+        [
+            args.max_queue_wait_seconds,
+            args.worker_startup_timeout_seconds,
+            args.worker_idle_timeout_seconds,
+            args.worker_timeout_seconds,
+            args.upload_timeout_seconds
+        ]
+        .iter()
+        .all(|value| *value > 0 && *value <= 31_536_000),
+        "Timeouts must be between one second and one year"
+    );
     let profile = hardware::profile()?;
+    let memory_budget = args
+        .scheduler_memory_budget_bytes
+        .unwrap_or(profile.memory_available_bytes.saturating_mul(4) / 5);
+    let memory_reservation = args
+        .worker_memory_reservation_bytes
+        .max(args.worker_memory_limit_bytes.unwrap_or(0));
+    ensure!(
+        memory_reservation <= memory_budget && memory_budget <= profile.memory_available_bytes,
+        "Worker memory reservation must fit the scheduler budget and available host memory"
+    );
     let max_threads = args
         .max_threads_per_job
         .unwrap_or(profile.effective_threads);
@@ -283,6 +398,15 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
     let database_url = std::env::var("DATABASE_URL").context("DATABASE_URL is required")?;
     let db = PgPoolOptions::new()
         .max_connections(10)
+        .acquire_timeout(Duration::from_secs(3))
+        .after_connect(|connection, _| {
+            Box::pin(async move {
+                sqlx::query("SET statement_timeout = '5s'")
+                    .execute(connection)
+                    .await?;
+                Ok(())
+            })
+        })
         .connect(&database_url)
         .await
         .context("connect to PostgreSQL")?;
@@ -304,12 +428,19 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         bound_workspace == workspace_path,
         "Database is bound to a different workspace"
     );
+    let stop = CancellationToken::new();
     let app = Arc::new(App {
         db,
         workspace: project_root,
         token_digest,
         settings: Settings {
             max_jobs: args.max_jobs,
+            max_queued_jobs: args.max_queued_jobs,
+            max_queue_wait_seconds: args.max_queue_wait_seconds,
+            memory_budget_bytes: memory_budget,
+            worker_memory_reservation_bytes: memory_reservation,
+            upload_timeout_seconds: args.upload_timeout_seconds,
+            max_concurrent_uploads: args.max_concurrent_uploads,
             max_threads_per_job: max_threads,
             max_upload_bytes: args.max_upload_bytes,
             remote_access: args.allow_remote,
@@ -320,9 +451,38 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
             python: args.python,
             memory_limit_bytes: args.worker_memory_limit_bytes,
         },
+        worker_timeouts: worker::WorkerTimeouts {
+            startup: Duration::from_secs(args.worker_startup_timeout_seconds),
+            idle: Duration::from_secs(args.worker_idle_timeout_seconds),
+            total: Duration::from_secs(args.worker_timeout_seconds),
+        },
+        active_uploads: Mutex::new(HashSet::new()),
+        upload_slots: tokio::sync::Semaphore::new(args.max_concurrent_uploads),
+        resources: Arc::new(Mutex::new(ResourceUsage::default())),
+        shutdown: stop.clone(),
     });
+    uploads::recover(&app, true)
+        .await
+        .context("reconcile source uploads")?;
+    for project in sqlx::query_scalar::<_, Uuid>("SELECT id FROM projects")
+        .fetch_all(&app.db)
+        .await?
+    {
+        let root = app.workspace.join(project.to_string());
+        ensure_private_directory(&root).context("Project directory is unavailable or unsafe")?;
+        match worker::cleanup_dataset_spools(&app.worker, &root).await {
+            Ok(report) => {
+                sqlx::query("INSERT INTO audit_log(action,project_id,details) VALUES('dataset.spool.cleanup',$1,$2)")
+                    .bind(project).bind(report).execute(&app.db).await?;
+            }
+            Err(error) => {
+                eprintln!("Dataset spool recovery failed for project {project}: {error}");
+                sqlx::query("INSERT INTO audit_log(action,project_id) VALUES('dataset.spool.cleanup_failed',$1)")
+                    .bind(project).execute(&app.db).await?;
+            }
+        }
+    }
 
-    let stop = CancellationToken::new();
     let router = router(app.clone(), args.dashboard);
     let handle = axum_server::Handle::new();
     let lease_stop = stop.clone();
@@ -415,9 +575,11 @@ fn router(app: Arc<App>, dashboard: Option<PathBuf>) -> Router {
     let api = Router::new()
         .route("/hardware", get(get_hardware))
         .route("/settings", get(get_settings))
+        .route("/queue", get(get_queue))
         .route("/projects", get(list_projects).post(create_project))
         .route("/projects/{id}/artifacts", get(list_artifacts))
-        .route("/projects/{id}/sources/{filename}", put(upload_source))
+        .route("/projects/{id}/sources/{filename}", put(uploads::upload))
+        .route("/projects/{id}/uploads", get(uploads::list))
         .route("/projects/{id}/jobs", get(list_jobs).post(create_job))
         .route("/projects/{id}/artifacts/{*path}", get(download_artifact))
         .route(
@@ -437,10 +599,7 @@ fn router(app: Arc<App>, dashboard: Option<PathBuf>) -> Router {
         .layer(DefaultBodyLimit::max(64 * 1024))
         .layer(middleware::from_fn_with_state(app.clone(), authenticate));
     let router = Router::new()
-        .route(
-            "/healthz",
-            get(|| async { Json(json!({ "status": "ok" })) }),
-        )
+        .route("/healthz", get(health))
         .nest("/api/v1", api)
         .with_state(app);
     if let Some(directory) = dashboard {
@@ -464,6 +623,15 @@ async fn authenticate(State(app): State<Arc<App>>, request: Request, next: Next)
                 .into()
     });
     if !valid {
+        // Deliberately persist only the fixed action, never headers, tokens,
+        // query strings, request bodies or credential-derived fingerprints.
+        if sqlx::query("INSERT INTO audit_log (action) VALUES ('auth.failure')")
+            .execute(&app.db)
+            .await
+            .is_err()
+        {
+            eprintln!("Security audit persistence unavailable: auth.failure");
+        }
         let mut response =
             ApiError::new(StatusCode::UNAUTHORIZED, "A valid bearer token is required")
                 .into_response();
@@ -491,6 +659,52 @@ async fn get_hardware() -> HttpResult<Json<hardware::HardwareProfile>> {
 
 async fn get_settings(State(app): State<Arc<App>>) -> Json<Settings> {
     Json(app.settings.clone())
+}
+
+async fn health(State(app): State<Arc<App>>) -> Response {
+    match tokio::time::timeout(
+        Duration::from_secs(2),
+        sqlx::query("SELECT 1").execute(&app.db),
+    )
+    .await
+    {
+        Ok(Ok(_)) => Json(json!({"status":"ok", "database":"ok"})).into_response(),
+        _ => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({"status":"unavailable", "database":"unavailable"})),
+        )
+            .into_response(),
+    }
+}
+
+async fn get_queue(State(app): State<Arc<App>>) -> HttpResult<Json<Value>> {
+    let (queued, running) = sqlx::query_as::<_, (i64, i64)>(
+        "SELECT count(*) FILTER (WHERE state='queued'), count(*) FILTER (WHERE state='running') FROM jobs"
+    ).fetch_one(&app.db).await?;
+    Ok(Json(json!({
+        "queued": queued, "running": running,
+        "max_queued_jobs": app.settings.max_queued_jobs,
+        "thread_budget": app.thread_budget,
+        "memory_budget_bytes": app.settings.memory_budget_bytes,
+        "worker_memory_reservation_bytes": app.settings.worker_memory_reservation_bytes
+    })))
+}
+
+async fn reserve_queue(app: &App, db: &mut PgConnection) -> HttpResult<()> {
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(LOCK_KEY + 1)
+        .execute(&mut *db)
+        .await?;
+    let queued = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM jobs WHERE state = 'queued'")
+        .fetch_one(db)
+        .await?;
+    if queued >= app.settings.max_queued_jobs as i64 {
+        return Err(ApiError::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Job queue is full; retry after queued work completes",
+        ));
+    }
+    Ok(())
 }
 
 fn ensure_directory(path: &Path) -> io::Result<()> {
@@ -657,7 +871,13 @@ async fn list_artifacts(
     .await
     .map_err(ApiError::internal)?
     .map_err(ApiError::internal)?;
-    Ok(Json(artifacts))
+    let mut visible = Vec::with_capacity(artifacts.len());
+    for artifact in artifacts {
+        if uploads::visible(&app, id, &artifact.path).await? {
+            visible.push(artifact);
+        }
+    }
+    Ok(Json(visible))
 }
 
 async fn artifact_path(root: &Path, relative: &str) -> HttpResult<PathBuf> {
@@ -689,6 +909,10 @@ async fn download_artifact(
     RoutePath((id, relative)): RoutePath<(Uuid, String)>,
 ) -> HttpResult<Response> {
     let root = project_dir(&app, id).await?;
+    if !uploads::visible(&app, id, &relative).await? {
+        return Err(ApiError::missing());
+    }
+    uploads::verify_contents(&app, id, &relative).await?;
     let path = artifact_path(&root, &relative).await?;
     let file = tokio::fs::OpenOptions::new()
         .read(true)
@@ -722,63 +946,6 @@ fn valid_source_name(name: &str) -> bool {
                 .and_then(|extension| extension.to_str()),
             Some("jsonl" | "csv" | "txt" | "parquet")
         )
-}
-
-async fn upload_source(
-    State(app): State<Arc<App>>,
-    RoutePath((id, filename)): RoutePath<(Uuid, String)>,
-    body: Body,
-) -> HttpResult<(StatusCode, Json<Artifact>)> {
-    if !valid_source_name(&filename) {
-        return Err(ApiError::invalid(
-            "Use a plain .jsonl, .csv, .txt, or .parquet filename",
-        ));
-    }
-    let sources = project_dir(&app, id).await?.join("sources");
-    ensure_directory(&sources).map_err(ApiError::internal)?;
-    let temporary = tempfile::Builder::new()
-        .prefix(".upload-")
-        .tempfile_in(&sources)
-        .map_err(ApiError::internal)?;
-    let mut file = tokio::fs::File::from_std(temporary.reopen().map_err(ApiError::internal)?);
-    let mut body = body.into_data_stream();
-    let mut size = 0usize;
-    while let Some(chunk) = body.next().await {
-        let chunk = chunk.map_err(|_| ApiError::invalid("Upload was interrupted"))?;
-        size = size.saturating_add(chunk.len());
-        if size > app.settings.max_upload_bytes {
-            return Err(ApiError::new(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "Upload limit exceeded",
-            ));
-        }
-        file.write_all(&chunk).await.map_err(ApiError::internal)?;
-    }
-    file.sync_all().await.map_err(ApiError::internal)?;
-    drop(file);
-    temporary
-        .persist_noclobber(sources.join(&filename))
-        .map_err(|error| {
-            if error.error.kind() == io::ErrorKind::AlreadyExists {
-                ApiError::conflict("A source with that filename already exists")
-            } else {
-                ApiError::internal(error.error)
-            }
-        })?;
-    std::fs::File::open(&sources)
-        .and_then(|file| file.sync_all())
-        .map_err(ApiError::internal)?;
-    let mut tx = app.db.begin().await?;
-    audit(&mut tx, "source.upload", Some(id), None).await?;
-    tx.commit().await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(Artifact {
-            path: format!("sources/{filename}"),
-            kind: "file",
-            bytes: size as u64,
-        }),
-    ))
 }
 
 async fn audit(
@@ -818,16 +985,25 @@ async fn create_job(
 ) -> HttpResult<(StatusCode, Json<Job>)> {
     let Json(payload) = payload.map_err(|error| ApiError::invalid(error.body_text()))?;
     validate_job_threads(&app, payload.threads)?;
-    if payload.operation.as_str() == "train_distributed_rank" {
+    if matches!(
+        payload.operation,
+        Operation::TrainDistributedRank
+            | Operation::ValidateSource
+            | Operation::CleanupDatasetSpools
+    ) {
         return Err(ApiError::invalid(
-            "Distributed ranks require the local coordinator",
+            "Internal worker operations require their managed runtime workflow",
         ));
     }
     if !payload.spec.is_object() {
         return Err(ApiError::invalid("Job spec must be an object"));
     }
     project_dir(&app, project).await?;
+    if payload.operation == Operation::PrepareDataset {
+        validate_managed_sources(&app, project, &payload.spec).await?;
+    }
     let mut tx = app.db.begin().await?;
+    reserve_queue(&app, &mut tx).await?;
     let job = insert_job(
         &mut tx,
         project,
@@ -839,6 +1015,25 @@ async fn create_job(
     audit(&mut tx, "job.queue", Some(project), Some(job.id)).await?;
     tx.commit().await?;
     Ok((StatusCode::ACCEPTED, Json(job)))
+}
+
+async fn validate_managed_sources(app: &App, project: Uuid, spec: &Value) -> HttpResult<()> {
+    if let Some(sources) = spec.get("sources").and_then(Value::as_array) {
+        for source in sources {
+            let Some(source) = source.as_str() else {
+                return Err(ApiError::invalid("Source paths must be strings"));
+            };
+            if source.starts_with("sources/") {
+                if !uploads::visible(app, project, source).await? {
+                    return Err(ApiError::invalid(
+                        "Source upload is not ready; retry or inspect upload recovery",
+                    ));
+                }
+                uploads::verify_contents(app, project, source).await?;
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_job_threads(app: &App, threads: i32) -> HttpResult<()> {
@@ -933,6 +1128,45 @@ async fn resume_job(
     RoutePath(id): RoutePath<Uuid>,
 ) -> HttpResult<Json<Job>> {
     let mut tx = app.db.begin().await?;
+    // Admission lock precedes the row lock in every queue-writing path.
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(LOCK_KEY + 1)
+        .execute(&mut *tx)
+        .await?;
+    let current = sqlx::query_as::<_, Job>(&format!(
+        "SELECT {JOB_COLUMNS} FROM jobs WHERE id = $1 FOR UPDATE"
+    ))
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(ApiError::missing)?;
+    validate_job_threads(&app, current.threads)?;
+    if current.operation == "train"
+        && matches!(current.state.as_str(), "queued" | "running")
+        && current.spec.get("resume").and_then(Value::as_bool) == Some(true)
+    {
+        tx.commit().await?;
+        return Ok(Json(current));
+    }
+    if current.operation != "train"
+        || !matches!(
+            current.state.as_str(),
+            "failed" | "canceled" | "interrupted"
+        )
+    {
+        return Err(ApiError::conflict(
+            "Only failed, canceled, or interrupted training can be resumed",
+        ));
+    }
+    reserve_queue(&app, &mut tx).await?;
+    if !recoverable_run_exists(
+        &app.workspace.join(current.project_id.to_string()),
+        &current.spec,
+    ) {
+        return Err(ApiError::invalid(
+            "Resume requires published run metadata and a checkpoint; inspect the run before retrying",
+        ));
+    }
     let job = sqlx::query_as::<_, Job>(&format!(
         "UPDATE jobs SET state = 'queued', cancel_requested = false, progress = NULL, result = NULL,
          error = NULL, updated_at = now(), spec = spec || jsonb_build_object('resume', true)
@@ -956,6 +1190,7 @@ async fn resume_job(
 struct Running {
     threads: usize,
     stop: CancellationToken,
+    _permit: ResourcePermit,
 }
 
 struct Finished {
@@ -965,6 +1200,15 @@ struct Finished {
 
 async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationToken) -> Result<()> {
     let mut tx = app.db.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(LOCK_KEY + 1)
+        .execute(&mut *tx)
+        .await?;
+    let mut queue_space = app.settings.max_queued_jobs.saturating_sub(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM jobs WHERE state='queued'")
+            .fetch_one(&mut *tx)
+            .await? as usize,
+    );
     let stale = sqlx::query_as::<_, (Uuid, Uuid, String, bool, i32, i32, Value)>(
         "SELECT id, project_id, operation, cancel_requested, attempts, threads, spec
          FROM jobs WHERE state = 'running' FOR UPDATE",
@@ -976,16 +1220,20 @@ async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationTok
             ("canceled", "job.canceled", None)
         } else if operation == "train"
             && attempts < 3
+            && queue_space > 0
             && threads as usize <= app.settings.max_threads_per_job
             && recoverable_run_exists(&app.workspace.join(project.to_string()), &spec)
         {
             spec["resume"] = Value::Bool(true);
+            queue_space -= 1;
             ("queued", "job.recover", None)
         } else {
             (
                 "interrupted",
                 "job.interrupted",
-                Some("Previous service stopped"),
+                Some(
+                    "Previous service stopped; recovery requires a valid checkpoint, compatible resource limits and available queue capacity (automatic retry limit: 3)",
+                ),
             )
         };
         sqlx::query(
@@ -1000,18 +1248,27 @@ async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationTok
         audit(&mut tx, action, Some(project), Some(id)).await?;
     }
     tx.commit().await?;
+    reconcile_queued(&app).await?;
 
     let (send, mut events) = mpsc::channel::<(Uuid, Value)>(EVENT_CAPACITY);
     let mut running: HashMap<Uuid, Running> = HashMap::new();
     let mut children = JoinSet::new();
     let mut tick = tokio::time::interval(Duration::from_millis(300));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut upload_recovery = tokio::time::Instant::now();
+    let outcome: Result<()> = async {
     loop {
         tokio::select! {
             biased;
-            _ = stop.cancelled() => break,
+            _ = stop.cancelled() => break Ok(()),
             _ = tick.tick() => {
-                sqlx::query("SELECT 1").execute(&mut *lease).await.context("lost scheduler database lease")?;
+                tokio::time::timeout(Duration::from_secs(10), sqlx::query("SELECT 1").execute(&mut *lease))
+                    .await.context("scheduler database lease check timed out")?.context("lost scheduler database lease")?;
+                reconcile_queued(&app).await?;
+                if upload_recovery.elapsed() >= Duration::from_secs(5) {
+                    uploads::recover(&app, false).await?;
+                    upload_recovery = tokio::time::Instant::now();
+                }
                 let cancellations = sqlx::query_scalar::<_, Uuid>(
                     "SELECT id FROM jobs WHERE state = 'running' AND cancel_requested",
                 ).fetch_all(&app.db).await?;
@@ -1022,8 +1279,14 @@ async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationTok
                 }
                 let used_threads = running.values().map(|job| job.threads).sum::<usize>();
                 let mut capacity = app.thread_budget.saturating_sub(used_threads);
-                while running.len() < app.settings.max_jobs && capacity > 0 {
-                    let Some(job) = claim_job(&app.db, capacity, app.settings.max_threads_per_job).await? else {
+                let memory_slots = app.settings.memory_budget_bytes / app.settings.worker_memory_reservation_bytes;
+                while running.len() < app.settings.max_jobs && (running.len() as u64) < memory_slots && capacity > 0 {
+                    // Reservations cap simultaneous jobs. Recheck actual host
+                    // headroom too, since other processes can consume RAM.
+                    if hardware::profile()?.memory_available_bytes < app.settings.worker_memory_reservation_bytes {
+                        break;
+                    }
+                    let Some((job, permit)) = claim_job(&app, capacity, app.settings.max_threads_per_job).await? else {
                         break;
                     };
                     let id = job.id;
@@ -1038,7 +1301,7 @@ async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationTok
                             result: run_job(&app, job, child_cancel, sender).await,
                         }
                     });
-                    running.insert(id, Running { threads, stop: cancellation });
+                    running.insert(id, Running { threads, stop: cancellation, _permit:permit });
                     capacity -= threads;
                 }
             }
@@ -1055,17 +1318,60 @@ async fn schedule(app: Arc<App>, lease: &mut PgConnection, stop: CancellationTok
             }
         }
     }
+    }.await;
 
+    // Losing the DB lease is fail-stop: terminate and reap every managed worker
+    // before releasing the workspace lock. A restart reconciles persisted
+    // running rows, including an uncertain final database write.
     for active in running.values() {
         active.stop.cancel();
     }
     while let Some(value) = children.join_next().await {
-        let finished = value.context("worker supervisor failed during shutdown")?;
+        let finished = match value {
+            Ok(finished) => finished,
+            Err(error) => {
+                eprintln!("Worker supervisor failed during shutdown: {error}");
+                continue;
+            }
+        };
         while let Ok((id, progress)) = events.try_recv() {
-            record_progress(&app.db, id, &progress).await?;
+            if let Err(error) = record_progress(&app.db, id, &progress).await {
+                eprintln!("Progress persistence deferred until recovery for {id}: {error}");
+            }
         }
-        finish_job(&app.db, finished, true).await?;
+        if let Err(error) = finish_job(&app.db, finished, true).await {
+            eprintln!("Final job persistence deferred until recovery: {error}");
+        }
     }
+    outcome
+}
+
+async fn reconcile_queued(app: &App) -> Result<()> {
+    let mut tx = app.db.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(LOCK_KEY + 1)
+        .execute(&mut *tx)
+        .await?;
+    let invalid=sqlx::query_as::<_, (Uuid,Uuid)>(
+        "UPDATE jobs SET state='failed',error=CASE WHEN threads>$1
+          THEN 'Requested threads exceed the current runtime job limit; reduce the request or restore capacity before resuming'
+          ELSE 'Queue wait deadline exceeded; inspect resource availability and resubmit or resume' END,updated_at=now()
+         WHERE state='queued' AND (threads>$1 OR updated_at < now()-make_interval(secs=>$2)) RETURNING id,project_id"
+    ).bind(app.settings.max_threads_per_job.min(app.thread_budget) as i32)
+        .bind(app.settings.max_queue_wait_seconds as f64).fetch_all(&mut *tx).await?;
+    for (id, project) in invalid {
+        audit(&mut tx, "job.admission_failed", Some(project), Some(id)).await?;
+    }
+    // Old releases had no queue bound. Preserve the records and make overflow
+    // actionable instead of loading an unbounded historical queue.
+    let overflow=sqlx::query_as::<_,(Uuid,Uuid)>(
+        "UPDATE jobs SET state='failed',error='Historical queue exceeds configured capacity; resubmit after capacity becomes available',updated_at=now()
+         WHERE id IN(SELECT id FROM jobs WHERE state='queued' ORDER BY created_at,id OFFSET $1) RETURNING id,project_id"
+    ).bind(app.settings.max_queued_jobs as i64).fetch_all(&mut *tx).await?;
+    for (id, project) in overflow {
+        audit(&mut tx, "job.admission_failed", Some(project), Some(id)).await?;
+    }
+    tx.commit().await?;
     Ok(())
 }
 
@@ -1088,10 +1394,32 @@ fn recoverable_run_exists(project: &Path, spec: &Value) -> bool {
     }
     path != project
         && std::fs::symlink_metadata(path.join("run.json")).is_ok_and(|metadata| metadata.is_file())
+        && std::fs::symlink_metadata(path.join("checkpoints"))
+            .is_ok_and(|metadata| metadata.is_dir())
+        && std::fs::read_dir(path.join("checkpoints")).is_ok_and(|entries| {
+            entries.flatten().any(|entry| {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                name.len() == 13
+                    && name.starts_with("step-")
+                    && name[5..].bytes().all(|byte| byte.is_ascii_digit())
+                    && entry.file_type().is_ok_and(|kind| kind.is_dir())
+                    && std::fs::symlink_metadata(entry.path().join("manifest.json"))
+                        .is_ok_and(|metadata| metadata.is_file())
+            })
+        })
 }
 
-async fn claim_job(db: &PgPool, threads: usize, maximum: usize) -> Result<Option<Job>> {
-    let mut tx = db.begin().await?;
+async fn claim_job(
+    app: &App,
+    threads: usize,
+    maximum: usize,
+) -> Result<Option<(Job, ResourcePermit)>> {
+    let mut tx = app.db.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(LOCK_KEY + 1)
+        .execute(&mut *tx)
+        .await?;
     let job = sqlx::query_as::<_, Job>(&format!(
         "UPDATE jobs SET state = 'running', updated_at = now(), attempts = attempts + 1
          WHERE id = (
@@ -1106,11 +1434,15 @@ async fn claim_job(db: &PgPool, threads: usize, maximum: usize) -> Result<Option
     .bind(threads.min(maximum).min(i32::MAX as usize) as i32)
     .fetch_optional(&mut *tx)
     .await?;
-    if let Some(job) = &job {
-        audit(&mut tx, "job.start", Some(job.project_id), Some(job.id)).await?;
-    }
+    let Some(job) = job else {
+        return Ok(None);
+    };
+    let Some(permit) = reserve_worker(app, job.threads as usize) else {
+        return Ok(None);
+    };
+    audit(&mut tx, "job.start", Some(job.project_id), Some(job.id)).await?;
     tx.commit().await?;
-    Ok(job)
+    Ok(Some((job, permit)))
 }
 
 async fn run_job(
@@ -1121,12 +1453,17 @@ async fn run_job(
 ) -> Result<Value> {
     let operation: Operation = serde_json::from_value(Value::String(job.operation))
         .context("Stored job operation is invalid")?;
+    if operation == Operation::PrepareDataset {
+        validate_managed_sources(app, job.project_id, &job.spec)
+            .await
+            .map_err(|error| anyhow::anyhow!(error.message))?;
+    }
     let workspace = app.workspace.join(job.project_id.to_string());
     ensure!(
         tokio::fs::symlink_metadata(&workspace).await?.is_dir(),
         "Project directory is unavailable"
     );
-    worker::run(
+    worker::run_with_timeouts(
         &app.worker,
         worker::Request {
             operation,
@@ -1135,6 +1472,7 @@ async fn run_job(
             spec: job.spec,
         },
         cancellation,
+        app.worker_timeouts,
         |data| {
             let _ = send.try_send((job.id, data));
         },

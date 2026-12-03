@@ -25,6 +25,11 @@ pub(super) fn migrations() -> Migrator {
             "deployments",
             include_str!("../../migrations/0003_deployments.sql"),
         ),
+        (
+            4,
+            "runtime hardening",
+            include_str!("../../migrations/0004_runtime_hardening.sql"),
+        ),
     ];
     Migrator {
         migrations: Cow::Owned(

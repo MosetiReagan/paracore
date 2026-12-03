@@ -23,7 +23,7 @@ enum Command {
     /// Report Linux CPU, available memory, cgroup limits, and NUMA topology.
     Hardware,
     /// Start the authenticated PostgreSQL-backed API and optional dashboard.
-    Serve(api::ServeArgs),
+    Serve(Box<api::ServeArgs>),
     /// Run a CPU training job across registered local and SSH workers.
     Distributed {
         #[command(subcommand)]
@@ -62,7 +62,7 @@ enum DistributedCommand {
 #[tokio::main]
 async fn main() -> Result<()> {
     match Cli::parse().command {
-        Command::Serve(args) => api::serve(args).await?,
+        Command::Serve(args) => api::serve(*args).await?,
         Command::Hardware => {
             println!("{}", serde_json::to_string_pretty(&hardware::profile()?)?);
         }

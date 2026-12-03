@@ -207,6 +207,7 @@ pub(super) async fn generate(
     if let Some(dataset) = deployment.dataset {
         spec["dataset"] = Value::String(dataset);
     }
+    reserve_queue(&app, &mut tx).await?;
     let job = insert_job(
         &mut tx,
         deployment.project_id,
