@@ -122,6 +122,8 @@ def server_command(
         str(model_file.absolute()),
         "--host",
         host,
+        "--cors-origins",
+        "localhost",
         "--port",
         str(port),
         "--ctx-size",

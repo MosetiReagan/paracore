@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import gguf
@@ -225,6 +225,7 @@ def test_cpu_runtime_preflights_original_head_dimension_and_artifact(tmp_path):
     assert policy["q_row_stride_bytes"] == 24
     assert command[command.index("--flash-attn") + 1] == "off"
     assert command[command.index("--ctx-size") + 1] == "32"
+    assert command[command.index("--cors-origins") + 1] == "localhost"
     assert model.config.d_model == 24 and model.config.n_heads == 4
     with pytest.raises(ValueError, match="head dimension 6.*stride 24"):
         server_command(output, sys.executable, flash_attention="on")
@@ -360,3 +361,103 @@ def test_gguf_rejects_non_finite_weights_before_publishing(tmp_path):
         write_gguf(model, tokenizer_path, output)
     assert not output.exists()
     assert not output.with_suffix(".runtime.json").exists()
+
+
+def test_cpu_launcher_enforces_local_http_request_boundary(tmp_path):
+    if not (executable := os.getenv("LOCAL_AI_LLAMA_SERVER")):
+        pytest.skip("set LOCAL_AI_LLAMA_SERVER to a llama-server binary")
+    torch.set_num_threads(1)
+    model, tokenizer, tokenizer_path = export_fixture(tmp_path, d_model=24)
+    output = tmp_path / "model.gguf"
+    write_gguf(model, tokenizer_path, output)
+    with socket.socket(socket.AF_INET) as reservation:
+        reservation.bind(("127.0.0.1", 0))
+        port = reservation.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    log_path = tmp_path / "local-http-boundary.log"
+    with log_path.open("wb") as log:
+        server = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "local_ai_worker.gguf_runtime",
+                "--model",
+                str(output),
+                "--server",
+                executable,
+                "--port",
+                str(port),
+            ],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
+    try:
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and server.poll() is None:
+            try:
+                with urlopen(f"{url}/health", timeout=1) as response:
+                    if json.load(response)["status"] == "ok":
+                        break
+            except (URLError, TimeoutError):
+                time.sleep(0.05)
+        else:
+            pytest.fail(f"CPU launcher did not become healthy:\n{log_path.read_text()}")
+        for origin in ("https://untrusted.example", "null"):
+            request = Request(
+                f"{url}/completion",
+                headers={
+                    "Origin": origin,
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "Content-Type",
+                },
+                method="OPTIONS",
+            )
+            with urlopen(request, timeout=10) as response:
+                # The pinned server answers preflight before its request-origin
+                # middleware. Denial here means no permission-bearing header.
+                assert response.status == 200
+                assert response.headers.get("Access-Control-Allow-Origin") is None
+        payload = json.dumps(
+            {
+                "prompt": tokenizer.encode(" hello", add_special_tokens=False).ids,
+                "n_predict": 1,
+                "temperature": -1,
+                "cache_prompt": False,
+                "return_tokens": True,
+            }
+        ).encode()
+        for headers in ({}, {"Origin": url}):
+            request = Request(
+                f"{url}/completion",
+                payload,
+                {"Content-Type": "application/json"} | headers,
+                method="POST",
+            )
+            with urlopen(request, timeout=10) as response:
+                assert response.status == 200
+                assert len(json.load(response)["tokens"]) == 1
+        for headers in (
+            {"Origin": "https://untrusted.example"},
+            {"Origin": "https://untrusted.example", "Content-Type": "text/plain"},
+            {"Origin": "null"},
+            {"Origin": "http://127.0.0.1:1"},
+            {"Sec-Fetch-Site": "cross-site"},
+            {"Host": "untrusted.example"},
+            {"Host": f"127.0.0.1.untrusted.example:{port}"},
+        ):
+            request = Request(
+                f"{url}/completion",
+                payload,
+                {"Content-Type": "application/json"} | headers,
+                method="POST",
+            )
+            with pytest.raises(HTTPError) as error:
+                urlopen(request, timeout=10)
+            assert error.value.code == 403, (headers, error.value.read())
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait(timeout=5)

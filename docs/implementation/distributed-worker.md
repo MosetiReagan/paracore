@@ -43,3 +43,12 @@ one rank and restarting both from a shared checkpoint. They also exercised rank
 configuration disagreement. Run `uv run pytest -q tests/test_distributed.py`
 to reproduce the worker checks. Rank 0 reports its own process RSS and CPU time.
 `tokens_per_second` is global token count divided by rank 0's update wall time.
+
+Each rank destroys its Gloo process group before returning a successful worker
+result. The worker initializes PyTorch's public distributed-autograd helpers before
+creating that group: the pinned library otherwise captures a live default group
+in import-time function defaults during AdamW's lazy imports, retaining native
+threads until interpreter shutdown. A fresh-process regression requires both
+group release and native Gloo/TCPStore thread cleanup before publishing success.
+Rank failure and recovery tests continue to require genuine process exit statuses
+and exact restored model tensors.
