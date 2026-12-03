@@ -22,18 +22,14 @@ def integer(
     return value
 
 
-def number(
-    spec: Mapping, name: str, minimum: float, maximum: float, default: float
-) -> float:
+def number(spec: Mapping, name: str, minimum: float, maximum: float, default: float) -> float:
     value = spec.get(name, default)
     if (
         type(value) not in {int, float}
         or not minimum <= value <= maximum
         or not math.isfinite(value)
     ):
-        raise ValueError(
-            f"{name} must be a finite number between {minimum} and {maximum}"
-        )
+        raise ValueError(f"{name} must be a finite number between {minimum} and {maximum}")
     return float(value)
 
 

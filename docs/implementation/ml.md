@@ -32,3 +32,24 @@ Progress events report optimizer updates, examples, non-padding target tokens, l
 wall and CPU times, throughput, sampled average RSS and process peak RSS. Throughput
 uses optimizer-step wall time inclusive of batch reads during training. The final model
 includes the exact dataset tokenizer for inference.
+
+## Checkpoints and recovery
+
+The training run directory owns immutable `run.json` and a `checkpoints` directory.
+An exclusive process lock guards train and resume. `checkpoint_every` and
+`keep_checkpoints` default to 1 and 2. Workers always checkpoint the final update.
+The committed checkpoint path and duration appear in the corresponding progress event.
+
+A checkpoint contains Safetensors for model, optimizer tensors and CPU RNG, plus JSON
+for the learning-rate scheduler, optimizer groups and training counters. Each checkpoint
+is bound to the run metadata and verified against SHA-256 before loading. The worker
+fsyncs a staging directory and publishes it without overwriting prior checkpoints.
+The recorded cursor counts packed examples, so restart seeks to the exact point in the
+stream instead of replaying completed updates.
+
+Submit the original training request with `resume: true` to recover. Dataset, model,
+hyperparameters, total steps, CPU thread count and PyTorch version must match.
+The worker selects the latest verified checkpoint. If a newer checkpoint is corrupt,
+it reports the rejected path, quarantines it and resumes from the latest valid one.
+If a run has no checkpoint yet, resume starts from the original initialization.
+Checkpoint recovery is deterministic for the tested CPU and software configuration.

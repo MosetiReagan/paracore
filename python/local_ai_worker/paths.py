@@ -15,17 +15,11 @@ _MAX_JSON_BYTES = 1 << 20
 
 
 def workspace_path(workspace: Path, value: object, *, must_exist: bool = True) -> Path:
-    if (
-        not isinstance(value, str)
-        or len(value) > 1024
-        or any(ord(char) < 32 for char in value)
-    ):
+    if not isinstance(value, str) or len(value) > 1024 or any(ord(char) < 32 for char in value):
         raise ValueError("artifact path must be a project-relative string")
     parts = value.split("/")
     if any(part in {"", ".", ".."} or "\\" in part for part in parts):
-        raise ValueError(
-            "artifact path must be a project-relative path without traversal"
-        )
+        raise ValueError("artifact path must be a project-relative path without traversal")
     current = workspace
     for index, part in enumerate(parts):
         current /= part
@@ -38,9 +32,7 @@ def workspace_path(workspace: Path, value: object, *, must_exist: bool = True) -
         if stat.S_ISLNK(mode):
             raise ValueError(f"symbolic links are forbidden in artifact paths: {value}")
         if index < len(parts) - 1 and not stat.S_ISDIR(mode):
-            raise ValueError(
-                f"artifact path has a component that is not a directory: {value}"
-            )
+            raise ValueError(f"artifact path has a component that is not a directory: {value}")
     return current
 
 
@@ -65,8 +57,7 @@ def _invalid_constant(constant: str) -> None:
 
 def write_json(path: Path, value: object) -> None:
     path.write_text(
-        json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
-        + "\n",
+        json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n",
         encoding="utf-8",
     )
 

@@ -1,5 +1,6 @@
 import itertools
 
+import pytest
 import torch
 from local_ai_worker.batches import open_dataset
 from local_ai_worker.data import prepare
@@ -11,8 +12,7 @@ def dataset(workspace):
     text = workspace / "train.txt"
     text.write_text(
         "\n".join(
-            f"domain corpus record {i:03d} with unique token sequence {i + 52}"
-            for i in range(48)
+            f"domain corpus record {i:03d} with unique token sequence {i + 52}" for i in range(48)
         ),
         encoding="utf-8",
     )
@@ -93,3 +93,79 @@ def test_batch_cursor_matches_uninterrupted_batches(tmp_path):
     resumed = prepared.batches("train", 3, start=count, cycle=True)
     for expected, resumed_batch in itertools.islice(zip(full, resumed), 12):
         torch.testing.assert_close(expected, resumed_batch, rtol=0, atol=0)
+
+
+class PauseTraining(Exception):
+    pass
+
+
+def test_checkpoint_restores_exact_weights_and_schedule(tmp_path):
+    torch.set_num_threads(1)
+    prepared = dataset(tmp_path)
+    initial = initial_model(tmp_path, prepared)
+    spec = {
+        "dataset": "packed",
+        "output": "interrupted",
+        "model": initial,
+        "steps": 6,
+        "batch_size": 4,
+        "grad_accum": 3,
+        "warmup_steps": 2,
+        "seed": 71,
+        "checkpoint_every": 2,
+        "keep_checkpoints": 2,
+        "activation_checkpointing": True,
+    }
+
+    def stop_after_checkpoint(event):
+        if event.get("checkpoint"):
+            assert "checkpoint_seconds" in event
+            assert event["checkpoint"].endswith("step-00000002")
+            raise PauseTraining
+
+    with pytest.raises(PauseTraining):
+        train(tmp_path, spec, stop_after_checkpoint)
+    progress = []
+    resumed = train(tmp_path, spec | {"resume": True}, progress.append)
+    uninterrupted = train(tmp_path, spec | {"output": "reference"}, lambda _: None)
+    assert [event["step"] for event in progress] == [2, 3, 4, 5, 6]
+    assert progress[0]["resumed"] is True
+    assert resumed["loss"] == uninterrupted["loss"]
+    assert resumed["tokens"] == uninterrupted["tokens"]
+    assert resumed["examples"] == uninterrupted["examples"]
+    weights = load_model(tmp_path / resumed["model"]).state_dict()
+    expected = load_model(tmp_path / uninterrupted["model"]).state_dict()
+    for key, tensor in expected.items():
+        torch.testing.assert_close(weights[key], tensor, rtol=0, atol=0)
+    assert sorted(p.name for p in (tmp_path / "interrupted/checkpoints").iterdir()) == [
+        "step-00000004",
+        "step-00000006",
+    ]
+    repeated = train(tmp_path, spec | {"resume": True}, lambda _: None)
+    assert repeated["model"] == resumed["model"]
+    with pytest.raises(ValueError, match="differs"):
+        train(tmp_path, spec | {"resume": True, "batch_size": 2}, lambda _: None)
+
+
+def test_checkpoint_corruption_falls_back_to_last_valid_step(tmp_path):
+    torch.set_num_threads(1)
+    prepared = dataset(tmp_path)
+    initial = initial_model(tmp_path, prepared)
+    spec = {
+        "dataset": "packed",
+        "output": "run",
+        "model": initial,
+        "steps": 3,
+        "keep_checkpoints": 2,
+    }
+    original = train(tmp_path, spec, lambda _: None)
+    with (tmp_path / original["checkpoint"] / "optimizer.safetensors").open("ab") as stream:
+        stream.write(b"corruption")
+    events = []
+    restored = train(tmp_path, spec | {"resume": True}, events.append)
+    assert restored["loss"] == original["loss"]
+    assert restored["checkpoint"] == original["checkpoint"]
+    assert events[0]["checkpoint_rejected"] == original["checkpoint"]
+    assert events[1]["step"] == 2
+    assert events[1]["resumed"] is True
+    assert len(list((tmp_path / "run/checkpoints").glob(".corrupt-step-00000003-*"))) == 1

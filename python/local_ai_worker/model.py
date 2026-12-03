@@ -55,9 +55,7 @@ class ModelConfig:
     def parameter_count(self) -> int:
         width = self.d_model
         block = 4 * width**2 + 2 * width * self.d_ff + 9 * width + self.d_ff
-        return (
-            2 * self.vocab_size + self.block_size + 2
-        ) * width + self.n_layers * block
+        return (2 * self.vocab_size + self.block_size + 2) * width + self.n_layers * block
 
 
 class TransformerBlock(nn.Module):
@@ -91,9 +89,7 @@ class TransformerBlock(nn.Module):
             attention.transpose(1, 2).reshape(batch, positions, width)
         )
         hidden = hidden + F.dropout(attention, self.dropout, self.training)
-        ffn = self.ffn_out(
-            F.gelu(self.ffn_in(self.ffn_norm(hidden)), approximate="tanh")
-        )
+        ffn = self.ffn_out(F.gelu(self.ffn_in(self.ffn_norm(hidden)), approximate="tanh"))
         return hidden + F.dropout(ffn, self.dropout, self.training)
 
 
@@ -104,9 +100,7 @@ class Decoder(nn.Module):
         self.activation_checkpointing = False
         self.tokens = nn.Embedding(config.vocab_size, config.d_model)
         self.positions = nn.Embedding(config.block_size, config.d_model)
-        self.blocks = nn.ModuleList(
-            TransformerBlock(config) for _ in range(config.n_layers)
-        )
+        self.blocks = nn.ModuleList(TransformerBlock(config) for _ in range(config.n_layers))
         self.norm = nn.LayerNorm(config.d_model)
         self.lm_head = nn.Linear(config.d_model, config.vocab_size, bias=False)
         self.apply(self._initialize)
@@ -174,15 +168,11 @@ def load_model(path: Path) -> Decoder:
     config, _ = verify_model(path)
     admit_model(config)
     model = Decoder(config)
-    model.load_state_dict(
-        load_file(file_path(path, _WEIGHTS), device="cpu"), strict=True
-    )
+    model.load_state_dict(load_file(file_path(path, _WEIGHTS), device="cpu"), strict=True)
     return model
 
 
-def admit_model(
-    config: ModelConfig, *, multiplier: int = 3, extra_bytes: int = 0
-) -> None:
+def admit_model(config: ModelConfig, *, multiplier: int = 3, extra_bytes: int = 0) -> None:
     """Reject an allocation whose conservative estimate exceeds host availability."""
     from .resources import available_memory
 

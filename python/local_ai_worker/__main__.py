@@ -69,9 +69,7 @@ def _dispatch() -> dict:
         torch.set_num_threads(threads)
         torch.set_num_interop_threads(1)
     module = importlib.import_module(f".{module_name}", package=__package__)
-    return getattr(module, function_name)(
-        workspace, spec, lambda update: _emit("progress", update)
-    )
+    return getattr(module, function_name)(workspace, spec, lambda update: _emit("progress", update))
 
 
 def main() -> int:

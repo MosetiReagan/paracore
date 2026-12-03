@@ -80,14 +80,10 @@ class PackedDataset:
                         continue
                     values = rows.values.slice(rows.offset * width, len(rows) * width)
                     if rows.null_count or values.null_count:
-                        raise ValueError(
-                            f"packed dataset contains null tokens: {split}"
-                        )
+                        raise ValueError(f"packed dataset contains null tokens: {split}")
                     raw = values.to_numpy(zero_copy_only=True)
                     if raw.min() < 0 or raw.max() >= self.vocab_size:
-                        raise ValueError(
-                            f"packed dataset contains out-of-range tokens: {split}"
-                        )
+                        raise ValueError(f"packed dataset contains out-of-range tokens: {split}")
                     tensor = torch.from_numpy(raw.astype(np.int64).reshape(-1, width))
                     room = batch_size - buffered
                     parts.append(tensor[:room])

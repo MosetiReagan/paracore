@@ -38,9 +38,7 @@ def worker(workspace, operation, spec, *, version=1):
         capture_output=True,
         check=False,
     )
-    return completed.returncode, [
-        json.loads(line) for line in completed.stdout.splitlines()
-    ]
+    return completed.returncode, [json.loads(line) for line in completed.stdout.splitlines()]
 
 
 def test_model_is_causal_and_reports_parameter_count():
