@@ -60,6 +60,18 @@ jobs:
           uv run --locked python -c 'import torch; assert torch.version.cuda is None and torch.version.hip is None'
           uv run --locked pytest
 
+  rust-dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Audit Rust dependencies
+        run: |
+          rustup toolchain install --profile minimal
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit
+
   dashboard:
     runs-on: ubuntu-24.04
     defaults:
@@ -75,6 +87,7 @@ jobs:
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
       - run: npm ci
+      - run: npm audit
       - run: npm run lint
       - run: npm test
       - run: npm run build
