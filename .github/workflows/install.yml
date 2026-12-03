@@ -1,0 +1,79 @@
+name: Linux release installation
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "docs/deployment/**"
+      - ".github/workflows/install.yml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "uv.lock"
+      - "dashboard/package-lock.json"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build and compare source packages
+        run: |
+          scripts/package.sh "$RUNNER_TEMP/first"
+          scripts/package.sh "$RUNNER_TEMP/second"
+          diff -r "$RUNNER_TEMP/first" "$RUNNER_TEMP/second"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: local-ai-source
+          path: ${{ runner.temp }}/first/**
+          if-no-files-found: error
+
+  install:
+    needs: package
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        image: ["ubuntu:22.04", "ubuntu:24.04", "debian:12", "debian:13"]
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install native build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential ca-certificates curl git libssl-dev pkg-config shellcheck
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: local-ai-source
+          path: release
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.13.7"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Install Rustup
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o "$RUNNER_TEMP/rustup-init.sh"
+          sh "$RUNNER_TEMP/rustup-init.sh" -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Verify and exercise the installation
+        working-directory: release
+        run: |
+          sha256sum -c ./*.sha256
+          tar -xzf ./*.tar.gz
+          source_dir=$(find . -maxdepth 1 -type d -name 'local-ai-*' -print -quit)
+          shellcheck "$source_dir"/scripts/{install,local-ai-launch,package,test-install}.sh
+          "$source_dir/scripts/test-install.sh" "$source_dir"
