@@ -1,0 +1,283 @@
+"""Validation, portable model exports and local autoregressive inference."""
+
+import math
+import resource
+import shutil
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import torch
+from safetensors.torch import load_file, save_file
+from tokenizers import Tokenizer
+from torch.nn import functional as F
+
+from .batches import open_dataset
+from .config import fields, integer, number
+from .model import Decoder, ModelConfig, admit_model, load_model, save_model, verify_model
+from .paths import (
+    atomic_directory,
+    file_path,
+    read_json,
+    sha256_file,
+    workspace_path,
+    write_json,
+)
+
+_QUANTIZED_FILE = "model.int8.safetensors"
+_QUANTIZED_METADATA = "quantization.json"
+_TOKENIZER = "tokenizer.json"
+
+
+def _peak_rss() -> int:
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+
+
+def _verified_tokenizer(model_path: Path, files: dict, dataset_path: Path | None) -> Path | None:
+    own = file_path(model_path, _TOKENIZER) if _TOKENIZER in files else None
+    dataset = file_path(dataset_path, _TOKENIZER) if dataset_path is not None else None
+    if own is not None and dataset is not None and sha256_file(own) != sha256_file(dataset):
+        raise ValueError("model and dataset use different tokenizers")
+    return own or dataset
+
+
+def _load_quantized(path: Path) -> tuple[Decoder, dict]:
+    manifest = read_json(file_path(path, _QUANTIZED_METADATA))
+    manifest = fields(manifest, {"version", "format", "files"})
+    integer(manifest, "version", 1, 1)
+    if manifest.get("format") != "int8-rowwise":
+        raise ValueError("unsupported quantization format")
+    files = manifest.get("files")
+    required = {_QUANTIZED_FILE, "config.json"}
+    if not isinstance(files, dict) or files.keys() not in (required, required | {_TOKENIZER}):
+        raise ValueError("invalid quantized model file index")
+    for name, digest in files.items():
+        if sha256_file(file_path(path, name)) != digest:
+            raise ValueError(f"quantized model integrity check failed: {name}")
+    config = ModelConfig.parse(read_json(file_path(path, "config.json")))
+    admit_model(config)
+    model = Decoder(config)
+    stored = load_file(file_path(path, _QUANTIZED_FILE), device="cpu")
+    weights = {}
+    for name, expected in model.state_dict().items():
+        weight = stored.pop(name, None)
+        if weight is None or weight.shape != expected.shape:
+            raise ValueError(f"quantized tensor shape mismatch: {name}")
+        if expected.ndim == 2:
+            scale = stored.pop(f"{name}.scale", None)
+            if (
+                weight.dtype != torch.int8
+                or scale is None
+                or scale.dtype != torch.float32
+                or scale.shape != (weight.shape[0], 1)
+                or not bool(torch.isfinite(scale).all() and (scale > 0).all())
+            ):
+                raise ValueError(f"invalid quantized tensor or scale: {name}")
+            weight = weight.float().mul_(scale)
+        elif weight.dtype != expected.dtype:
+            raise ValueError(f"invalid tensor dtype: {name}")
+        weights[name] = weight
+    if stored:
+        raise ValueError("unexpected quantized model tensors")
+    model.load_state_dict(weights)
+    return model, files
+
+
+def _open_model(path: Path) -> tuple[Decoder, dict]:
+    if (path / _QUANTIZED_METADATA).exists() or (path / _QUANTIZED_METADATA).is_symlink():
+        model, files = _load_quantized(path)
+    else:
+        _, manifest = verify_model(path)
+        model, files = load_model(path), manifest["files"]
+    return model.eval(), files
+
+
+@torch.inference_mode()
+def evaluate(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+    fields(spec, {"model", "dataset", "batch_size", "max_batches"})
+    batch_size = integer(spec, "batch_size", 1, 4096, 1)
+    maximum = integer(spec, "max_batches", 1, 10_000_000) if "max_batches" in spec else None
+    model_path = workspace_path(workspace, spec.get("model"))
+    dataset = open_dataset(workspace, spec.get("dataset"))
+    model, files = _open_model(model_path)
+    if (
+        model.config.vocab_size != dataset.vocab_size
+        or model.config.block_size < dataset.block_size
+    ):
+        raise ValueError("model vocabulary or context does not match dataset")
+    _verified_tokenizer(model_path, files, dataset.path)
+    admit_model(
+        model.config,
+        multiplier=1,
+        extra_bytes=batch_size * dataset.block_size * model.config.vocab_size * 12,
+    )
+    start = time.perf_counter()
+    loss_sum = 0.0
+    batches = 0
+    tokens = 0
+    for batch in dataset.batches("validation", batch_size):
+        targets = batch[:, 1:]
+        used = int((targets != dataset.pad_token_id).sum())
+        if used:
+            logits = model(batch[:, :-1])
+            loss_sum += float(
+                F.cross_entropy(
+                    logits.flatten(0, 1),
+                    targets.reshape(-1),
+                    ignore_index=dataset.pad_token_id,
+                    reduction="sum",
+                )
+            )
+            tokens += used
+        batches += 1
+        if batches == 1 or batches % 25 == 0:
+            progress({"batches": batches, "tokens": tokens, "loss": loss_sum / max(tokens, 1)})
+        if maximum is not None and batches >= maximum:
+            break
+    if not tokens:
+        raise ValueError("the validation split contains no non-padding targets")
+    elapsed = max(time.perf_counter() - start, 1e-9)
+    loss = loss_sum / tokens
+    if not math.isfinite(loss) or loss > 700:
+        raise ValueError("validation loss is outside the finite perplexity range")
+    return {
+        "loss": loss,
+        "perplexity": math.exp(loss),
+        "batches": batches,
+        "tokens": tokens,
+        "tokens_per_second": tokens / elapsed,
+        "elapsed_seconds": elapsed,
+        "peak_rss_bytes": _peak_rss(),
+    }
+
+
+def _write_int8(model: Decoder, path: Path, model_path: Path, tokenizer: Path | None) -> None:
+    tensors = {}
+    for name, weight in model.state_dict().items():
+        if weight.ndim != 2:
+            tensors[name] = weight
+            continue
+        if not bool(torch.isfinite(weight).all()):
+            raise ValueError(f"cannot quantize non-finite tensor: {name}")
+        scale = weight.abs().amax(dim=1, keepdim=True) / 127
+        scale.masked_fill_(scale == 0, 1)
+        tensors[name] = (weight / scale).round().clamp(-127, 127).to(torch.int8)
+        tensors[f"{name}.scale"] = scale
+    save_file(tensors, path / _QUANTIZED_FILE, metadata={"format": "int8-rowwise"})
+    shutil.copyfile(file_path(model_path, "config.json"), path / "config.json")
+    names = [_QUANTIZED_FILE, "config.json"]
+    if tokenizer is not None:
+        shutil.copyfile(tokenizer, path / _TOKENIZER)
+        names.append(_TOKENIZER)
+    write_json(
+        path / _QUANTIZED_METADATA,
+        {
+            "version": 1,
+            "format": "int8-rowwise",
+            "files": {name: sha256_file(path / name) for name in names},
+        },
+    )
+
+
+@torch.inference_mode()
+def export(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+    fields(spec, {"model", "output", "format", "dataset"})
+    kind = spec.get("format", "safetensors")
+    if not isinstance(kind, str) or kind not in {"safetensors", "int8", "gguf"}:
+        raise ValueError("format must be safetensors, int8, or gguf")
+    model_path = workspace_path(workspace, spec.get("model"))
+    destination = workspace_path(workspace, spec.get("output"), must_exist=False)
+    _, manifest = verify_model(model_path)
+    model = load_model(model_path)
+    dataset_path = None
+    if "dataset" in spec:
+        dataset = open_dataset(workspace, spec["dataset"])
+        if dataset.vocab_size != model.config.vocab_size:
+            raise ValueError("dataset vocabulary does not match model")
+        dataset_path = dataset.path
+    tokenizer = _verified_tokenizer(model_path, manifest["files"], dataset_path)
+    with atomic_directory(destination) as stage:
+        match kind:
+            case "safetensors":
+                save_model(model, stage, tokenizer=tokenizer)
+            case "int8":
+                _write_int8(model, stage, model_path, tokenizer)
+            case "gguf":
+                from .gguf_export import write_gguf
+
+                if tokenizer is None:
+                    raise ValueError("GGUF export requires a model or dataset tokenizer")
+                write_gguf(model, tokenizer, stage / "model.gguf")
+    relative = destination.relative_to(workspace).as_posix()
+    result = {
+        "artifact": relative,
+        "format": kind,
+        "bytes": sum(file.stat().st_size for file in destination.iterdir()),
+    }
+    if kind == "gguf":
+        result["file"] = f"{relative}/model.gguf"
+    return result
+
+
+@torch.inference_mode()
+def infer(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
+    fields(spec, {"model", "dataset", "prompt", "max_new_tokens", "seed", "temperature"})
+    maximum = integer(spec, "max_new_tokens", 1, 2048, 32)
+    seed = integer(spec, "seed", 0, 2**63 - 1, 0)
+    temperature = number(spec, "temperature", 0, 10, 0)
+    prompt = spec.get("prompt")
+    if not isinstance(prompt, str) or not 1 <= len(prompt) <= 16384:
+        raise ValueError("prompt must contain 1 to 16384 characters")
+
+    path = workspace_path(workspace, spec.get("model"))
+    model, files = _open_model(path)
+    dataset = open_dataset(workspace, spec["dataset"]) if "dataset" in spec else None
+    tokenizer_path = _verified_tokenizer(path, files, dataset.path if dataset is not None else None)
+    if tokenizer_path is None:
+        raise ValueError("inference requires a model tokenizer or a prepared dataset")
+    tokenizer = Tokenizer.from_file(str(tokenizer_path))
+    if tokenizer.get_vocab_size() != model.config.vocab_size:
+        raise ValueError("tokenizer vocabulary does not match model")
+    ids = tokenizer.encode(prompt, add_special_tokens=False).ids
+    if not ids:
+        raise ValueError("prompt produces no tokens")
+    generated = []
+    bos_id = tokenizer.token_to_id("<bos>")
+    if bos_id is not None:
+        ids.insert(0, bos_id)
+    eos = tokenizer.token_to_id("<eos>")
+    pad_id = tokenizer.token_to_id("<pad>")
+    blocked = [token for token in (bos_id, pad_id) if token is not None]
+    generator = torch.Generator(device="cpu").manual_seed(seed)
+    context = model.config.block_size
+    admit_model(
+        model.config,
+        multiplier=1,
+        extra_bytes=context * model.config.vocab_size * 8,
+    )
+    start = time.perf_counter()
+    for _ in range(maximum):
+        logits = model(torch.tensor([ids[-context:]], dtype=torch.long))[0, -1]
+        if not bool(torch.isfinite(logits).all()):
+            raise ValueError("model produced non-finite logits")
+        if blocked:
+            logits[blocked] = -torch.inf
+        if temperature:
+            probabilities = torch.softmax((logits - logits.max()) / temperature, dim=-1)
+            token = int(torch.multinomial(probabilities, 1, generator=generator))
+        else:
+            token = int(logits.argmax())
+        generated.append(token)
+        if token == eos:
+            break
+        ids.append(token)
+    elapsed = max(time.perf_counter() - start, 1e-9)
+    return {
+        "text": tokenizer.decode(generated, skip_special_tokens=True),
+        "token_ids": generated,
+        "tokens": len(generated),
+        "tokens_per_second": len(generated) / elapsed,
+        "elapsed_seconds": elapsed,
+        "peak_rss_bytes": _peak_rss(),
+        "stop_reason": "eos" if generated[-1] == eos else "limit",
+    }
