@@ -1,0 +1,5 @@
+start_utc=2026-12-03T19:32:04Z
+Retry after missing standalone executable; pinned go run uses verified local module cache.
+shellcheck_exit=0
+actionlint_exit=0
+end_utc=2026-12-03T19:32:05Z

@@ -1,0 +1,23 @@
+start_utc=2026-12-03T19:32:04Z
+candidate=b9e0b48b1175a52443ddc6f268ded7e5db1068ec
+/tmp/tmp.J3471khxnb/022/local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz
+local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz: OK
+/tmp/tmp.J3471khxnb/077/local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz
+local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz: OK
+/tmp/tmp.J3471khxnb/000/local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz
+local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz: OK
+/tmp/tmp.J3471khxnb/configured/local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz
+Git archive omitted or changed a source file: Cargo.lock
+./README.md: FAILED
+Commit source changes before packaging a release.
+Credential or model artifact cannot be released: .env
+Credential or model artifact cannot be released: model.safetensors
+Unsupported source entry mode 120000: escape
+PASS identical archives across 022/077/000 and local archive overrides, exact source inventory, modes, checksums, tamper detection and unsafe-input rejection
+/home/boxd/.cache/local-ai-release-final.TzJRrv/packages/local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz
+2a6e03f0e8078fb3c74b8224b0c0d44cfcb852180e7396af778cb02e6a706a39  /home/boxd/.cache/local-ai-release-final.TzJRrv/packages/local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz
+["ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb"] amd64 sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+["ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391"] amd64 sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+["debian@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75"] amd64 sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+["debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2"] amd64 sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
+end_utc=2026-12-03T19:32:06Z

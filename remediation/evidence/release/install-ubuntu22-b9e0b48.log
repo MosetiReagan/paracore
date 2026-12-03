@@ -1,0 +1,1063 @@
+start_utc=2026-12-03T19:33:58Z
+candidate=b9e0b48b1175a52443ddc6f268ded7e5db1068ec; scope=x86_64 Ubuntu22.04 userspace on host Linux kernel
+Harness invoked with bash because evidence scripts intentionally have mode 644; prior exit126 did not run installer.
++ cat /etc/os-release
+PRETTY_NAME="Ubuntu 22.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="22.04"
+VERSION="22.04.5 LTS (Jammy Jellyfish)"
+VERSION_CODENAME=jammy
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=jammy
++ uname -m
+x86_64
++ getconf LONG_BIT
+64
++ apt-get update -qq
++ DEBIAN_FRONTEND=noninteractive
++ apt-get install -y -qq --no-install-recommends build-essential ca-certificates curl git libssl-dev openssl pkg-config util-linux
+debconf: delaying package configuration, since apt-utils is not installed
+Selecting previously unselected package perl-modules-5.34.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 4393 files and directories currently installed.)
+Preparing to unpack .../0-perl-modules-5.34_5.34.0-3ubuntu1.10_all.deb ...
+Unpacking perl-modules-5.34 (5.34.0-3ubuntu1.10) ...
+Selecting previously unselected package libgdbm6:amd64.
+Preparing to unpack .../1-libgdbm6_1.23-1_amd64.deb ...
+Unpacking libgdbm6:amd64 (1.23-1) ...
+Selecting previously unselected package libgdbm-compat4:amd64.
+Preparing to unpack .../2-libgdbm-compat4_1.23-1_amd64.deb ...
+Unpacking libgdbm-compat4:amd64 (1.23-1) ...
+Selecting previously unselected package libperl5.34:amd64.
+Preparing to unpack .../3-libperl5.34_5.34.0-3ubuntu1.10_amd64.deb ...
+Unpacking libperl5.34:amd64 (5.34.0-3ubuntu1.10) ...
+Selecting previously unselected package perl.
+Preparing to unpack .../4-perl_5.34.0-3ubuntu1.10_amd64.deb ...
+Unpacking perl (5.34.0-3ubuntu1.10) ...
+Preparing to unpack .../5-libssl3_3.0.2-0ubuntu1.31_amd64.deb ...
+Unpacking libssl3:amd64 (3.0.2-0ubuntu1.31) over (3.0.2-0ubuntu1.30) ...
+Setting up libssl3:amd64 (3.0.2-0ubuntu1.31) ...
+Selecting previously unselected package openssl.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6381 files and directories currently installed.)
+Preparing to unpack .../00-openssl_3.0.2-0ubuntu1.31_amd64.deb ...
+Unpacking openssl (3.0.2-0ubuntu1.31) ...
+Selecting previously unselected package ca-certificates.
+Preparing to unpack .../01-ca-certificates_20261130ubuntu0.22.04.1_all.deb ...
+Unpacking ca-certificates (20261130ubuntu0.22.04.1) ...
+Selecting previously unselected package libexpat1:amd64.
+Preparing to unpack .../02-libexpat1_2.4.7-1ubuntu0.11_amd64.deb ...
+Unpacking libexpat1:amd64 (2.4.7-1ubuntu0.11) ...
+Selecting previously unselected package libglib2.0-0:amd64.
+Preparing to unpack .../03-libglib2.0-0_2.72.4-0ubuntu2.11_amd64.deb ...
+Unpacking libglib2.0-0:amd64 (2.72.4-0ubuntu2.11) ...
+Selecting previously unselected package libnghttp2-14:amd64.
+Preparing to unpack .../04-libnghttp2-14_1.43.0-1ubuntu0.5_amd64.deb ...
+Unpacking libnghttp2-14:amd64 (1.43.0-1ubuntu0.5) ...
+Selecting previously unselected package libpsl5:amd64.
+Preparing to unpack .../05-libpsl5_0.21.0-1.2build2_amd64.deb ...
+Unpacking libpsl5:amd64 (0.21.0-1.2build2) ...
+Selecting previously unselected package xz-utils.
+Preparing to unpack .../06-xz-utils_5.2.5-2ubuntu1.2_amd64.deb ...
+Unpacking xz-utils (5.2.5-2ubuntu1.2) ...
+Selecting previously unselected package binutils-common:amd64.
+Preparing to unpack .../07-binutils-common_2.38-4ubuntu2.14_amd64.deb ...
+Unpacking binutils-common:amd64 (2.38-4ubuntu2.14) ...
+Selecting previously unselected package libbinutils:amd64.
+Preparing to unpack .../08-libbinutils_2.38-4ubuntu2.14_amd64.deb ...
+Unpacking libbinutils:amd64 (2.38-4ubuntu2.14) ...
+Selecting previously unselected package libctf-nobfd0:amd64.
+Preparing to unpack .../09-libctf-nobfd0_2.38-4ubuntu2.14_amd64.deb ...
+Unpacking libctf-nobfd0:amd64 (2.38-4ubuntu2.14) ...
+Selecting previously unselected package libctf0:amd64.
+Preparing to unpack .../10-libctf0_2.38-4ubuntu2.14_amd64.deb ...
+Unpacking libctf0:amd64 (2.38-4ubuntu2.14) ...
+Selecting previously unselected package binutils-x86-64-linux-gnu.
+Preparing to unpack .../11-binutils-x86-64-linux-gnu_2.38-4ubuntu2.14_amd64.deb ...
+Unpacking binutils-x86-64-linux-gnu (2.38-4ubuntu2.14) ...
+Selecting previously unselected package binutils.
+Preparing to unpack .../12-binutils_2.38-4ubuntu2.14_amd64.deb ...
+Unpacking binutils (2.38-4ubuntu2.14) ...
+Selecting previously unselected package libc-dev-bin.
+Preparing to unpack .../13-libc-dev-bin_2.35-0ubuntu3.18_amd64.deb ...
+Unpacking libc-dev-bin (2.35-0ubuntu3.18) ...
+Selecting previously unselected package linux-libc-dev:amd64.
+Preparing to unpack .../14-linux-libc-dev_5.15.0-204.214_amd64.deb ...
+Unpacking linux-libc-dev:amd64 (5.15.0-204.214) ...
+Selecting previously unselected package libcrypt-dev:amd64.
+Preparing to unpack .../15-libcrypt-dev_1%3a4.4.27-1_amd64.deb ...
+Unpacking libcrypt-dev:amd64 (1:4.4.27-1) ...
+Selecting previously unselected package rpcsvc-proto.
+Preparing to unpack .../16-rpcsvc-proto_1.4.2-0ubuntu6_amd64.deb ...
+Unpacking rpcsvc-proto (1.4.2-0ubuntu6) ...
+Selecting previously unselected package libtirpc-dev:amd64.
+Preparing to unpack .../17-libtirpc-dev_1.3.2-2ubuntu0.1_amd64.deb ...
+Unpacking libtirpc-dev:amd64 (1.3.2-2ubuntu0.1) ...
+Selecting previously unselected package libnsl-dev:amd64.
+Preparing to unpack .../18-libnsl-dev_1.3.0-2build2_amd64.deb ...
+Unpacking libnsl-dev:amd64 (1.3.0-2build2) ...
+Selecting previously unselected package libc6-dev:amd64.
+Preparing to unpack .../19-libc6-dev_2.35-0ubuntu3.18_amd64.deb ...
+Unpacking libc6-dev:amd64 (2.35-0ubuntu3.18) ...
+Selecting previously unselected package gcc-11-base:amd64.
+Preparing to unpack .../20-gcc-11-base_11.4.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking gcc-11-base:amd64 (11.4.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package libisl23:amd64.
+Preparing to unpack .../21-libisl23_0.24-2build1_amd64.deb ...
+Unpacking libisl23:amd64 (0.24-2build1) ...
+Selecting previously unselected package libmpfr6:amd64.
+Preparing to unpack .../22-libmpfr6_4.1.0-3build3_amd64.deb ...
+Unpacking libmpfr6:amd64 (4.1.0-3build3) ...
+Selecting previously unselected package libmpc3:amd64.
+Preparing to unpack .../23-libmpc3_1.2.1-2build1_amd64.deb ...
+Unpacking libmpc3:amd64 (1.2.1-2build1) ...
+Selecting previously unselected package cpp-11.
+Preparing to unpack .../24-cpp-11_11.4.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking cpp-11 (11.4.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package cpp.
+Preparing to unpack .../25-cpp_4%3a11.2.0-1ubuntu1_amd64.deb ...
+Unpacking cpp (4:11.2.0-1ubuntu1) ...
+Selecting previously unselected package libcc1-0:amd64.
+Preparing to unpack .../26-libcc1-0_12.3.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking libcc1-0:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package libgomp1:amd64.
+Preparing to unpack .../27-libgomp1_12.3.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking libgomp1:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package libitm1:amd64.
+Preparing to unpack .../28-libitm1_12.3.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking libitm1:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package libatomic1:amd64.
+Preparing to unpack .../29-libatomic1_12.3.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking libatomic1:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package libasan6:amd64.
+Preparing to unpack .../30-libasan6_11.4.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking libasan6:amd64 (11.4.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package liblsan0:amd64.
+Preparing to unpack .../31-liblsan0_12.3.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking liblsan0:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package libtsan0:amd64.
+Preparing to unpack .../32-libtsan0_11.4.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking libtsan0:amd64 (11.4.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package libubsan1:amd64.
+Preparing to unpack .../33-libubsan1_12.3.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking libubsan1:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package libquadmath0:amd64.
+Preparing to unpack .../34-libquadmath0_12.3.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking libquadmath0:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package libgcc-11-dev:amd64.
+Preparing to unpack .../35-libgcc-11-dev_11.4.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking libgcc-11-dev:amd64 (11.4.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package gcc-11.
+Preparing to unpack .../36-gcc-11_11.4.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking gcc-11 (11.4.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package gcc.
+Preparing to unpack .../37-gcc_4%3a11.2.0-1ubuntu1_amd64.deb ...
+Unpacking gcc (4:11.2.0-1ubuntu1) ...
+Selecting previously unselected package libstdc++-11-dev:amd64.
+Preparing to unpack .../38-libstdc++-11-dev_11.4.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking libstdc++-11-dev:amd64 (11.4.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package g++-11.
+Preparing to unpack .../39-g++-11_11.4.0-1ubuntu1~22.04.3_amd64.deb ...
+Unpacking g++-11 (11.4.0-1ubuntu1~22.04.3) ...
+Selecting previously unselected package g++.
+Preparing to unpack .../40-g++_4%3a11.2.0-1ubuntu1_amd64.deb ...
+Unpacking g++ (4:11.2.0-1ubuntu1) ...
+Selecting previously unselected package make.
+Preparing to unpack .../41-make_4.3-4.1build1_amd64.deb ...
+Unpacking make (4.3-4.1build1) ...
+Selecting previously unselected package libdpkg-perl.
+Preparing to unpack .../42-libdpkg-perl_1.21.1ubuntu2.6_all.deb ...
+Unpacking libdpkg-perl (1.21.1ubuntu2.6) ...
+Selecting previously unselected package bzip2.
+Preparing to unpack .../43-bzip2_1.0.8-5ubuntu0.1_amd64.deb ...
+Unpacking bzip2 (1.0.8-5ubuntu0.1) ...
+Selecting previously unselected package patch.
+Preparing to unpack .../44-patch_2.7.6-7build2_amd64.deb ...
+Unpacking patch (2.7.6-7build2) ...
+Selecting previously unselected package lto-disabled-list.
+Preparing to unpack .../45-lto-disabled-list_24_all.deb ...
+Unpacking lto-disabled-list (24) ...
+Selecting previously unselected package dpkg-dev.
+Preparing to unpack .../46-dpkg-dev_1.21.1ubuntu2.6_all.deb ...
+Unpacking dpkg-dev (1.21.1ubuntu2.6) ...
+Selecting previously unselected package build-essential.
+Preparing to unpack .../47-build-essential_12.9ubuntu3_amd64.deb ...
+Unpacking build-essential (12.9ubuntu3) ...
+Selecting previously unselected package libbrotli1:amd64.
+Preparing to unpack .../48-libbrotli1_1.0.9-2ubuntu0.1_amd64.deb ...
+Unpacking libbrotli1:amd64 (1.0.9-2ubuntu0.1) ...
+Selecting previously unselected package libsasl2-modules-db:amd64.
+Preparing to unpack .../49-libsasl2-modules-db_2.1.27+dfsg2-3ubuntu1.4_amd64.deb ...
+Unpacking libsasl2-modules-db:amd64 (2.1.27+dfsg2-3ubuntu1.4) ...
+Selecting previously unselected package libsasl2-2:amd64.
+Preparing to unpack .../50-libsasl2-2_2.1.27+dfsg2-3ubuntu1.4_amd64.deb ...
+Unpacking libsasl2-2:amd64 (2.1.27+dfsg2-3ubuntu1.4) ...
+Selecting previously unselected package libldap-2.5-0:amd64.
+Preparing to unpack .../51-libldap-2.5-0_2.5.20+dfsg-0ubuntu0.22.04.1_amd64.deb ...
+Unpacking libldap-2.5-0:amd64 (2.5.20+dfsg-0ubuntu0.22.04.1) ...
+Selecting previously unselected package librtmp1:amd64.
+Preparing to unpack .../52-librtmp1_2.4+20151223.gitfa8646d.1-2build4_amd64.deb ...
+Unpacking librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2build4) ...
+Selecting previously unselected package libssh-4:amd64.
+Preparing to unpack .../53-libssh-4_0.9.6-2ubuntu0.22.04.9_amd64.deb ...
+Unpacking libssh-4:amd64 (0.9.6-2ubuntu0.22.04.9) ...
+Selecting previously unselected package libcurl4:amd64.
+Preparing to unpack .../54-libcurl4_7.81.0-1ubuntu1.30_amd64.deb ...
+Unpacking libcurl4:amd64 (7.81.0-1ubuntu1.30) ...
+Selecting previously unselected package curl.
+Preparing to unpack .../55-curl_7.81.0-1ubuntu1.30_amd64.deb ...
+Unpacking curl (7.81.0-1ubuntu1.30) ...
+Selecting previously unselected package libcurl3-gnutls:amd64.
+Preparing to unpack .../56-libcurl3-gnutls_7.81.0-1ubuntu1.30_amd64.deb ...
+Unpacking libcurl3-gnutls:amd64 (7.81.0-1ubuntu1.30) ...
+Selecting previously unselected package liberror-perl.
+Preparing to unpack .../57-liberror-perl_0.17029-1_all.deb ...
+Unpacking liberror-perl (0.17029-1) ...
+Selecting previously unselected package git-man.
+Preparing to unpack .../58-git-man_1%3a2.34.1-1ubuntu1.20_all.deb ...
+Unpacking git-man (1:2.34.1-1ubuntu1.20) ...
+Selecting previously unselected package git.
+Preparing to unpack .../59-git_1%3a2.34.1-1ubuntu1.20_amd64.deb ...
+Unpacking git (1:2.34.1-1ubuntu1.20) ...
+Selecting previously unselected package libssl-dev:amd64.
+Preparing to unpack .../60-libssl-dev_3.0.2-0ubuntu1.31_amd64.deb ...
+Unpacking libssl-dev:amd64 (3.0.2-0ubuntu1.31) ...
+Selecting previously unselected package pkg-config.
+Preparing to unpack .../61-pkg-config_0.29.2-1ubuntu3_amd64.deb ...
+Unpacking pkg-config (0.29.2-1ubuntu3) ...
+Setting up libexpat1:amd64 (2.4.7-1ubuntu0.11) ...
+Setting up gcc-11-base:amd64 (11.4.0-1ubuntu1~22.04.3) ...
+Setting up lto-disabled-list (24) ...
+Setting up libpsl5:amd64 (0.21.0-1.2build2) ...
+Setting up libglib2.0-0:amd64 (2.72.4-0ubuntu2.11) ...
+No schema files found: doing nothing.
+Setting up libbrotli1:amd64 (1.0.9-2ubuntu0.1) ...
+Setting up binutils-common:amd64 (2.38-4ubuntu2.14) ...
+Setting up libnghttp2-14:amd64 (1.43.0-1ubuntu0.5) ...
+Setting up linux-libc-dev:amd64 (5.15.0-204.214) ...
+Setting up libctf-nobfd0:amd64 (2.38-4ubuntu2.14) ...
+Setting up libgomp1:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Setting up perl-modules-5.34 (5.34.0-3ubuntu1.10) ...
+Setting up bzip2 (1.0.8-5ubuntu0.1) ...
+Setting up libasan6:amd64 (11.4.0-1ubuntu1~22.04.3) ...
+Setting up libsasl2-modules-db:amd64 (2.1.27+dfsg2-3ubuntu1.4) ...
+Setting up libtirpc-dev:amd64 (1.3.2-2ubuntu0.1) ...
+Setting up rpcsvc-proto (1.4.2-0ubuntu6) ...
+Setting up make (4.3-4.1build1) ...
+Setting up libmpfr6:amd64 (4.1.0-3build3) ...
+Setting up librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2build4) ...
+Setting up xz-utils (5.2.5-2ubuntu1.2) ...
+update-alternatives: using /usr/bin/xz to provide /usr/bin/lzma (lzma) in auto mode
+update-alternatives: warning: skip creation of /usr/share/man/man1/lzma.1.gz because associated file /usr/share/man/man1/xz.1.gz (of link group lzma) doesn't exist
+update-alternatives: warning: skip creation of /usr/share/man/man1/unlzma.1.gz because associated file /usr/share/man/man1/unxz.1.gz (of link group lzma) doesn't exist
+update-alternatives: warning: skip creation of /usr/share/man/man1/lzcat.1.gz because associated file /usr/share/man/man1/xzcat.1.gz (of link group lzma) doesn't exist
+update-alternatives: warning: skip creation of /usr/share/man/man1/lzmore.1.gz because associated file /usr/share/man/man1/xzmore.1.gz (of link group lzma) doesn't exist
+update-alternatives: warning: skip creation of /usr/share/man/man1/lzless.1.gz because associated file /usr/share/man/man1/xzless.1.gz (of link group lzma) doesn't exist
+update-alternatives: warning: skip creation of /usr/share/man/man1/lzdiff.1.gz because associated file /usr/share/man/man1/xzdiff.1.gz (of link group lzma) doesn't exist
+update-alternatives: warning: skip creation of /usr/share/man/man1/lzcmp.1.gz because associated file /usr/share/man/man1/xzcmp.1.gz (of link group lzma) doesn't exist
+update-alternatives: warning: skip creation of /usr/share/man/man1/lzgrep.1.gz because associated file /usr/share/man/man1/xzgrep.1.gz (of link group lzma) doesn't exist
+update-alternatives: warning: skip creation of /usr/share/man/man1/lzegrep.1.gz because associated file /usr/share/man/man1/xzegrep.1.gz (of link group lzma) doesn't exist
+update-alternatives: warning: skip creation of /usr/share/man/man1/lzfgrep.1.gz because associated file /usr/share/man/man1/xzfgrep.1.gz (of link group lzma) doesn't exist
+Setting up libquadmath0:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Setting up libssl-dev:amd64 (3.0.2-0ubuntu1.31) ...
+Setting up libmpc3:amd64 (1.2.1-2build1) ...
+Setting up libatomic1:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Setting up patch (2.7.6-7build2) ...
+Setting up libsasl2-2:amd64 (2.1.27+dfsg2-3ubuntu1.4) ...
+Setting up libssh-4:amd64 (0.9.6-2ubuntu0.22.04.9) ...
+Setting up libubsan1:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Setting up libnsl-dev:amd64 (1.3.0-2build2) ...
+Setting up libcrypt-dev:amd64 (1:4.4.27-1) ...
+Setting up git-man (1:2.34.1-1ubuntu1.20) ...
+Setting up libbinutils:amd64 (2.38-4ubuntu2.14) ...
+Setting up libisl23:amd64 (0.24-2build1) ...
+Setting up libc-dev-bin (2.35-0ubuntu3.18) ...
+Setting up openssl (3.0.2-0ubuntu1.31) ...
+Setting up libcc1-0:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Setting up liblsan0:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Setting up libitm1:amd64 (12.3.0-1ubuntu1~22.04.3) ...
+Setting up libgdbm6:amd64 (1.23-1) ...
+Setting up libtsan0:amd64 (11.4.0-1ubuntu1~22.04.3) ...
+Setting up libctf0:amd64 (2.38-4ubuntu2.14) ...
+Setting up cpp-11 (11.4.0-1ubuntu1~22.04.3) ...
+Setting up libldap-2.5-0:amd64 (2.5.20+dfsg-0ubuntu0.22.04.1) ...
+Setting up ca-certificates (20261130ubuntu0.22.04.1) ...
+Clearing symlinks in /etc/ssl/certs...
+done.
+Updating certificates in /etc/ssl/certs...
+112 added, 0 removed; done.
+Setting up libgdbm-compat4:amd64 (1.23-1) ...
+Setting up libgcc-11-dev:amd64 (11.4.0-1ubuntu1~22.04.3) ...
+Setting up cpp (4:11.2.0-1ubuntu1) ...
+Setting up libcurl4:amd64 (7.81.0-1ubuntu1.30) ...
+Setting up libc6-dev:amd64 (2.35-0ubuntu3.18) ...
+Setting up curl (7.81.0-1ubuntu1.30) ...
+Setting up binutils-x86-64-linux-gnu (2.38-4ubuntu2.14) ...
+Setting up libperl5.34:amd64 (5.34.0-3ubuntu1.10) ...
+Setting up libcurl3-gnutls:amd64 (7.81.0-1ubuntu1.30) ...
+Setting up binutils (2.38-4ubuntu2.14) ...
+Setting up perl (5.34.0-3ubuntu1.10) ...
+Setting up libdpkg-perl (1.21.1ubuntu2.6) ...
+Setting up libstdc++-11-dev:amd64 (11.4.0-1ubuntu1~22.04.3) ...
+Setting up gcc-11 (11.4.0-1ubuntu1~22.04.3) ...
+Setting up g++-11 (11.4.0-1ubuntu1~22.04.3) ...
+Setting up gcc (4:11.2.0-1ubuntu1) ...
+Setting up dpkg-dev (1.21.1ubuntu2.6) ...
+Setting up liberror-perl (0.17029-1) ...
+Setting up pkg-config (0.29.2-1ubuntu3) ...
+Setting up git (1:2.34.1-1ubuntu1.20) ...
+Setting up g++ (4:11.2.0-1ubuntu1) ...
+update-alternatives: using /usr/bin/g++ to provide /usr/bin/c++ (c++) in auto mode
+update-alternatives: warning: skip creation of /usr/share/man/man1/c++.1.gz because associated file /usr/share/man/man1/g++.1.gz (of link group c++) doesn't exist
+Setting up build-essential (12.9ubuntu3) ...
+Processing triggers for libc-bin (2.35-0ubuntu3.18) ...
+Processing triggers for ca-certificates (20261130ubuntu0.22.04.1) ...
+Updating certificates in /etc/ssl/certs...
+0 added, 0 removed; done.
+Running hooks in /etc/ca-certificates/update.d...
+done.
++ getent passwd 1000
++ useradd --uid 1000 --home-dir /scratch/home --shell /bin/bash release-test
+++ getent passwd 1000
+++ cut -d: -f1
++ release_user=release-test
++ usermod --home /scratch/home release-test
+usermod: no changes
++ mkdir -p /scratch/home /scratch/run /scratch/rustup/toolchains /scratch/tmp /scratch/cargo/bin
++ cp -a /tools/rust-bin/. /scratch/cargo/bin/
++ ln -s /cache/cargo/registry /scratch/cargo/registry
++ ln -s /tools/pinned-rust /scratch/rustup/toolchains/1.100.1-x86_64-unknown-linux-gnu
++ chown -R 1000:1000 /scratch
++ export PATH=/scratch/cargo/bin:/tools/node/bin:/tools/uv:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++ PATH=/scratch/cargo/bin:/tools/node/bin:/tools/uv:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++ export TMPDIR=/scratch/tmp
++ TMPDIR=/scratch/tmp
++ export RUSTUP_HOME=/scratch/rustup
++ RUSTUP_HOME=/scratch/rustup
++ export CARGO_HOME=/scratch/cargo
++ CARGO_HOME=/scratch/cargo
++ export CARGO_BUILD_JOBS=2
++ CARGO_BUILD_JOBS=2
++ export UV_CACHE_DIR=/cache/uv
++ UV_CACHE_DIR=/cache/uv
++ export UV_PYTHON_INSTALL_DIR=/cache/uv-python
++ UV_PYTHON_INSTALL_DIR=/cache/uv-python
++ cp /packages/local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz /packages/local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz.sha256 /scratch/run/
++ chown -R 1000:1000 /scratch/run
++ cd /scratch/run
++ sha256sum --check -- local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz.sha256
+local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz: OK
++ runuser -u release-test -- env PATH=/scratch/cargo/bin:/tools/node/bin:/tools/uv:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/scratch/tmp RUSTUP_HOME=/scratch/rustup CARGO_HOME=/scratch/cargo CARGO_BUILD_JOBS=2 UV_CACHE_DIR=/cache/uv UV_PYTHON_INSTALL_DIR=/cache/uv-python bash -exs
++ rustup set auto-self-update disable
+info: auto-self-update mode set to disable
++ cd /scratch/run
++ tar -xzf ./local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec.tar.gz
+++ find . -mindepth 1 -maxdepth 1 -type d -name 'local-ai-*' -print -quit
++ release_source=./local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec
++ cd ./local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec
++ sha256sum --check --strict --quiet SOURCE_MANIFEST.sha256
++ ./scripts/test-install.sh /scratch/run/local-ai-b9e0b48b1175a52443ddc6f268ded7e5db1068ec
+local-ai install: existing executable belongs to another installation: /scratch/tmp/tmp.QG9YtQW1KE/launchers/local-ai
+info: using existing install for 1.100.1-x86_64-unknown-linux-gnu
+info: the active toolchain `1.100.1-x86_64-unknown-linux-gnu` has been installed
+info: it's active because: overridden by '/scratch/tmp/tmp.QG9YtQW1KE/install with spaces/.build.xVCBvb/source/rust-toolchain.toml'
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.191
+   Compiling syn v3.0.10
+   Compiling serde_core v1.0.229
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.229
+   Compiling pin-project-lite v0.2.19
+   Compiling synstructure v0.14.0
+   Compiling bytes v1.12.2
+   Compiling parking_lot_core v0.9.12
+   Compiling serde_derive v1.0.229
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling zerofrom-derive v0.1.8
+   Compiling futures-core v0.3.34
+   Compiling zerofrom v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling errno v0.3.15
+   Compiling itoa v1.0.19
+   Compiling stable_deref_trait v1.2.1
+   Compiling yoke v0.8.4
+   Compiling signal-hook-registry v1.4.8
+   Compiling tokio-macros v2.7.2
+   Compiling smallvec v1.16.6
+   Compiling socket2 v0.6.5
+   Compiling parking_lot v0.12.5
+   Compiling mio v1.2.5
+   Compiling once_cell v1.21.4
+   Compiling tokio v1.54.1
+   Compiling zerovec-derive v0.11.7
+   Compiling zerovec v0.11.9
+   Compiling displaydoc v0.2.7
+   Compiling version_check v0.9.5
+   Compiling futures-sink v0.3.34
+   Compiling memchr v2.8.3
+   Compiling generic-array v0.14.7
+   Compiling futures-macro v0.3.34
+   Compiling syn v2.0.119
+   Compiling shlex v2.0.1
+   Compiling futures-io v0.3.34
+   Compiling find-msvc-tools v0.1.16
+   Compiling futures-task v0.3.34
+   Compiling slab v0.4.12
+   Compiling futures-util v0.3.34
+   Compiling cc v1.12.0
+   Compiling tracing-attributes v0.1.31
+   Compiling tracing-core v0.1.36
+   Compiling getrandom v0.2.17
+   Compiling subtle v2.6.1
+   Compiling log v0.4.35
+   Compiling typenum v1.20.1
+   Compiling equivalent v1.0.3
+   Compiling tracing v0.1.44
+   Compiling ring v0.17.14
+   Compiling tinystr v0.8.5
+   Compiling http v1.6.0
+   Compiling zeroize v1.9.2
+   Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
+   Compiling autocfg v1.5.1
+   Compiling utf_types v1.0.0
+   Compiling utf8_iter v1.1.0
+   Compiling icu_locale_core v2.4.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling icu_properties_data v2.4.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling hashbrown v0.17.2
+   Compiling indexmap v2.14.2
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling http-body v1.1.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling untrusted v0.9.0
+   Compiling percent-encoding v2.3.2
+   Compiling digest v0.10.7
+   Compiling tokio-util v0.7.20
+   Compiling httparse v1.10.1
+   Compiling zmij v1.0.23
+   Compiling zerocopy v0.8.66
+   Compiling tower-service v0.3.3
+   Compiling rustls v0.23.47
+   Compiling getrandom v0.4.3
+   Compiling rustls-webpki v0.103.17
+   Compiling icu_normalizer v2.4.0
+   Compiling icu_properties v2.4.0
+   Compiling form_urlencoded v1.2.3
+   Compiling futures-channel v0.3.34
+   Compiling httpdate v1.0.3
+   Compiling crossbeam-utils v0.8.23
+   Compiling serde_json v1.0.154
+   Compiling fnv v1.0.7
+   Compiling atomic-waker v1.1.2
+   Compiling h2 v0.4.21
+   Compiling idna_adapter v1.2.2
+   Compiling num-traits v0.2.19
+   Compiling time-core v0.1.9
+   Compiling tower-layer v0.3.3
+   Compiling mime v0.3.18
+   Compiling bitflags v2.13.2
+   Compiling allocator-api2 v0.2.22
+   Compiling rustversion v1.0.23
+   Compiling foldhash v0.1.5
+   Compiling utf8parse v0.2.2
+   Compiling thiserror v2.0.21
+   Compiling num-conv v0.2.2
+   Compiling unicase v2.10.0
+   Compiling mime_guess v2.0.5
+   Compiling time-macros v0.2.32
+   Compiling anstyle-parse v1.0.1
+   Compiling hashbrown v0.15.5
+   Compiling ppv-lite86 v0.2.21
+   Compiling hyper v1.13.0
+   Compiling idna v1.1.0
+   Compiling http-body-util v0.1.5
+   Compiling webpki-roots v1.0.12
+   Compiling fs-err v3.3.2
+   Compiling rand_core v0.6.4
+   Compiling thiserror-impl v2.0.21
+   Compiling deranged v0.5.9
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling cpufeatures v0.2.17
+   Compiling either v1.19.0
+   Compiling anstyle v1.0.15
+   Compiling tinyvec v1.13.3
+   Compiling sync_wrapper v1.0.2
+   Compiling anstyle-query v1.1.6
+   Compiling colorchoice v1.0.6
+   Compiling crc-catalog v2.5.0
+   Compiling rustix v1.1.6
+   Compiling parking v2.2.1
+   Compiling powerfmt v0.2.1
+   Compiling event-listener v5.4.2
+   Compiling time v0.3.55
+   Compiling unicode-normalization v0.1.26
+   Compiling crc v3.4.0
+   Compiling anstream v1.0.1
+   Compiling sha2 v0.10.9
+   Compiling rand_chacha v0.3.1
+   Compiling crossbeam-queue v0.3.14
+   Compiling webpki-roots v0.26.11
+   Compiling url v2.5.9
+   Compiling hyper-util v0.1.21
+   Compiling hashlink v0.10.0
+   Compiling uuid v1.29.3
+   Compiling hmac v0.12.1
+   Compiling tokio-stream v0.1.19
+   Compiling futures-intrusive v0.5.0
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-bidi v0.3.18
+   Compiling heck v0.5.0
+   Compiling clap_lex v1.1.2
+   Compiling linux-raw-sys v0.12.1
+   Compiling strsim v0.11.1
+   Compiling base64 v0.22.1
+   Compiling ryu v1.0.23
+   Compiling anyhow v1.0.105
+   Compiling serde_urlencoded v0.7.1
+   Compiling sqlx-core v0.8.6
+   Compiling clap_builder v4.6.10
+   Compiling clap_derive v4.6.9
+   Compiling stringprep v0.1.5
+   Compiling hkdf v0.12.4
+   Compiling arc-swap v1.9.5
+   Compiling atoi v2.0.0
+   Compiling rand v0.8.8
+   Compiling tower v0.5.3
+   Compiling axum-core v0.5.6
+   Compiling tokio-rustls v0.26.6
+   Compiling md-5 v0.10.6
+   Compiling serde_path_to_error v0.1.20
+   Compiling whoami v1.6.1
+   Compiling hex v0.4.3
+   Compiling fastrand v2.5.0
+   Compiling byteorder v1.5.1
+   Compiling dotenvy v0.15.7
+   Compiling matchit v0.8.4
+   Compiling home v0.5.12
+   Compiling http-range-header v0.4.2
+   Compiling tower-http v0.6.11
+   Compiling sqlx-postgres v0.8.6
+   Compiling axum v0.8.9
+   Compiling tempfile v3.27.0
+   Compiling axum-server v0.8.0
+   Compiling clap v4.6.10
+   Compiling local-ai v0.1.0 (/scratch/tmp/tmp.QG9YtQW1KE/install with spaces/.build.xVCBvb/source/crates/local-ai)
+    Finished `release` profile [optimized] target(s) in 2m 25s
+Using CPython 3.12.16
+Creating virtual environment at: /scratch/tmp/tmp.QG9YtQW1KE/install with spaces/releases/b9e0b48b1175a52443ddc6f268ded7e5db1068ec.yDsOxV/venv
+Resolved 37 packages in 1ms
+   Building local-ai-worker @ file:///scratch/tmp/tmp.QG9YtQW1KE/install%20with%20spaces/.build.xVCBvb/source
+      Built local-ai-worker @ file:///scratch/tmp/tmp.QG9YtQW1KE/install%20with%20spaces/.build.xVCBvb/source
+Prepared 1 package in 271ms
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 32 packages in 3.14s
+ + anyio==4.16.0
+ + certifi==2026.11.20
+ + charset-normalizer==3.5.3
+ + click==8.5.1
+ + filelock==4.3.2
+ + fsspec==2026.9.0
+ + gguf==0.19.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore2==2.17.1
+ + httpx2==2.17.1
+ + huggingface-hub==2.5.0
+ + idna==3.20
+ + jinja2==3.1.6
+ + local-ai-worker==0.1.0 (from file:///scratch/tmp/tmp.QG9YtQW1KE/install%20with%20spaces/.build.xVCBvb/source)
+ + markupsafe==3.0.4
+ + mpmath==1.3.0
+ + networkx==3.7
+ + numpy==2.5.5
+ + packaging==26.4
+ + pyarrow==24.0.0
+ + pyyaml==6.0.4
+ + requests==2.34.2
+ + safetensors==0.8.0
+ + setuptools==84.2.1
+ + sympy==1.14.0
+ + tokenizers==0.23.3
+ + torch==2.15.0+cpu
+ + tqdm==4.70.1
+ + truststore==0.10.5
+ + typing-extensions==4.16.0
+ + urllib3==2.8.0
+Python worker verified with PyTorch 2.15.0+cpu
+Installed b9e0b48b1175a52443ddc6f268ded7e5db1068ec at /scratch/tmp/tmp.QG9YtQW1KE/launchers/local-ai
+Host: Linux x86_64 (glibc 2.35)
+Install root: /scratch/tmp/tmp.QG9YtQW1KE/install with spaces
+Launcher directory: /scratch/tmp/tmp.QG9YtQW1KE/launchers
+Active build: b9e0b48b1175a52443ddc6f268ded7e5db1068ec dashboard=no
+Python worker verified with PyTorch 2.15.0+cpu
+{
+  "architecture": "x86_64",
+  "model_name": "AMD EPYC",
+  "logical_cpus": 4,
+  "physical_cores": 4,
+  "affinity_threads": 4,
+  "effective_threads": 2,
+  "cpu_quota": 2.0,
+  "instruction_sets": [
+    "3dnowprefetch",
+    "abm",
+    "adx",
+    "aes",
+    "apic",
+    "arat",
+    "avx",
+    "avx2",
+    "avx512_bf16",
+    "avx512_bitalg",
+    "avx512_vbmi2",
+    "avx512_vnni",
+    "avx512_vpopcntdq",
+    "avx512bw",
+    "avx512cd",
+    "avx512dq",
+    "avx512f",
+    "avx512ifma",
+    "avx512vbmi",
+    "avx512vl",
+    "bmi1",
+    "bmi2",
+    "clflush",
+    "clflushopt",
+    "clwb",
+    "clzero",
+    "cmov",
+    "cmp_legacy",
+    "constant_tsc",
+    "cpuid",
+    "cr8_legacy",
+    "cx16",
+    "cx8",
+    "de",
+    "erms",
+    "extd_apicid",
+    "f16c",
+    "flush_l1d",
+    "flushbyasid",
+    "fma",
+    "fpu",
+    "fsgsbase",
+    "fsrm",
+    "fxsr",
+    "fxsr_opt",
+    "gfni",
+    "ht",
+    "hypervisor",
+    "ibpb",
+    "ibrs",
+    "ibrs_enhanced",
+    "invpcid",
+    "lahf_lm",
+    "lbrv",
+    "lm",
+    "mca",
+    "mce",
+    "misalignsse",
+    "mmx",
+    "mmxext",
+    "movbe",
+    "msr",
+    "mtrr",
+    "nonstop_tsc",
+    "nopl",
+    "npt",
+    "nrip_save",
+    "nx",
+    "ospke",
+    "osvw",
+    "pae",
+    "pat",
+    "pausefilter",
+    "pcid",
+    "pclmulqdq",
+    "pdpe1gb",
+    "perfctr_core",
+    "perfmon_v2",
+    "pfthreshold",
+    "pge",
+    "pku",
+    "pni",
+    "popcnt",
+    "pse",
+    "pse36",
+    "rdpid",
+    "rdrand",
+    "rdseed",
+    "rdtscp",
+    "rep_good",
+    "sep",
+    "sha_ni",
+    "smap",
+    "smep",
+    "ssbd",
+    "sse",
+    "sse2",
+    "sse4_1",
+    "sse4_2",
+    "sse4a",
+    "ssse3",
+    "stibp",
+    "svm",
+    "syscall",
+    "topoext",
+    "tsc",
+    "tsc_adjust",
+    "tsc_deadline_timer",
+    "tsc_known_freq",
+    "tsc_scale",
+    "umip",
+    "v_vmsave_vmload",
+    "vaes",
+    "vgif",
+    "vmcb_clean",
+    "vme",
+    "vmmcall",
+    "vnmi",
+    "vpclmulqdq",
+    "wbnoinvd",
+    "x2apic",
+    "xgetbv1",
+    "xsave",
+    "xsavec",
+    "xsaveerptr",
+    "xsaveopt",
+    "xsaves",
+    "xtopology"
+  ],
+  "memory_total_bytes": 16793759744,
+  "memory_available_bytes": 11378728960,
+  "host_memory_available_bytes": 11378728960,
+  "swap_total_bytes": 1073737728,
+  "swap_free_bytes": 0,
+  "cgroup_memory_limit_bytes": null,
+  "cgroup_memory_available_bytes": null,
+  "cgroup_swap_limit_bytes": null,
+  "numa_nodes": [
+    {
+      "id": 0,
+      "cpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "memory_total_bytes": 16793759744
+    }
+  ],
+  "load_average": [
+    5.05,
+    2.94,
+    1.79
+  ]
+}
+Local AI is already installed at /scratch/tmp/tmp.QG9YtQW1KE/launchers/local-ai
+{"config":{"block_size":16,"d_ff":32,"d_model":16,"dropout":0.0,"n_heads":2,"n_layers":1,"vocab_size":260},"model":"models/test","parameters":10832}
+{"data":{"duplicates":0,"filtered":0,"phase":"ingest","retained":24,"seen":24,"spool_bytes":12288},"type":"progress","version":1}
+{"data":{"phase":"tokenizer","training_documents":18},"type":"progress","version":1}
+{"data":{"content_tokens":1494,"discarded_tokens":0,"documents":18,"phase":"pack","rows":96,"split":"train","target_tokens":1529,"truncated_documents":0,"unknown_tokens":0},"type":"progress","version":1}
+{"data":{"content_tokens":498,"discarded_tokens":0,"documents":6,"phase":"pack","rows":32,"split":"validation","target_tokens":509,"truncated_documents":0,"unknown_tokens":0},"type":"progress","version":1}
+{"dataset":"datasets/retained","manifest":{"block_size":16,"bos_token_id":1,"counts":{"duplicates":0,"filtered":0,"retained":24,"seen":24},"eos_token_id":2,"files":{"provenance.parquet":{"bytes":5540,"sha256":"8fd593f2eb901148976c8efc0efbea749bd1052cde694a475305b467923e987c"},"tokenizer.json":{"bytes":5598,"sha256":"233ba08a4eb44d341a954d7e4df8e30531ef2ac495a1776801cc1c539074c74a"},"train.parquet":{"bytes":958,"sha256":"ede44b42a62a185aa4abebe29a395a27b8d2d3f286be743f8b3d9ebb03daf2e6"},"validation.parquet":{"bytes":813,"sha256":"29325307d95f8fa53cf3378332f09f2ff13fd261d255a0d94c1a5f8fdd04587f"}},"id":"72b92e0029d71a8fd2d1da0cc4008a1be2f54daf8a00e34c6f40e53927638ec8","min_chars":1,"pad_token_id":0,"preprocessing":{"cleaning":"utf8-nfc-newlines-remove-nul-strip-v1","deduplication":"first-cleaned-sha256-v1","max_spool_bytes":4294967296,"packing":"bos-eos-stride-block-size-v1","pyarrow_version":"24.0.0","split":"seed-sha256-ranked-v1","spool_retention_seconds":0,"tokenizers_version":"0.23.3","truncation":"reject","version":1},"requested_vocab_size":260,"seed":17,"source_tokenizer":null,"sources":[{"bytes":2016,"path":"retained.txt","records":24,"sha256":"6bd29800d1bdafe54c8f0fd7a44244edf6025aaff04e6a5c847f510dc44666b7"}],"splits":{"train":{"documents":18,"rows":96,"target_tokens":1529},"validation":{"documents":6,"rows":32,"target_tokens":509}},"text_column":"text","tokenization":{"train":{"content_tokens":1494,"discarded_tokens":0,"truncated_documents":0,"unknown_tokens":0},"validation":{"content_tokens":498,"discarded_tokens":0,"truncated_documents":0,"unknown_tokens":0}},"tokenizer_identity":{"configuration_sha256":"d75a304bd8d41f4f8472662ad81d990e91dd706a90cdd3a40737c913c2efb44c","encoding":{"add_special_tokens":false,"encode_special_tokens":true,"padding":null,"truncation":null},"sha256":"233ba08a4eb44d341a954d7e4df8e30531ef2ac495a1776801cc1c539074c74a","special_tokens":{"bos_token_id":1,"eos_token_id":2,"pad_token_id":0,"unk_token_id":3},"vocab_size":260,"vocabulary_sha256":"71a77ec298de7b8c9b769f898b9f4d9db4b5e50b0c573623a4a3686e4e067924"},"unk_token_id":3,"validation_fraction":0.25,"version":1,"vocab_size":260}}
+{"data":{"average_rss_bytes":405700608.0,"cpu_seconds":0.006159165999999772,"examples":2,"loss":5.584443092346191,"peak_rss_bytes":405729280,"rss_byte_seconds":2454909.387863159,"seconds":0.00605103699490428,"step":1,"steps":4,"steps_per_second":165.26092979469857,"tokens":32,"tokens_per_second":5288.349753430354},"type":"progress","version":1}
+{"data":{"average_rss_bytes":405764189.7573304,"checkpoint":"runs/retained/checkpoints/step-00000002","checkpoint_seconds":0.004985559266060591,"cpu_seconds":0.008142417999999374,"examples":4,"loss":5.570562362670898,"peak_rss_bytes":405966848,"rss_byte_seconds":3225615.197341919,"seconds":0.007949482183903456,"step":2,"steps":4,"steps_per_second":251.58871404853377,"tokens":64,"tokens_per_second":8050.83884955308},"type":"progress","version":1}
+{"data":{"average_rss_bytes":405826471.7227651,"cpu_seconds":0.010044849999998997,"examples":6,"loss":5.570671558380127,"peak_rss_bytes":406097920,"rss_byte_seconds":3966319.4274311066,"seconds":0.009773436933755876,"step":3,"steps":4,"steps_per_second":306.9544542348745,"tokens":96,"tokens_per_second":9822.542535515984},"type":"progress","version":1}
+{"data":{"average_rss_bytes":405865323.0166091,"checkpoint":"runs/retained/checkpoints/step-00000004","checkpoint_seconds":0.003721929155290127,"cpu_seconds":0.011739921999998517,"examples":8,"loss":5.548949241638184,"peak_rss_bytes":406097920,"rss_byte_seconds":4629267.4636154175,"seconds":0.011405920144170524,"step":4,"steps":4,"steps_per_second":350.6950732111139,"tokens":128,"tokens_per_second":11222.242342755644},"type":"progress","version":1}
+{"average_rss_bytes":405865323.0166091,"checkpoint":"runs/retained/checkpoints/step-00000004","cpu_seconds":0.011739921999998517,"examples":8,"loss":5.548949241638184,"model":"runs/retained/model","peak_rss_bytes":406097920,"rss_byte_seconds":4629267.4636154175,"seconds":0.011405920144170524,"step":4,"steps":4,"steps_per_second":350.6950732111139,"tokens":128,"tokens_per_second":11222.242342755644,"trainable_parameters":10832}
+PASS runtime
+PASS datasets
+PASS model initialization and reload
+PASS CPU training, parameter changes and causal loss
+PASS interruption, integrity, and deterministic recovery
+PASS continued pretraining, full fine-tuning and LoRA merge
+PASS evaluation, inference, quantization and export
+./Cargo.lock: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match
+local-ai install: source integrity verification failed
+info: using existing install for 1.100.1-x86_64-unknown-linux-gnu
+info: the active toolchain `1.100.1-x86_64-unknown-linux-gnu` has been installed
+info: it's active because: overridden by '/scratch/tmp/tmp.QG9YtQW1KE/install with spaces/.build.IyV1Ld/source/rust-toolchain.toml'
+    Finished `release` profile [optimized] target(s) in 0.14s
+Using CPython 3.12.16
+Creating virtual environment at: /scratch/tmp/tmp.QG9YtQW1KE/install with spaces/releases/b9e0b48b1175a52443ddc6f268ded7e5db1068ec.f0Qkcn/venv
+Resolved 37 packages in 2ms
+   Building local-ai-worker @ file:///scratch/tmp/tmp.QG9YtQW1KE/install%20with%20spaces/.build.IyV1Ld/source
+      Built local-ai-worker @ file:///scratch/tmp/tmp.QG9YtQW1KE/install%20with%20spaces/.build.IyV1Ld/source
+Prepared 1 package in 274ms
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 32 packages in 2.27s
+ + anyio==4.16.0
+ + certifi==2026.11.20
+ + charset-normalizer==3.5.3
+ + click==8.5.1
+ + filelock==4.3.2
+ + fsspec==2026.9.0
+ + gguf==0.19.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore2==2.17.1
+ + httpx2==2.17.1
+ + huggingface-hub==2.5.0
+ + idna==3.20
+ + jinja2==3.1.6
+ + local-ai-worker==0.1.0 (from file:///scratch/tmp/tmp.QG9YtQW1KE/install%20with%20spaces/.build.IyV1Ld/source)
+ + markupsafe==3.0.4
+ + mpmath==1.3.0
+ + networkx==3.7
+ + numpy==2.5.5
+ + packaging==26.4
+ + pyarrow==24.0.0
+ + pyyaml==6.0.4
+ + requests==2.34.2
+ + safetensors==0.8.0
+ + setuptools==84.2.1
+ + sympy==1.14.0
+ + tokenizers==0.23.3
+ + torch==2.15.0+cpu
+ + tqdm==4.70.1
+ + truststore==0.10.5
+ + typing-extensions==4.16.0
+ + urllib3==2.8.0
+
+added 251 packages, and audited 252 packages in 5s
+
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+59 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+> @local-ai/dashboard@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1587 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                     0.45 kB │ gzip:  0.29 kB
+dist/assets/ibm-plex-mono-vietnamese-400-normal-DDuiU_S-.woff       5.62 kB
+dist/assets/ibm-plex-mono-cyrillic-ext-400-normal-DMdlQ8Kv.woff     5.82 kB
+dist/assets/ibm-plex-mono-vietnamese-400-normal-BulugwFq.woff2      5.87 kB
+dist/assets/ibm-plex-mono-cyrillic-ext-400-normal-xuaO2J-f.woff2    6.91 kB
+dist/assets/ibm-plex-mono-cyrillic-400-normal-CEL4l2ZJ.woff         7.20 kB
+dist/assets/ibm-plex-mono-cyrillic-400-normal-BSMlKf0J.woff2        8.36 kB
+dist/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2            10.25 kB
+dist/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2             11.23 kB
+dist/assets/ibm-plex-mono-latin-ext-400-normal-D3D2R8hC.woff       11.77 kB
+dist/assets/ibm-plex-mono-latin-400-normal-CvHOgSBP.woff           13.14 kB
+dist/assets/ibm-plex-mono-latin-ext-400-normal-BmRBH3aV.woff2      13.35 kB
+dist/assets/ibm-plex-mono-latin-400-normal-DMJ8VG8y.woff2          14.71 kB
+dist/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2              18.75 kB
+dist/assets/inter-greek-wght-normal-CkhJZR-_.woff2                 19.00 kB
+dist/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2          25.96 kB
+dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2                 48.26 kB
+dist/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2             85.07 kB
+dist/third-party-licenses.txt                                     115.30 kB │ gzip:  9.63 kB
+dist/assets/index-CZ7wb-4h.css                                     16.58 kB │ gzip:  4.59 kB
+dist/assets/index-BzSOsraq.js                                     274.66 kB │ gzip: 85.36 kB
+✓ built in 1.91s
+Python worker verified with PyTorch 2.15.0+cpu
+Installed b9e0b48b1175a52443ddc6f268ded7e5db1068ec at /scratch/tmp/tmp.QG9YtQW1KE/launchers/local-ai
+Host: Linux x86_64 (glibc 2.35)
+Install root: /scratch/tmp/tmp.QG9YtQW1KE/install with spaces
+Launcher directory: /scratch/tmp/tmp.QG9YtQW1KE/launchers
+Active build: b9e0b48b1175a52443ddc6f268ded7e5db1068ec dashboard=yes
+Python worker verified with PyTorch 2.15.0+cpu
+{
+  "architecture": "x86_64",
+  "model_name": "AMD EPYC",
+  "logical_cpus": 4,
+  "physical_cores": 4,
+  "affinity_threads": 4,
+  "effective_threads": 2,
+  "cpu_quota": 2.0,
+  "instruction_sets": [
+    "3dnowprefetch",
+    "abm",
+    "adx",
+    "aes",
+    "apic",
+    "arat",
+    "avx",
+    "avx2",
+    "avx512_bf16",
+    "avx512_bitalg",
+    "avx512_vbmi2",
+    "avx512_vnni",
+    "avx512_vpopcntdq",
+    "avx512bw",
+    "avx512cd",
+    "avx512dq",
+    "avx512f",
+    "avx512ifma",
+    "avx512vbmi",
+    "avx512vl",
+    "bmi1",
+    "bmi2",
+    "clflush",
+    "clflushopt",
+    "clwb",
+    "clzero",
+    "cmov",
+    "cmp_legacy",
+    "constant_tsc",
+    "cpuid",
+    "cr8_legacy",
+    "cx16",
+    "cx8",
+    "de",
+    "erms",
+    "extd_apicid",
+    "f16c",
+    "flush_l1d",
+    "flushbyasid",
+    "fma",
+    "fpu",
+    "fsgsbase",
+    "fsrm",
+    "fxsr",
+    "fxsr_opt",
+    "gfni",
+    "ht",
+    "hypervisor",
+    "ibpb",
+    "ibrs",
+    "ibrs_enhanced",
+    "invpcid",
+    "lahf_lm",
+    "lbrv",
+    "lm",
+    "mca",
+    "mce",
+    "misalignsse",
+    "mmx",
+    "mmxext",
+    "movbe",
+    "msr",
+    "mtrr",
+    "nonstop_tsc",
+    "nopl",
+    "npt",
+    "nrip_save",
+    "nx",
+    "ospke",
+    "osvw",
+    "pae",
+    "pat",
+    "pausefilter",
+    "pcid",
+    "pclmulqdq",
+    "pdpe1gb",
+    "perfctr_core",
+    "perfmon_v2",
+    "pfthreshold",
+    "pge",
+    "pku",
+    "pni",
+    "popcnt",
+    "pse",
+    "pse36",
+    "rdpid",
+    "rdrand",
+    "rdseed",
+    "rdtscp",
+    "rep_good",
+    "sep",
+    "sha_ni",
+    "smap",
+    "smep",
+    "ssbd",
+    "sse",
+    "sse2",
+    "sse4_1",
+    "sse4_2",
+    "sse4a",
+    "ssse3",
+    "stibp",
+    "svm",
+    "syscall",
+    "topoext",
+    "tsc",
+    "tsc_adjust",
+    "tsc_deadline_timer",
+    "tsc_known_freq",
+    "tsc_scale",
+    "umip",
+    "v_vmsave_vmload",
+    "vaes",
+    "vgif",
+    "vmcb_clean",
+    "vme",
+    "vmmcall",
+    "vnmi",
+    "vpclmulqdq",
+    "wbnoinvd",
+    "x2apic",
+    "xgetbv1",
+    "xsave",
+    "xsavec",
+    "xsaveerptr",
+    "xsaveopt",
+    "xsaves",
+    "xtopology"
+  ],
+  "memory_total_bytes": 16793759744,
+  "memory_available_bytes": 11112415232,
+  "host_memory_available_bytes": 11112415232,
+  "swap_total_bytes": 1073737728,
+  "swap_free_bytes": 0,
+  "cgroup_memory_limit_bytes": null,
+  "cgroup_memory_available_bytes": null,
+  "cgroup_swap_limit_bytes": null,
+  "numa_nodes": [
+    {
+      "id": 0,
+      "cpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "memory_total_bytes": 16793759744
+    }
+  ],
+  "load_average": [
+    3.33,
+    2.84,
+    1.86
+  ]
+}
+Activated previous build b9e0b48b1175a52443ddc6f268ded7e5db1068ec dashboard=no
+Removed Local AI executables and managed releases. Project and database storage kept.
+PASS native installed CPU workflows, failed upgrade, rollback and data-preserving uninstall
++ printf '%s\n' 'PASS native x86 distro install, numerical workflows, failed upgrade, rollback and data-preserving uninstall'
+PASS native x86 distro install, numerical workflows, failed upgrade, rollback and data-preserving uninstall
+installer_test_exit=0
+end_utc=2026-12-03T19:38:05Z

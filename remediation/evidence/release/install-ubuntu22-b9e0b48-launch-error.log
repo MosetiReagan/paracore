@@ -1,0 +1,5 @@
+start_utc=2026-12-03T19:33:27Z
+candidate=b9e0b48b1175a52443ddc6f268ded7e5db1068ec; scope=x86_64 Ubuntu22.04 userspace on host Linux kernel
+/bin/bash: line 6: remediation/evidence/release/run-container-install.sh: Permission denied
+installer_test_exit=126
+end_utc=2026-12-03T19:33:27Z

@@ -1,0 +1,6 @@
+start_utc=2026-12-03T19:30:52Z
+shellcheck_exit=0
+/bin/bash: line 6: /home/boxd/go/bin/actionlint: No such file or directory
+/bin/bash: line 7: /home/boxd/go/bin/actionlint: No such file or directory
+actionlint_exit=127
+end_utc=2026-12-03T19:30:53Z

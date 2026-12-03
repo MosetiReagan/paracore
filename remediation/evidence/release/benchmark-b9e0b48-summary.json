@@ -1,0 +1,84 @@
+{
+  "candidate": "b9e0b48b1175a52443ddc6f268ded7e5db1068ec",
+  "scope": "One dedicated native x86-64 eight-vCPU/32-GiB guest; kernel-enforced four/eight-vCPU and 8/16-GiB envelopes; not independent physical machines",
+  "configuration": {
+    "documents": 4096,
+    "steps": 40,
+    "batch_size": 4,
+    "model_width": 96,
+    "model_layers": 2,
+    "context": 64,
+    "checkpoint_every": 10,
+    "rss_sample_seconds": 0.025,
+    "repetitions": 3,
+    "corpus_sha256": "a3af8dbfed2562d1e8099e506bff68a4338eda8e76ea7647ac3f1da348196a22",
+    "inference": {
+      "enabled": true,
+      "prompt": "Manual entry",
+      "max_new_tokens": 32,
+      "temperature": 0,
+      "seed": 41
+    }
+  },
+  "identical_dataset_and_tokenizer_across_samples": true,
+  "identical_32_generated_tokens_across_samples": true,
+  "summaries": [
+    {
+      "effective_vcpu": 4,
+      "memory_gib": 8,
+      "worker_threads": 4,
+      "repeats": 3,
+      "dataset_documents_per_second_median": 7102.633809389505,
+      "train_tokens_per_second_median": 3336.0436853041806,
+      "train_steps_per_second_median": 13.031420645719455,
+      "train_average_sampled_rss_mib_median": 365.5977487564087,
+      "train_peak_sampled_rss_mib_max": 498.5078125,
+      "train_cpu_percent_one_logical_cpu_median": 140.52813113371622,
+      "checkpoint_milliseconds_median": 10.43306050269166,
+      "evaluation_tokens_per_second_median": 11107.525437860615,
+      "inference_end_to_end_tokens_per_second_median": 22.498339436249772,
+      "inference_generation_loop_tokens_per_second_median": 1635.6731318398267,
+      "evaluation_loss_values": [
+        4.432400363308567
+      ]
+    },
+    {
+      "effective_vcpu": 8,
+      "memory_gib": 16,
+      "worker_threads": 4,
+      "repeats": 3,
+      "dataset_documents_per_second_median": 6682.906422903153,
+      "train_tokens_per_second_median": 3186.132486790277,
+      "train_steps_per_second_median": 12.44583002652452,
+      "train_average_sampled_rss_mib_median": 365.69297313690186,
+      "train_peak_sampled_rss_mib_max": 486.09765625,
+      "train_cpu_percent_one_logical_cpu_median": 148.6780777960156,
+      "checkpoint_milliseconds_median": 10.847868499695323,
+      "evaluation_tokens_per_second_median": 10447.744112593511,
+      "inference_end_to_end_tokens_per_second_median": 21.093417881187687,
+      "inference_generation_loop_tokens_per_second_median": 1446.060301502528,
+      "evaluation_loss_values": [
+        4.432400363308567
+      ]
+    },
+    {
+      "effective_vcpu": 8,
+      "memory_gib": 16,
+      "worker_threads": 8,
+      "repeats": 3,
+      "dataset_documents_per_second_median": 6884.796356304971,
+      "train_tokens_per_second_median": 3206.5372335944926,
+      "train_steps_per_second_median": 12.525536068728487,
+      "train_average_sampled_rss_mib_median": 368.7807779312134,
+      "train_peak_sampled_rss_mib_max": 487.83203125,
+      "train_cpu_percent_one_logical_cpu_median": 217.02060062464696,
+      "checkpoint_milliseconds_median": 10.727241999120452,
+      "evaluation_tokens_per_second_median": 10363.827832201394,
+      "inference_end_to_end_tokens_per_second_median": 22.000748297735385,
+      "inference_generation_loop_tokens_per_second_median": 1251.9499611436331,
+      "evaluation_loss_values": [
+        4.432400383721662
+      ]
+    }
+  ]
+}
