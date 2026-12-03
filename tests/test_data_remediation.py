@@ -420,3 +420,62 @@ def test_sqlite_dirty_pages_are_bounded_before_a_large_source_finishes(tmp_path)
         pages = database.execute("PRAGMA max_page_count").fetchone()[0]
         page_size = database.execute("PRAGMA page_size").fetchone()[0]
         assert pages * page_size <= budget
+
+
+def test_reused_model_unknown_token_must_match_reserved_unknown_id(tmp_path):
+    tokenizer = Tokenizer(
+        models.WordLevel(
+            {"<pad>": 0, "<bos>": 1, "<eos>": 2, "<unk>": 3, "other_unknown": 4, "word": 5},
+            unk_token="other_unknown",
+        )
+    )
+    tokenizer.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
+    tokenizer.save(str(tmp_path / "wrong-unknown.json"))
+    (tmp_path / "source.txt").write_text("unseen content\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown token differs"):
+        prepare(tmp_path, options(tokenizer="wrong-unknown.json"), ignore)
+    assert not (tmp_path / "dataset").exists()
+
+
+_HOLD_FINALIZATION = r"""
+import json, os, sys, time
+from pathlib import Path
+from local_ai_worker.data import prepare
+root = Path(sys.argv[1])
+real_fsync = os.fsync
+def suspend_before_final_sync(fd):
+    target = Path(os.readlink(f"/proc/self/fd/{fd}"))
+    stage = target if target.is_dir() else target.parent
+    if stage.name.startswith(".dataset-") and (stage / "manifest.json").exists() and not (stage / ".scratch").exists():
+        print("finalization", flush=True)
+        time.sleep(300)
+    real_fsync(fd)
+os.fsync = suspend_before_final_sync
+prepare(root, {"sources":["source.txt"], "output":"dataset", "vocab_size":260,
+    "validation_fraction":0}, lambda _:None)
+"""
+
+
+def test_crash_after_raw_removal_before_publication_keeps_stage_identifiable(tmp_path):
+    (tmp_path / "source.txt").write_text("real source record\n", encoding="utf-8")
+    with subprocess.Popen(
+        [sys.executable, "-I", "-u", "-c", _HOLD_FINALIZATION, str(tmp_path)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    ) as process:
+        try:
+            assert select.select([process.stdout], [], [], 15)[0]
+            assert process.stdout.readline().strip() == "finalization"
+            stage = next(tmp_path.glob(".dataset-*"))
+            assert not (stage / ".scratch").exists()
+            assert (stage / ".prepare-owner.json").exists()
+            assert cleanup(tmp_path, {}, ignore)["active"]["count"] == 1
+            process.kill()
+            process.wait(timeout=10)
+            assert cleanup(tmp_path, {}, ignore)["removed"]["count"] == 1
+            assert not stage.exists() and not (tmp_path / "dataset").exists()
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=10)

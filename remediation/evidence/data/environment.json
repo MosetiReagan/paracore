@@ -1,0 +1,7 @@
+{
+  "architecture": "x86_64",
+  "platform": "Linux-6.18.0+-x86_64-with-glibc2.39",
+  "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+  "pyarrow": "24.0.0",
+  "tokenizers": "0.23.3"
+}

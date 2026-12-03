@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import sqlite3
 import stat
@@ -304,9 +305,10 @@ def _preparation_directory(workspace: Path, output: Path, options: Preparation) 
             os.fsync(owner_fd)
             sync_directory(stage)
             yield stage
-            # The raw spool is gone before the marker can disappear. Keep its
-            # descriptor locked through fsync/rename and parent publication.
-            marker.unlink()
+            # Retain the marker through fsync/rename. A crash before publication
+            # leaves an identifiable stage even after its raw spool was removed.
+        (output / _SPOOL_MARKER).unlink()
+        sync_directory(output)
     finally:
         if owner_fd is not None:
             os.close(owner_fd)
@@ -709,6 +711,12 @@ def _read_tokenizer(path: Path) -> tuple[Tokenizer, bytes]:
     reserved = {tokenizer.token_to_id(token) for token in _SPECIAL}
     if len(reserved) != len(_SPECIAL) or None in reserved:
         raise ValueError("tokenizer must define distinct <pad>, <bos>, <eos>, and <unk> tokens")
+    model = configuration.get("model", {})
+    if model.get("unk_token") not in (None, "<unk>") or model.get("unk_id") not in (
+        None,
+        tokenizer.token_to_id("<unk>"),
+    ):
+        raise ValueError("incompatible tokenizer: model unknown token differs from reserved <unk>")
     tokenizer.encode_special_tokens = True
     return tokenizer, encoded
 
@@ -968,7 +976,9 @@ def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
                             provenance,
                             split == "validation",
                         )
-                    progress({"phase": "pack", "split": split, **splits[split]})
+                    progress(
+                        {"phase": "pack", "split": split, **splits[split], **tokenization[split]}
+                    )
         shutil.rmtree(scratch)
         manifest = {
             "version": 1,
@@ -1124,21 +1134,43 @@ def _verify_manifest(data: object) -> dict:
             if (
                 not isinstance(value, str)
                 or not 1 <= len(value) <= 128
-                or len(value.split(".")) < 2
-                or any(not part for part in value.split("."))
-                or any(
-                    char not in "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.+-"
-                    for char in value
-                )
+                or re.fullmatch(r"\d+\.\d+(?:\.\d+)*(?:[a-zA-Z0-9.+-]*)?", value) is None
             ):
                 raise ValueError(f"invalid preprocessing dependency version: {name}")
         _integer(preprocessing["spool_retention_seconds"], "spool_retention_seconds", 0, 604800)
         _integer(preprocessing["max_spool_bytes"], "max_spool_bytes", 1 << 20, 1 << 40)
         identity = data.get("tokenizer_identity")
-        if not isinstance(identity, dict):
+        if not isinstance(identity, dict) or identity.keys() != {
+            "sha256",
+            "configuration_sha256",
+            "vocabulary_sha256",
+            "vocab_size",
+            "special_tokens",
+            "encoding",
+        }:
             raise ValueError("missing dataset tokenizer identity")
         for name in ("sha256", "configuration_sha256", "vocabulary_sha256"):
             _checksum(identity.get(name), f"tokenizer {name}")
+        if _integer(identity["vocab_size"], "tokenizer vocab_size", 5, 100_000) != vocab_size:
+            raise ValueError("inconsistent tokenizer vocabulary identity")
+        special = identity["special_tokens"]
+        if not isinstance(special, dict) or special.keys() != set(_SPECIAL_KEYS):
+            raise ValueError("invalid tokenizer special-token identity")
+        if any(
+            _integer(special[key], key, 0, vocab_size - 1) != data[key] for key in _SPECIAL_KEYS
+        ):
+            raise ValueError("inconsistent tokenizer special-token identity")
+        encoding = identity["encoding"]
+        if (
+            not isinstance(encoding, dict)
+            or encoding.keys()
+            != {"add_special_tokens", "encode_special_tokens", "truncation", "padding"}
+            or encoding["add_special_tokens"] is not False
+            or encoding["encode_special_tokens"] is not True
+            or encoding["truncation"] is not None
+            or encoding["padding"] is not None
+        ):
+            raise ValueError("incompatible tokenizer encoding identity")
         tokenization = data.get("tokenization")
         if not isinstance(tokenization, dict) or tokenization.keys() != set(_SPLITS):
             raise ValueError("invalid dataset tokenization counts")
