@@ -470,6 +470,8 @@ def test_crash_after_raw_removal_before_publication_keeps_stage_identifiable(tmp
             stage = next(tmp_path.glob(".dataset-*"))
             assert not (stage / ".scratch").exists()
             assert (stage / ".prepare-owner.json").exists()
+            with pytest.raises(ValueError, match="not been atomically published"):
+                verify(tmp_path, {"dataset": stage.name}, ignore)
             assert cleanup(tmp_path, {}, ignore)["active"]["count"] == 1
             process.kill()
             process.wait(timeout=10)
@@ -479,3 +481,41 @@ def test_crash_after_raw_removal_before_publication_keeps_stage_identifiable(tmp
             if process.poll() is None:
                 process.kill()
                 process.wait(timeout=10)
+
+
+def test_unicode_project_paths_are_supported_or_rejected_before_spooling(tmp_path):
+    root = tmp_path
+    for index in range(9):
+        root = root / ("研" * 74 + str(index))
+    root.mkdir(parents=True)
+    # SQLite VFS builds can have a smaller pathname limit than Linux PATH_MAX.
+    # Probe that external capability independently, then require precise failure
+    # without retaining a stage, or full owner/cleanup behavior if supported.
+    import sqlite3
+
+    probe_path = root / "sqlite-probe"
+    try:
+        probe = sqlite3.connect(probe_path)
+    except sqlite3.OperationalError:
+        (root / "source.txt").write_text("real source record\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="SQLite VFS path limits"):
+            prepare(root, options(), ignore)
+        assert not list(root.glob(".dataset-*"))
+        assert (root / "source.txt").read_text() == "real source record\n"
+        return
+    else:
+        probe.close()
+        probe_path.unlink()
+    process = hold_prepare(root)
+    try:
+        assert cleanup(root, {}, ignore)["active"]["count"] == 1
+        process.kill()
+        process.wait(timeout=10)
+        assert cleanup(root, {}, ignore)["removed"]["count"] == 1
+        assert not list(root.glob(".dataset-*"))
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=10)
+        process.stdout.close()
+        process.stderr.close()

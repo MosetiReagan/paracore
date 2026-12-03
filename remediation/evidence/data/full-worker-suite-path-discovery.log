@@ -1,0 +1,44 @@
+............................................................F........... [ 88%]
+.........                                                                [100%]
+=================================== FAILURES ===================================
+_______ test_unicode_project_paths_keep_crashed_spool_cleanup_compatible _______
+
+tmp_path = PosixPath('/tmp/pytest-of-boxd/pytest-78/test_unicode_project_paths_kee0')
+
+    def test_unicode_project_paths_keep_crashed_spool_cleanup_compatible(tmp_path):
+        root = tmp_path
+        for index in range(9):
+            root = root / ("研" * 74 + str(index))
+        root.mkdir(parents=True)
+>       process = hold_prepare(root)
+                  ^^^^^^^^^^^^^^^^^^
+
+tests/test_data_remediation.py:491: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+root = PosixPath('/tmp/pytest-of-boxd/pytest-78/test_unicode_project_paths_kee0/研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研...研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研7/研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研研8')
+phase = 'ingest', retention = 0
+
+    def hold_prepare(root, phase="ingest", retention=0):
+        (root / "source.txt").write_text("real source record\nanother source\n", encoding="utf-8")
+        process = subprocess.Popen(
+            [sys.executable, "-I", "-u", "-c", _HOLD_PREPARE, str(root), phase, str(retention)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        assert select.select([process.stdout], [], [], 15)[0], "worker did not reach preparation stage"
+        line = process.stdout.readline()
+        if not line:
+>           raise AssertionError(process.stderr.read())
+E           AssertionError: Traceback (most recent call last):
+E             File "<string>", line 10, in <module>
+E             File "/home/boxd/local_ai-remediation-data/python/local_ai_worker/data.py", line 940, in prepare
+E               with closing(sqlite3.connect(scratch / "documents.sqlite3")) as database:
+E                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           sqlite3.OperationalError: unable to open database file
+
+tests/test_data_remediation.py:263: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_data_remediation.py::test_unicode_project_paths_keep_crashed_spool_cleanup_compatible
+1 failed, 80 passed in 30.73s

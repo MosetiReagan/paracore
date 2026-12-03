@@ -50,6 +50,7 @@ _PROGRESS_RECORDS = 10_000
 _SPOOL_MARKER = ".prepare-owner.json"
 _SPOOL_TYPE = "local-ai-dataset-spool"
 _DEFAULT_SPOOL_BYTES = 4 << 30
+_MAX_OWNER_BYTES = 16 << 10
 _PREPROCESSING_ALGORITHMS = {
     "cleaning": "utf8-nfc-newlines-remove-nul-strip-v1",
     "deduplication": "first-cleaned-sha256-v1",
@@ -218,10 +219,10 @@ def cleanup_spools(
                 continue
             with os.fdopen(fd, "rb") as stream:
                 info = os.fstat(fd)
-                if not stat.S_ISREG(info.st_mode) or info.st_size > 4096:
+                if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_OWNER_BYTES:
                     continue
                 try:
-                    owner = json.loads(stream.read(4097))
+                    owner = json.loads(stream.read(_MAX_OWNER_BYTES + 1))
                     if (
                         not isinstance(owner, dict)
                         or owner.keys()
@@ -301,7 +302,7 @@ def _preparation_directory(workspace: Path, output: Path, options: Preparation) 
                 "output": options.output,
                 "retention_seconds": options.spool_retention_seconds,
             }
-            os.write(owner_fd, json.dumps(owner).encode())
+            os.write(owner_fd, json.dumps(owner, ensure_ascii=False).encode())
             os.fsync(owner_fd)
             sync_directory(stage)
             yield stage
@@ -936,7 +937,15 @@ def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
     with _preparation_directory(workspace, output, options) as stage:
         scratch = stage / ".scratch"
         scratch.mkdir()
-        with closing(sqlite3.connect(scratch / "documents.sqlite3")) as database:
+        try:
+            connection = sqlite3.connect(scratch / "documents.sqlite3")
+        except sqlite3.OperationalError as error:
+            raise ValueError(
+                "cannot create raw-text spool: check storage space/permissions and SQLite VFS "
+                "path limits; choose a shorter workspace/output path if the filesystem permits "
+                "this path but the linked SQLite build does not"
+            ) from error
+        with closing(connection) as database:
             sources, totals = _spool(
                 database, workspace, options, progress, other_spool_bytes=other_bytes
             )
@@ -1209,6 +1218,17 @@ def load_manifest(dataset: Path, *, verify_files: bool = True) -> dict:
     """Read a prepared manifest and optionally verify the named artifact bytes."""
     if not stat.S_ISDIR(dataset.lstat().st_mode):
         raise ValueError("prepared dataset must be a directory")
+    if os.path.lexists(dataset / _SPOOL_MARKER):
+        owner = read_json(file_path(dataset, _SPOOL_MARKER))
+        if (
+            not isinstance(owner, dict)
+            or owner.get("type") != _SPOOL_TYPE
+            or not isinstance(owner.get("output"), str)
+            or dataset.name != owner["output"].split("/")[-1]
+        ):
+            # Never let a training reader turn a recoverable private stage into
+            # an active dataset: a lifecycle sweep can still remove that stage.
+            raise ValueError("dataset preparation has not been atomically published")
     manifest = _verify_manifest(read_json(file_path(dataset, "manifest.json")))
     if verify_files:
         for name in manifest["files"]:
