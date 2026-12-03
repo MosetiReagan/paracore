@@ -26,6 +26,12 @@ done
 cmp -- "$scratch/022/$package.tar.gz" "$scratch/077/$package.tar.gz"
 cmp -- "$scratch/022/$package.tar.gz" "$scratch/000/$package.tar.gz"
 cmp -- "$scratch/022/$package.tar.gz.sha256" "$scratch/077/$package.tar.gz.sha256"
+# User Git/archive configuration must not leak audit evidence, strip executable
+# bits or otherwise change the emitted source archive.
+git -C "$repo" config tar.umask 0177
+printf '%s\n' '/audit -export-ignore' '/remediation -export-ignore' > "$repo/.git/info/attributes"
+(umask 077; TAR_OPTIONS=--mode=000 GZIP=-9 "$repo/scripts/package.sh" "$scratch/configured")
+cmp -- "$scratch/022/$package.tar.gz" "$scratch/configured/$package.tar.gz"
 mkdir -- "$scratch/extracted"
 (umask 077; tar --same-permissions -xzf "$scratch/022/$package.tar.gz" -C "$scratch/extracted")
 extracted="$scratch/extracted/$package"
@@ -43,7 +49,8 @@ done
 [[ ! -e $extracted/audit && ! -e $extracted/remediation && ! -e $extracted/.git ]]
 [[ ! -e $extracted/workspace && ! -e $extracted/.env && ! -e $extracted/.venv ]]
 tar -tzf "$scratch/022/$package.tar.gz" > "$scratch/actual"
-git -C "$repo" archive --prefix="$package/" "$revision" | tar -tf - > "$scratch/expected"
+git -C "$repo" archive --prefix="$package/" "$revision" -- \
+    ':(exclude)audit' ':(exclude)remediation' | tar -tf - > "$scratch/expected"
 printf '%s\n' "$package/RELEASE" "$package/SOURCE_MANIFEST.sha256" >> "$scratch/expected"
 sort "$scratch/actual" > "$scratch/actual.sorted"
 sort "$scratch/expected" > "$scratch/expected.sorted"
@@ -81,4 +88,4 @@ for fixture in .env model.safetensors escape; do
     fi
     git -C "$repo" reset --hard --quiet "$revision"
 done
-printf '%s\n' 'PASS identical archives across 022/077/000, exact source inventory, modes, checksums, tamper detection and unsafe-input rejection'
+printf '%s\n' 'PASS identical archives across 022/077/000 and local archive overrides, exact source inventory, modes, checksums, tamper detection and unsafe-input rejection'

@@ -82,7 +82,7 @@ jobs:
           git -C "$llama_source" checkout --detach FETCH_HEAD
           test "$(git -C "$llama_source" rev-parse HEAD)" = f727eab9afb29fbf6a8a0f1aed30c369a1949bbc
           cmake -S "$llama_source" -B "$llama_source/build" \
-            -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF
+            -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF -DGGML_NATIVE=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF
           cmake --build "$llama_source/build" --target llama-server --parallel 2
           echo "LOCAL_AI_LLAMA_SERVER=$llama_source/build/bin/llama-server" >> "$GITHUB_ENV"
       - name: Verify CPU PyTorch and run tests

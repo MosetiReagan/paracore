@@ -4,6 +4,7 @@ set -euo pipefail
 # Extraction and generated metadata must not inherit the caller's umask or locale.
 umask 022
 export LC_ALL=C
+unset TAR_OPTIONS GZIP
 
 root=$(dirname -- "$(dirname -- "$(realpath -e -- "${BASH_SOURCE[0]}")")")
 output_dir=${1:-"$root/dist"}
@@ -33,12 +34,12 @@ while IFS= read -r -d '' entry; do
         exit 1
     }
     case "/$path/" in
-        */.git/*|*/.venv/*|*/node_modules/*|*/target/*|*/dist/*|*/workspace/*|*/artifacts/*|*/__pycache__/*)
+        */.git/*|*/.venv/*|*/.ssh/*|*/.aws/*|*/.kube/*|*/.cache/*|*/node_modules/*|*/target/*|*/dist/*|*/workspace/*|*/artifacts/*|*/__pycache__/*)
             printf 'Generated or managed data cannot be released: %s\n' "$path" >&2
             exit 1 ;;
     esac
     case "${path##*/}" in
-        .env|.env.*|*.pem|*.key|*.p12|*.safetensors|*.gguf|*.pt|*.pth)
+        .env|.env.*|.netrc|.pypirc|.npmrc|id_rsa|id_ed25519|api-token|credentials|*.pem|*.key|*.p12|*.safetensors|*.gguf|*.pt|*.pth)
             printf 'Credential or model artifact cannot be released: %s\n' "$path" >&2
             exit 1 ;;
     esac
@@ -48,7 +49,8 @@ output_dir=$(realpath -e -- "$output_dir")
 stage=$(mktemp -d -- "$output_dir/.package.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 
-git -C "$root" archive --prefix="$package/" "$revision" | tar -x -C "$stage"
+git -C "$root" -c tar.umask=000 archive --prefix="$package/" "$revision" -- \
+    ':(exclude)audit' ':(exclude)remediation' | tar -x -C "$stage"
 printf '%s\n' "$revision" > "$stage/$package/RELEASE"
 (
     cd -- "$stage/$package"
@@ -57,7 +59,7 @@ printf '%s\n' "$revision" > "$stage/$package/RELEASE"
 )
 tar --format=gnu --sort=name --mtime="@$timestamp" --owner=0 --group=0 --numeric-owner \
     --mode='u=rwX,go=rX' \
-    -C "$stage" -cf - "$package" | gzip -n > "$stage/$package.tar.gz"
+    -C "$stage" -cf - "$package" | gzip -n -6 > "$stage/$package.tar.gz"
 (
     cd -- "$stage"
     sha256sum "$package.tar.gz" > "$package.tar.gz.sha256"
