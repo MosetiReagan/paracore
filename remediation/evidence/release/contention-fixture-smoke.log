@@ -1,0 +1,7 @@
+start_utc=2026-12-03T19:53:28Z
+scope=Test-load fixture validation only; no model benchmark or release-performance claim
+copied remediation/evidence/release/cpu-contention-load.py → local-ai-remediation-bench8:/home/boxd/cpu-contention-load.py (3040 bytes, mode 644)
+{"start": {"scope": "/user.slice/user-1000.slice/user@1000.service/app.slice/contention-fixture-smoke-5173.scope", "affinity": [0, 1, 2, 3], "worker_pids": [5178, 5179, 5180, 5181], "maximum_lifetime_seconds": 15.0, "controls_before": {"cpu.max": "400000 100000", "cpu.stat": "usage_usec 30442\nuser_usec 26637\nsystem_usec 3805\nnice_usec 0\nnr_periods 0\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0", "memory.max": "134217728", "memory.peak": "7786496", "memory.swap.max": "0"}}}
+{"stop_reason": "requested", "wall_seconds": 0.5645732099947054, "worker_exitcodes": [0, 0, 0, 0], "controls_after": {"cpu.max": "400000 100000", "cpu.stat": "usage_usec 2266278\nuser_usec 2254265\nsystem_usec 12013\nnice_usec 0\nnr_periods 6\nnr_throttled 2\nthrottled_usec 4438\nnr_bursts 0\nburst_usec 0", "memory.max": "134217728", "memory.peak": "15085568", "memory.swap.max": "0"}}
+PASS bounded load starts under exact controls and cleanly reaps all four CPU children
+end_utc=2026-12-03T19:53:29Z
