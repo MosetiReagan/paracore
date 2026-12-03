@@ -48,3 +48,6 @@ explicit = true
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Immutable audit programs and captured external evidence are historical inputs.
+# Product code and all maintained regression tests retain the same lint policy.
+extend-exclude = ["audit", "remediation/evidence"]
