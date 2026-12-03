@@ -1,17 +1,17 @@
    Compiling local-ai v0.1.0 (/home/boxd/local_ai-remediation-runtime/crates/local-ai)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.99s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.35s
      Running unittests src/lib.rs (target/debug/build/local-ai/6098353a48a10363/out/local_ai-6098353a48a10363)
 
 running 16 tests
-test api::tests::token_file_rejects_permissive_mode_and_symlink ... ok
-test api::tests::artifact_scan_ignores_symlinks_and_private_staging_files ... ok
 test api::tests::only_safe_source_names_are_accepted ... ok
-test api::db::tests::embedded_migrations_match_sqlx_directory_resolution ... ok
+test api::tests::artifact_scan_ignores_symlinks_and_private_staging_files ... ok
+test api::tests::token_file_rejects_permissive_mode_and_symlink ... ok
 test distributed::tests::checks_remote_transport_host_and_workspace ... ok
 test distributed::tests::enforces_aggregate_host_budgets ... ok
-test distributed::tests::only_versioned_and_bounded_heartbeat_frames_renew_a_lease ... ok
-test distributed::tests::rejects_unrecognized_worker_fields ... ok
 test distributed::tests::injects_rank_fields_from_inventory_only ... ok
+test distributed::tests::rejects_unrecognized_worker_fields ... ok
+test distributed::tests::only_versioned_and_bounded_heartbeat_frames_renew_a_lease ... ok
+test api::db::tests::embedded_migrations_match_sqlx_directory_resolution ... ok
 test hardware::tests::cgroup_hierarchies_preserve_the_tightest_limit_and_headroom ... ok
 test hardware::tests::cpu_lists_and_features_are_affinity_aware ... ok
 test distributed::tests::rejects_unterminated_and_malformed_remote_leases ... ok
@@ -20,7 +20,7 @@ test hardware::tests::live_linux_profile_and_admission ... ok
 test distributed::tests::an_expired_lease_cancels_and_reaps_an_active_rank ... ok
 test distributed::tests::silent_lease_expires_while_its_reader_is_open ... ok
 
-test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running unittests src/main.rs (target/debug/build/local-ai/956269e52d87a6a9/out/local_ai-956269e52d87a6a9)
 
@@ -31,18 +31,18 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests/worker_lifecycle.rs (target/debug/build/local-ai/b343c547776e7db3/out/worker_lifecycle-b343c547776e7db3)
 
 running 10 tests
-test cancellation_kills_the_worker_before_returning ... ok
 test caps_protocol_lines_and_stderr_without_deadlock ... ok
-test explicit_memory_limit_reaches_the_worker ... ok
 test abrupt_cli_exit_signals_the_worker ... ok
+test cancellation_kills_the_worker_before_returning ... ok
+test explicit_memory_limit_reaches_the_worker ... ok
 test passes_a_versioned_request_and_collects_progress_and_result ... ok
-test ssh_lease_rejects_malformed_heartbeat_and_reaps_a_worker ... ok
-test rejects_invalid_framing_and_wrong_exit_status ... ok
 test ssh_lease_eof_revokes_and_reaps_a_worker ... ok
+test rejects_invalid_framing_and_wrong_exit_status ... ok
+test ssh_lease_rejects_malformed_heartbeat_and_reaps_a_worker ... ok
 test worker_crash_after_registration_is_observable ... ok
 test deadlines_reap_silent_stalled_and_chatty_workers ... ok
 
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.73s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
 
    Doc-tests local_ai
 

@@ -1,0 +1,14 @@
+PASS schema3→4 legacy-source import and database-backed rollback; source_sha256=fd4e22890087cddf8b24f5d8354029fbe3d087ca0d3053f1511d825f4d07fada
+PASS SIGKILL during partial upload leaves failed state, private bytes cleaned, valid source preserved, retry succeeds
+PASS SIGKILL during filesystem→DB finalization hides uncommitted bytes; restart completes exactly one checksummed success audit
+PASS queue overflow429; queued cancellation frees capacity; active worker retained
+PASS four concurrent resume requests start once; cancellation during resume reaps
+PASS original thread2→1 restart/resume rejected400; historical queue fails actionably; restoring capacity resumes checkpoint
+PASS missing checkpoint rejects resume without discarding run state
+PASS all-checkpoint corruption becomes failed with integrity explanation
+PASS SIGKILL immediately after resumed worker creation is visible failed and reaped
+PASS SIGKILL before initial progress becomes visible failed and reaped
+PASS DB lease termination fail-stops, reaps all workers, and recovers checkpoint after restart
+PASS complete PostgreSQL outage bounds shutdown and restores observable checkpoint recovery
+PASS total worker deadline terminates numerical worker and persists failed state
+PASS concurrent workers require an enforced memory bound before startup

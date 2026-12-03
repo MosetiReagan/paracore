@@ -180,6 +180,7 @@ pub(super) async fn upload(
     let sources = root.join("sources");
     ensure_directory(&sources).map_err(ApiError::internal)?;
     ensure_private_directory(&sources).map_err(ApiError::internal)?;
+    sync_directory(&root).map_err(ApiError::internal)?;
     let temporary = tempfile::Builder::new()
         .prefix(".upload-")
         .tempfile_in(&sources)
@@ -343,6 +344,7 @@ pub(super) async fn upload(
         // unknown. Recovery verifies their identity before exposing anything.
         let staged_path = temporary.into_temp_path();
         staged_path.keep().map_err(ApiError::internal)?;
+        sync_directory(&sources).map_err(ApiError::internal)?;
         let mut tx = app.db.begin().await?;
         sqlx::query("UPDATE source_uploads SET state='staged',bytes=$2,sha256=$3,updated_at=now() WHERE id=$1 AND state='receiving'")
             .bind(upload.id).bind(size as i64).bind(&sha256).execute(&mut *tx).await?;
@@ -620,7 +622,10 @@ pub(super) async fn recover(app: &App, import_legacy: bool) -> Result<()> {
                 operation:Operation::ValidateSource,workspace:app.workspace.join(project.to_string()),threads:1,
                 spec:json!({"source":format!("sources/{filename}"),"format":Path::new(&filename).extension().and_then(|value|value.to_str()).unwrap()})
             },CancellationToken::new(),app.worker_timeouts,|_|{}).await;
-            if validation.is_err() {
+            if !validation.as_ref().is_ok_and(|metadata| {
+                metadata.get("bytes").and_then(Value::as_u64) == Some(bytes as u64)
+                    && metadata.get("sha256").and_then(Value::as_str) == Some(&sha256)
+            }) {
                 eprintln!(
                     "Legacy source requires repair before registration: project {project}, file {filename}"
                 );

@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "/home/boxd/local_ai-remediation-runtime/tests/e2e/verify_runtime_hardening.py", line 473, in <module>
+    main()
+  File "/home/boxd/local_ai-remediation-runtime/tests/e2e/verify_runtime_hardening.py", line 463, in main
+    execute(args, root, db)
+  File "/home/boxd/local_ai-remediation-runtime/tests/e2e/verify_runtime_hardening.py", line 170, in execute
+    upgrade_restore(service, db, args.baseline_binary)
+  File "/home/boxd/local_ai-remediation-runtime/tests/e2e/verify_runtime_hardening.py", line 127, in upgrade_restore
+    service.start()
+  File "/home/boxd/local_ai-remediation-runtime/tests/e2e/verify_api.py", line 59, in start
+    raise AssertionError(self.log.read_text())
+AssertionError: error: unexpected argument '--max-queued-jobs' found
+
+  tip: a similar argument exists: '--max-upload-bytes'
+
+Usage: local-ai serve --workspace <WORKSPACE> --token-file <TOKEN_FILE> --bind <BIND> --python <PYTHON> --max-upload-bytes <MAX_UPLOAD_BYTES> --max-threads-per-job <MAX_THREADS_PER_JOB>
+
+For more information, try '--help'.
+
