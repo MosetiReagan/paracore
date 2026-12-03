@@ -118,7 +118,7 @@ time { white-space: nowrap; }
 .sidebar .icon-button:hover, .mobile-header .icon-button:hover { background: #29314a; }
 .mobile-header { display: none; }
 
-.workspace { padding: 36px clamp(23px, 5vw, 64px) 70px; width: min(100%, 1520px); min-width: 0; }
+.workspace { padding: 36px clamp(23px, 5vw, 64px) 70px; width: min(100%, 1520px); min-width: 0; margin-inline: auto; }
 .masthead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
 .breadcrumb { display: block; margin-bottom: 6px; font-size: 0.77rem; color: var(--muted); font-weight: 620; }
 h1 { font-size: clamp(1.65rem, 3vw, 2.45rem); line-height: 1.1; letter-spacing: -0.06em; font-weight: 700; }
@@ -309,3 +309,4 @@ td time, time { font-size: 0.72rem; color: #5d687a; }
   font-size: 0.87rem;
   line-height: 1.65;
 }
+.download-hint { margin-top: 12px; }

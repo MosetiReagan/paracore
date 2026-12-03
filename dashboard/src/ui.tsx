@@ -37,16 +37,21 @@ export function JsonValue({ value }: { value: Json }) {
   return <pre className="json">{JSON.stringify(value, null, 2)}</pre>;
 }
 
-export function ArtifactList({ artifacts, empty }: { artifacts: Artifact[]; empty: string }) {
+export function ArtifactList({ artifacts, empty, action }: {
+  artifacts: Artifact[];
+  empty: string;
+  action?: (artifact: Artifact) => ReactNode;
+}) {
   if (!artifacts.length) return <Empty>{empty}</Empty>;
   return <div className="table-scroll"><table>
-    <thead><tr><th scope="col">Path</th><th scope="col">Type</th><th scope="col">Size</th></tr></thead>
+    <thead><tr><th scope="col">Path</th><th scope="col">Type</th><th scope="col">Size</th>{action && <th scope="col">Download</th>}</tr></thead>
     <tbody>{artifacts.map((artifact) => {
       const Icon = artifact.kind === 'file' ? File : Folder;
       return <tr key={artifact.path}>
         <td><span className="path"><Icon size={15} /><code>{artifact.path}</code></span></td>
         <td>{artifact.kind}</td>
         <td>{artifact.bytes == null ? '—' : bytes(artifact.bytes)}</td>
+        {action && <td>{action(artifact)}</td>}
       </tr>;
     })}</tbody>
   </table></div>;

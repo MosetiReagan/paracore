@@ -20,7 +20,7 @@ const sections = [
   { view: 'runs', title: 'Experiments', icon: Activity },
   { view: 'checkpoints', title: 'Checkpoints', icon: Save },
   { view: 'evaluation', title: 'Evaluation', icon: ChartNoAxesCombined },
-  { view: 'deployment', title: 'Export & inference', icon: UploadCloud },
+  { view: 'deployment', title: 'Export & deploy', icon: UploadCloud },
   { view: 'hardware', title: 'Hardware', icon: Cpu },
   { view: 'settings', title: 'Settings', icon: Settings2 },
 ] as const;

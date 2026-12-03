@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import type { Artifact, Job, Project } from './api';
+import type { Artifact, Deployment, Job, Project } from './api';
 
 const timestamp = '2026-12-03T16:00:00.000Z';
 const initialProject: Project = { id: 'project-1', name: 'Research corpus', created_at: timestamp };
@@ -10,10 +10,11 @@ const token = 'test-only-session-token';
 const routeBase = '/api/v1';
 const projectRoute = `/projects/${initialProject.id}`;
 
-function server({ projects = [initialProject], artifacts = [], jobs = [], prepare = undefined }: {
+function server({ projects = [initialProject], artifacts = [], jobs = [], deployments = [], prepare = undefined }: {
   projects?: Project[];
   artifacts?: Artifact[];
   jobs?: Job[];
+  deployments?: Deployment[];
   prepare?: (job: Job) => void;
 } = {}) {
   const fetch = vi.fn(async (request: string, init?: RequestInit): Promise<Response> => {
@@ -41,6 +42,31 @@ function server({ projects = [initialProject], artifacts = [], jobs = [], prepar
       const entry: Artifact = { path: `sources/${url.split('/').at(-1)}`, kind: 'file', bytes: (init?.body as File).size };
       artifacts.push(entry);
       return Response.json(entry);
+    }
+    if (url === `${projectRoute}/deployments`) {
+      if (method === 'POST') {
+        const entry: Deployment = {
+          id: 'deployment-1', project_id: initialProject.id, dataset: null, enabled: true, created_at: timestamp,
+          ...JSON.parse(String(init?.body)),
+        };
+        deployments.push(entry);
+        return Response.json(entry);
+      }
+      return Response.json(deployments);
+    }
+    if (url === '/deployments/deployment-1' && method === 'PATCH') {
+      deployments[0] = { ...deployments[0], ...JSON.parse(String(init?.body)) };
+      return Response.json(deployments[0]);
+    }
+    if (url === '/deployments/deployment-1/generate' && method === 'POST') {
+      const { threads, ...spec } = JSON.parse(String(init?.body));
+      const job: Job = {
+        id: 'job-deploy', project_id: initialProject.id, operation: 'infer', threads,
+        spec: { ...spec, model: deployments[0].model }, state: 'queued', progress: null, error: null,
+        result: null, created_at: timestamp, updated_at: timestamp,
+      };
+      jobs.push(job);
+      return Response.json(job);
     }
     if (url === `${projectRoute}/jobs` && method === 'POST') {
       const entry: Job = {
@@ -169,5 +195,30 @@ describe('Workbench API integration', () => {
     const panel = screen.getByRole('heading', { name: 'Train model' }).closest('section')!;
     await within(panel).findByText('Run queued for recovery.');
     await within(panel).findByRole('button', { name: 'Cancel job' });
+  });
+
+  it('registers a deployment, toggles its availability, and submits inference to an enabled target', async () => {
+    const fetch = server();
+    const user = await connect();
+    await screen.findByRole('heading', { name: 'Overview' });
+    await user.click(screen.getByRole('button', { name: 'Export & deploy' }));
+    fireEvent.change(screen.getByLabelText('Deployment name'), { target: { value: 'Article assistant' } });
+    fireEvent.change(screen.getByLabelText('Deployment model'), { target: { value: 'runs/articles/model' } });
+    await user.click(screen.getByRole('button', { name: 'Register deployment' }));
+    await user.click(await screen.findByRole('button', { name: 'Disable Article assistant' }));
+    await user.click(await screen.findByRole('button', { name: 'Enable Article assistant' }));
+    await screen.findByRole('button', { name: 'Disable Article assistant' });
+    await user.selectOptions(screen.getByLabelText('Inference target'), 'deployment-1');
+    fireEvent.change(screen.getByLabelText('Prompt'), { target: { value: 'Write a heading' } });
+    await user.click(screen.getByRole('button', { name: 'Generate text' }));
+    await screen.findByRole('heading', { name: 'Experiments' });
+    const requests = fetch.mock.calls.filter(([url]) => url.includes('/deployments/deployment-1'));
+    expect(requests.map(([url, init]) => [url, init?.method, JSON.parse(String(init?.body))])).toEqual([
+      ['/api/v1/deployments/deployment-1', 'PATCH', { enabled: false }],
+      ['/api/v1/deployments/deployment-1', 'PATCH', { enabled: true }],
+      ['/api/v1/deployments/deployment-1/generate', 'POST', {
+        prompt: 'Write a heading', threads: 1, max_new_tokens: 32, seed: 42, temperature: 0,
+      }],
+    ]);
   });
 });

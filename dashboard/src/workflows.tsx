@@ -1,8 +1,9 @@
-import { useId, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { bytes, date, isActive, number, operationNames } from './api';
-import type { Api, Artifact, Job, JsonObject, Operation, Project, Settings } from './api';
-import { ArtifactList, Empty, Entry, JsonValue, Panel, RequestForm, Status, Values } from './ui';
+import { bytes, date, errorMessage, isActive, number, operationNames } from './api';
+import type { Api, Artifact, Deployment as DeploymentRecord, Generation, Job, JsonObject, Operation, Project, Settings } from './api';
+import { ArtifactList, Empty, Entry, JsonValue, Notice, Panel, RequestForm, Status, Values } from './ui';
+import { usePolling } from './poll';
 
 export interface WorkflowProps {
   api: Api;
@@ -342,11 +343,121 @@ export function Evaluation(props: WorkflowProps) {
   </div>;
 }
 
+function DeploymentTargets({ props, targets, refresh, models, datasets }: {
+  props: WorkflowProps;
+  targets: DeploymentRecord[];
+  refresh: () => void;
+  models: Artifact[];
+  datasets: Artifact[];
+}) {
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  async function toggle(target: DeploymentRecord) {
+    setBusy(target.id);
+    setError('');
+    try {
+      await props.api.setDeployment(target.id, !target.enabled);
+      refresh();
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  return <div className="cols">
+    <Panel title="Register a local deployment">
+      <RequestForm label="Register deployment" success="Deployment registered." submit={async (data) => {
+        const name = path(data, 'name');
+        if (!name) throw new Error('Enter a deployment name.');
+        await props.api.createDeployment(props.project.id, {
+          name,
+          model: path(data, 'model'),
+          ...(has(data, 'dataset') ? { dataset: path(data, 'dataset') } : {}),
+        });
+        refresh();
+      }}>
+        <div className="field-grid">
+          <Text name="name" label="Deployment name" />
+          <ArtifactField label="Deployment model" name="model" choices={models} />
+          <ArtifactField label="Deployment tokenizer dataset (optional)" name="dataset" choices={datasets} optional />
+        </div>
+      </RequestForm>
+    </Panel>
+    <Panel title="Local deployments">
+      {targets.length ? <ul className="summary-list">{targets.map((target) => <li key={target.id}>
+        <div>
+          <strong>{target.name}</strong>
+          <p className="muted"><code>{target.model}</code></p>
+          <span className="project-active">{target.enabled ? 'Enabled' : 'Disabled'}</span>
+        </div>
+        <button type="button" className="button compact" disabled={!!busy} aria-label={`${target.enabled ? 'Disable' : 'Enable'} ${target.name}`} onClick={() => void toggle(target)}>
+          {target.enabled ? 'Disable' : 'Enable'}
+        </button>
+      </li>)}</ul> : <Empty>Registered targets will appear here.</Empty>}
+      <Notice error>{error}</Notice>
+    </Panel>
+  </div>;
+}
+
+const browserDownloadLimit = 32 * 1024 * 1024;
+
+function ExportFiles({ props }: { props: WorkflowProps }) {
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const paths = new Set(props.jobs.flatMap((job) => {
+    if (job.operation !== 'export_model') return [];
+    const path = object(job.result)?.artifact;
+    return typeof path === 'string' ? [path] : [];
+  }));
+  const files = props.artifacts.filter((item) => item.kind === 'file' &&
+    (item.path.startsWith('exports/') || [...paths].some((path) => item.path.startsWith(`${path}/`))));
+  async function download(artifact: Artifact) {
+    setBusy(artifact.path);
+    setError('');
+    try {
+      const blob = await props.api.downloadArtifact(props.project.id, artifact.path, browserDownloadLimit);
+      const href = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = href;
+      anchor.download = artifact.path.split('/').at(-1) ?? 'artifact';
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  return <Panel title="Exported files">
+    <ArtifactList artifacts={files} empty="Exported model artifacts will appear here." action={(artifact) =>
+      artifact.bytes !== null && artifact.bytes <= browserDownloadLimit
+        ? <button type="button" className="button compact" disabled={!!busy} aria-label={`Download ${artifact.path}`} onClick={() => void download(artifact)}>
+          {busy === artifact.path ? 'Downloading' : 'Download'}
+        </button>
+        : <span className="muted">Use the API</span>
+    } />
+    {!!files.length && <p className="muted download-hint">Browser downloads support files up to 32 MiB. Larger files are available from the authenticated artifact API or the project workspace.</p>}
+    <Notice error>{error}</Notice>
+  </Panel>;
+}
+
 export function Deployment(props: WorkflowProps) {
   const [format, setFormat] = useState('safetensors');
+  const [targetId, setTargetId] = useState('');
+  const { api, project, onSubmitJob } = props;
+  const load = useCallback((signal: AbortSignal) => api.deployments(project.id, signal), [api, project.id]);
+  const deployments = usePolling(load, 4500);
+  const targets = deployments.value ?? [];
   const models = modelOptions(props.artifacts);
+  const inferenceModels = modelOptions(props.artifacts, true);
   const datasets = datasetOptions(props.artifacts);
   return <div className="stack">
+    <Notice error>{deployments.error}</Notice>
+    <DeploymentTargets props={props} targets={targets} refresh={deployments.refresh} models={inferenceModels} datasets={datasets} />
     <div className="cols">
       <Panel title="Export artifacts">
         <OperationForm props={props} operation="export_model" describe={(data) => ({
@@ -354,7 +465,7 @@ export function Deployment(props: WorkflowProps) {
           ...(has(data, 'dataset') ? { dataset: path(data, 'dataset') } : {}),
         })}>
           <ArtifactField label="Model" name="model" choices={models} />
-          <Field label="Output format">
+          <Field label="Output format" hint={format === 'gguf' ? 'GGUF requires a full byte tokenizer. Prepare the training dataset with a vocabulary target of at least 260.' : undefined}>
             <select value={format} onChange={(event) => setFormat(event.target.value)}>
               <option value="safetensors">Safetensors</option>
               <option value="int8">INT8</option>
@@ -366,23 +477,55 @@ export function Deployment(props: WorkflowProps) {
         </OperationForm>
       </Panel>
       <Panel title="Local inference">
-        <OperationForm props={props} operation="infer" describe={(data) => ({
-          model: path(data, 'model'), prompt: String(data.get('prompt') ?? ''),
-          max_new_tokens: numeric(data, 'max_new_tokens'), seed: numeric(data, 'seed'),
-          temperature: numeric(data, 'temperature'),
-          ...(has(data, 'dataset') ? { dataset: path(data, 'dataset') } : {}),
-        })}>
-          <ArtifactField label="Model" name="model" choices={modelOptions(props.artifacts, true)} />
-          <ArtifactField label="Tokenizer dataset (optional)" name="dataset" choices={datasets} optional />
-          <div className="wide"><Field label="Prompt"><textarea name="prompt" required rows={4} maxLength={16000} /></Field></div>
-          <Numeric name="max_new_tokens" label="New tokens" initial={32} max={2048} />
-          <Numeric name="temperature" label="Sampling temperature" initial={0} min={0} max={10} step="any" />
-          <Numeric name="seed" label="Random seed" initial={42} min={0} />
-        </OperationForm>
+        <RequestForm label="Generate text" submit={async (data) => {
+          const generation: Generation = {
+            prompt: String(data.get('prompt') ?? ''),
+            max_new_tokens: numeric(data, 'max_new_tokens'),
+            seed: numeric(data, 'seed'),
+            temperature: numeric(data, 'temperature'),
+            threads: numeric(data, 'threads'),
+          };
+          if (targetId) {
+            if (!targets.some((target) => target.id === targetId && target.enabled)) {
+              throw new Error('Enable the selected deployment or choose another target.');
+            }
+            onSubmitJob(await api.generate(targetId, generation));
+            return;
+          }
+          const { threads, ...spec } = generation;
+          onSubmitJob(await api.submit(project.id, {
+            operation: 'infer', threads,
+            spec: {
+              ...spec,
+              model: path(data, 'model'),
+              ...(has(data, 'dataset') ? { dataset: path(data, 'dataset') } : {}),
+            },
+          }));
+        }}>
+          <div className="field-grid">
+            {!!targets.length && <div className="wide"><Field label="Inference target">
+              <select value={targetId} onChange={(event) => setTargetId(event.target.value)}>
+                <option value="">Choose a model directly</option>
+                {targets.map((target) => <option value={target.id} disabled={!target.enabled} key={target.id}>
+                  {target.name}{target.enabled ? '' : ' (disabled)'}
+                </option>)}
+              </select>
+            </Field></div>}
+            {!targetId && <>
+              <ArtifactField label="Model" name="model" choices={inferenceModels} />
+              <ArtifactField label="Tokenizer dataset (optional)" name="dataset" choices={datasets} optional />
+            </>}
+            <div className="wide"><Field label="Prompt"><textarea name="prompt" required rows={4} maxLength={16384} /></Field></div>
+            <Numeric name="max_new_tokens" label="New tokens" initial={32} max={2048} />
+            <Numeric name="temperature" label="Sampling temperature" initial={0} min={0} max={10} step="any" />
+            <Numeric name="seed" label="Random seed" initial={42} min={0} />
+            <Numeric name="threads" label="CPU threads" initial={1} max={props.maxThreads} />
+          </div>
+        </RequestForm>
       </Panel>
     </div>
     <Panel title="Generated text"><Reports operation="infer" jobs={props.jobs} onOpenJob={props.onOpenJob} /></Panel>
-    <Panel title="Exports"><ArtifactList artifacts={inFolder(props.artifacts, 'exports')} empty="Exported model artifacts will appear here." /></Panel>
+    <ExportFiles props={props} />
   </div>;
 }
 

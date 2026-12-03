@@ -13,6 +13,24 @@ export interface Artifact {
   bytes: number | null;
 }
 
+export interface Deployment {
+  id: string;
+  project_id: string;
+  name: string;
+  model: string;
+  dataset: string | null;
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface Generation {
+  prompt: string;
+  max_new_tokens: number;
+  seed: number;
+  temperature: number;
+  threads: number;
+}
+
 export interface Hardware {
   architecture: string;
   model_name?: string | null;
@@ -99,10 +117,10 @@ export class Api {
     this.token = token;
   }
 
-  private async send<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
+  private async request(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<Response> {
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${this.token}`);
-    headers.set('Accept', 'application/json');
+    if (!headers.has('Accept')) headers.set('Accept', 'application/json');
     const response = await fetch(base + path, { ...init, signal, headers, redirect: 'error' });
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => null);
@@ -112,6 +130,11 @@ export class Api {
           : `Request failed with HTTP ${response.status}.`;
       throw new ApiError(response.status, message);
     }
+    return response;
+  }
+
+  private async send<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
+    const response = await this.request(path, init, signal);
     return (await response.json()) as T;
   }
 
@@ -141,6 +164,38 @@ export class Api {
   job = (job: string, signal?: AbortSignal) => this.send<Job>(`/jobs/${encode(job)}`, {}, signal);
   events = (job: string, after = 0, signal?: AbortSignal) =>
     this.send<JobEvent[]>(`/jobs/${encode(job)}/events?after=${after}`, {}, signal);
+  deployments = (project: string, signal?: AbortSignal) =>
+    this.send<Deployment[]>(`/projects/${encode(project)}/deployments`, {}, signal);
+  createDeployment = (project: string, spec: { name: string; model: string; dataset?: string }) =>
+    this.post<Deployment>(`/projects/${encode(project)}/deployments`, spec);
+  setDeployment = (id: string, enabled: boolean) =>
+    this.send<Deployment>(`/deployments/${encode(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+      headers: { 'Content-Type': 'application/json' },
+    });
+  generate = (id: string, spec: Generation) => this.post<Job>(`/deployments/${encode(id)}/generate`, spec);
+  async downloadArtifact(project: string, path: string, limit: number) {
+    const response = await this.request(`/projects/${encode(project)}/artifacts/${path.split('/').map(encode).join('/')}`, {
+      headers: { Accept: 'application/octet-stream' },
+    });
+    if (!response.body) throw new Error('The server returned an empty response.');
+    const reader = response.body.getReader();
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    let size = 0;
+    try {
+      for (;;) {
+        const item = await reader.read();
+        if (item.done) break;
+        size += item.value.byteLength;
+        if (size > limit) throw new Error('The file exceeds the browser download limit.');
+        chunks.push(new Uint8Array(item.value));
+      }
+    } finally {
+      await reader.cancel();
+    }
+    return new Blob(chunks, { type: 'application/octet-stream' });
+  }
   cancel = (job: string) => this.post<Job>(`/jobs/${encode(job)}/cancel`);
   resume = (job: string) => this.post<Job>(`/jobs/${encode(job)}/resume`);
 }
