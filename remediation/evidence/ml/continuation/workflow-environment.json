@@ -1,0 +1,32 @@
+{
+  "at": "2026-12-03T19:48:26.147610+00:00",
+  "lead_worktree_commit_at_copy": "b3ee1412d0e5a2293b49a26ed9dca3798d2d6266",
+  "llama_cpp_revision": "f727eab9afb29fbf6a8a0f1aed30c369a1949bbc",
+  "llama_server_sha256": "51c24bbccfe284c15b9b4d939ef59dcb5e1fa32a538bec6abf80ba0b5841e77d",
+  "locks": {
+    "Cargo.lock": "78d12dc58030f8c3083ae6c7a3a430785f61d0b24d31fe336da161cb47d9a33e",
+    "uv.lock": "94ab71b3e09cddcbc67dba13d4e9e2d779f9e119bac198c634ef045bfc52853c"
+  },
+  "platform": "Linux-6.18.0+-x86_64-with-glibc2.39",
+  "runtime_binary": "/home/boxd/.cache/local-ai-ml-remediation-debug/continuation-bin/local-ai",
+  "runtime_binary_sha256": "511d22f8963f0d21d6794d03a3756fef8271bf46da51d5d8ad33b400c099faaa",
+  "runtime_scope": "Frozen copy of the lead built debug binary; the source-worktree commit at copy time is recorded separately, not asserted as embedded build provenance.",
+  "worker_commit": "94b2da186b8442bc0b3f43e55ff7df4a658d070d",
+  "worker_sources": {
+    "python/local_ai_worker/__init__.py": "225ebcebcc0093653f8da467bd1c4937ae60d579676a0ce99e58f52cbc59590f",
+    "python/local_ai_worker/__main__.py": "9241b8c709deffd908fce200f42df5d1d8e961638b85e415e8b004e17b44e5f2",
+    "python/local_ai_worker/adapters.py": "57ce6ebf0fdd3b2c87a20ffb45829c573ab05bbf22f134ea99dc4d30b9e98cea",
+    "python/local_ai_worker/batches.py": "22d88e34e865249482ecf4bb7483f3c3282cfd4c586cf518d473992888cc6e95",
+    "python/local_ai_worker/checkpoints.py": "bcb2b4d4df9503d08f60c62a8d31cf5942effe685c2406b7a5921c0187ef0847",
+    "python/local_ai_worker/config.py": "67a15eb74a3df0972a1f40b51fea325779176d129baa41c93a121358fd6ddac3",
+    "python/local_ai_worker/data.py": "c8405aaa8eb0e07991ae4e3cae3cf7b5a0cca293be989a9301dfcee8aed77a8e",
+    "python/local_ai_worker/distributed.py": "664a1cce6c4baa8a818647f973e9f653720e9ee83e0b2f3791e2e6e6c176aa57",
+    "python/local_ai_worker/gguf_export.py": "4b61b2a8e9a78a68f6d29adf2fc0cfe17fba4ada3c63e2d19443736a589aa846",
+    "python/local_ai_worker/gguf_runtime.py": "05bf991ed345f8f45aff42d4d3f7cc18e5aef64cde81f70202f9511a80ea8afd",
+    "python/local_ai_worker/model.py": "eaabcda8dc3118690ff4e4497ef5b2f1b62dd384d20dc48cd3e1b61896d04427",
+    "python/local_ai_worker/operations.py": "e3f37d0f06ca03e2aaea1af4cc1092b6ad18ec6339831c16a30d64b5c600c08e",
+    "python/local_ai_worker/paths.py": "59fabb82cc83cbbc72b24ccb080c4bc32481545cfcd50f44cca4d2ca40eab9e3",
+    "python/local_ai_worker/resources.py": "c8ac5fe47b724d686d48e3c8e1c6a083914ff2b966c9619aa5049bb84b80328d",
+    "python/local_ai_worker/training.py": "e7eed5a1dac9c397e5ee1c9d5c4789d2f71403058d871df1ad6a776d87f82e6e"
+  }
+}
