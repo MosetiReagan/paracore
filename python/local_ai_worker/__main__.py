@@ -14,6 +14,8 @@ from .config import fields, integer
 _OPERATIONS = {
     "prepare_dataset": ("data", "prepare"),
     "verify_dataset": ("data", "verify"),
+    "cleanup_dataset_spools": ("data", "cleanup"),
+    "validate_source": ("data", "validate_source"),
     "create_model": ("model", "create_model"),
     "train": ("training", "train"),
     "train_distributed_rank": ("distributed", "train_rank"),

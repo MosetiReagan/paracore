@@ -188,6 +188,83 @@ printf '%s\n' '{"version":1,"type":"result","data":{}}'
 }
 
 #[tokio::test]
+async fn deadlines_reap_silent_stalled_and_chatty_workers() -> Result<()> {
+    use worker::WorkerTimeouts;
+
+    for (script, startup, idle, total, diagnostic) in [
+        (
+            "cat >/dev/null\nprintf '%s\\n' \"$$\" > pid\nexec sleep 60",
+            150,
+            1000,
+            3000,
+            "startup timed out",
+        ),
+        (
+            "cat >/dev/null\nprintf '%s\\n' \"$$\" > pid\nprintf '%s\\n' '{\"version\":1,\"type\":\"progress\",\"data\":{}}'\nexec sleep 60",
+            1000,
+            150,
+            3000,
+            "waiting for progress or completion",
+        ),
+        (
+            "cat >/dev/null\nprintf '%s\\n' \"$$\" > pid\nprintf '%s' '{\"version\":1'\nexec sleep 60",
+            150,
+            1000,
+            3000,
+            "startup timed out",
+        ),
+        (
+            "cat >/dev/null\nprintf '%s\\n' \"$$\" > pid\nwhile true; do printf '%s\\n' '{\"version\":1,\"type\":\"progress\",\"data\":{}}'; sleep 0.02; done",
+            1000,
+            1000,
+            250,
+            "total operation deadline",
+        ),
+    ] {
+        let fixture = Fixture::new(script)?;
+        let error = tokio::time::timeout(
+            Duration::from_secs(4),
+            worker::run_with_timeouts(
+                &fixture.config,
+                fixture.request(),
+                CancellationToken::new(),
+                WorkerTimeouts {
+                    startup: Duration::from_millis(startup),
+                    idle: Duration::from_millis(idle),
+                    total: Duration::from_millis(total),
+                },
+                |_| {},
+            ),
+        )
+        .await?
+        .unwrap_err();
+        assert!(format!("{error:#}").contains(diagnostic), "{error:#}");
+        let pid = fs::read_to_string(fixture.workspace.path().join("pid"))?;
+        assert!(!Path::new(&format!("/proc/{}", pid.trim())).exists());
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn worker_crash_after_registration_is_observable() -> Result<()> {
+    let fixture = Fixture::new(
+        "cat >/dev/null\nprintf '%s\\n' '{\"version\":1,\"type\":\"progress\",\"data\":{\"stage\":\"registered\"}}'\nkill -KILL $$",
+    )?;
+    let mut progress = Vec::new();
+    let error = worker::run(
+        &fixture.config,
+        fixture.request(),
+        CancellationToken::new(),
+        |event| progress.push(event),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(progress, [json!({"stage": "registered"})]);
+    assert!(format!("{error:#}").contains("closed stdout before sending a terminal event"));
+    Ok(())
+}
+
+#[tokio::test]
 async fn abrupt_cli_exit_signals_the_worker() -> Result<()> {
     let fixture = Fixture::new(
         r#"

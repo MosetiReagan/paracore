@@ -35,6 +35,8 @@ pub enum Operation {
     MergeAdapter,
     ExportModel,
     Infer,
+    CleanupDatasetSpools,
+    ValidateSource,
     #[value(skip)]
     TrainDistributedRank,
 }
@@ -50,6 +52,8 @@ impl Operation {
             Self::MergeAdapter => "merge_adapter",
             Self::ExportModel => "export_model",
             Self::Infer => "infer",
+            Self::CleanupDatasetSpools => "cleanup_dataset_spools",
+            Self::ValidateSource => "validate_source",
             Self::TrainDistributedRank => "train_distributed_rank",
         }
     }
@@ -80,6 +84,24 @@ impl Default for WorkerConfig {
         Self {
             python: PathBuf::from("python3"),
             memory_limit_bytes: None,
+        }
+    }
+}
+
+/// Deadlines apply to complete protocol frames, so a partial line cannot renew a lease.
+#[derive(Clone, Copy, Debug)]
+pub struct WorkerTimeouts {
+    pub startup: Duration,
+    pub idle: Duration,
+    pub total: Duration,
+}
+
+impl Default for WorkerTimeouts {
+    fn default() -> Self {
+        Self {
+            startup: Duration::from_secs(120),
+            idle: Duration::from_secs(900),
+            total: Duration::from_secs(7 * 24 * 60 * 60),
         }
     }
 }
@@ -132,8 +154,29 @@ pub async fn run(
     config: &WorkerConfig,
     request: Request,
     cancellation: CancellationToken,
+    on_progress: impl FnMut(Value),
+) -> Result<Value> {
+    run_with_timeouts(
+        config,
+        request,
+        cancellation,
+        WorkerTimeouts::default(),
+        on_progress,
+    )
+    .await
+}
+
+pub async fn run_with_timeouts(
+    config: &WorkerConfig,
+    request: Request,
+    cancellation: CancellationToken,
+    timeouts: WorkerTimeouts,
     mut on_progress: impl FnMut(Value),
 ) -> Result<Value> {
+    ensure!(
+        !timeouts.startup.is_zero() && !timeouts.idle.is_zero() && !timeouts.total.is_zero(),
+        "worker deadlines must be positive"
+    );
     if cancellation.is_cancelled() {
         return Err(Cancelled.into());
     }
@@ -167,9 +210,11 @@ pub async fn run(
         biased;
         _ = cancellation.cancelled() => {
             terminate(&mut child.0).await;
-            return Err(Cancelled.into());
+            Err(Cancelled.into())
         }
-        result = exchange(&mut child.0, &input, &mut on_progress) => result,
+        result = timeout(timeouts.total, exchange(&mut child.0, &input, timeouts, &mut on_progress)) => {
+            result.context("worker exceeded its total operation deadline").and_then(|outcome| outcome)
+        },
     };
 
     if outcome.is_err() {
@@ -180,14 +225,97 @@ pub async fn run(
         .ok()
         .and_then(|result| result.ok())
         .unwrap_or_default();
-    outcome.map_err(|error| {
+    let outcome = outcome.map_err(|error| {
         let diagnostic = diagnostics.trim();
         if diagnostic.is_empty() {
             error
         } else {
             error.context(format!("worker stderr: {diagnostic}"))
         }
-    })
+    });
+    if request.operation == Operation::PrepareDataset && may_have_dataset_spools(&workspace) {
+        // The input worker has exited or been reaped. Cleanup takes its own spool
+        // locks, leaving other active preparations untouched.
+        match cleanup_dataset_spools(config, &workspace).await {
+            Ok(report) => {
+                on_progress(serde_json::json!({"stage": "spool_cleanup", "cleanup": report}))
+            }
+            Err(error) => {
+                let message = format!(
+                    "dataset spool cleanup failed: {error:#}; run cleanup_dataset_spools to retry"
+                );
+                on_progress(serde_json::json!({"stage": "spool_cleanup", "error": message}));
+                // A committed result remains successful; cleanup failures must remain
+                // observable without encouraging a conflicting preparation retry.
+                eprintln!("{message}");
+            }
+        }
+    }
+    outcome
+}
+
+fn may_have_dataset_spools(workspace: &Path) -> bool {
+    let mut pending = vec![workspace.to_path_buf()];
+    let mut visited = 0;
+    while let Some(directory) = pending.pop() {
+        visited += 1;
+        if visited > 10_000 {
+            // Let the authoritative cleanup operation enforce its scan policy.
+            return true;
+        }
+        let Ok(entries) = std::fs::read_dir(directory) else {
+            return true;
+        };
+        for entry in entries {
+            let Ok(entry) = entry else { return true };
+            if entry.file_name() == ".prepare-owner.json" {
+                return true;
+            }
+            let Ok(kind) = entry.file_type() else {
+                return true;
+            };
+            if kind.is_dir() {
+                pending.push(entry.path());
+            }
+        }
+    }
+    false
+}
+
+/// Also used during API startup to reconcile preparations killed with the service.
+pub async fn cleanup_dataset_spools(config: &WorkerConfig, workspace: &Path) -> Result<Value> {
+    let request = serde_json::to_vec(&WireRequest {
+        version: VERSION,
+        operation: Operation::CleanupDatasetSpools,
+        workspace,
+        threads: 1,
+        spec: &serde_json::json!({}),
+    })?;
+    let mut input = request;
+    input.push(b'\n');
+    let mut child = ManagedChild(spawn_worker(config, workspace, 1)?);
+    let stderr = child
+        .0
+        .stderr
+        .take()
+        .context("cleanup stderr unavailable")?;
+    let mut diagnostics = AbortOnDropHandle::new(tokio::spawn(drain_diagnostics(stderr)));
+    let outcome = timeout(
+        Duration::from_secs(30),
+        exchange(&mut child.0, &input, WorkerTimeouts::default(), &mut |_| {}),
+    )
+    .await
+    .context("dataset spool cleanup timed out")
+    .and_then(|result| result);
+    if outcome.is_err() {
+        terminate(&mut child.0).await;
+    }
+    let diagnostic = timeout(SHUTDOWN_TIMEOUT, &mut diagnostics)
+        .await
+        .ok()
+        .and_then(|result| result.ok())
+        .unwrap_or_default();
+    outcome.with_context(|| format!("reconcile dataset spool: {}", diagnostic.trim()))
 }
 
 fn spawn_worker(config: &WorkerConfig, workspace: &Path, threads: usize) -> Result<Child> {
@@ -272,6 +400,7 @@ fn spawn_worker(config: &WorkerConfig, workspace: &Path, threads: usize) -> Resu
 async fn exchange(
     child: &mut Child,
     input: &[u8],
+    timeouts: WorkerTimeouts,
     on_progress: &mut impl FnMut(Value),
 ) -> Result<Value> {
     let mut stdin = child.stdin.take().context("worker stdin unavailable")?;
@@ -280,7 +409,7 @@ async fn exchange(
         .await
         .context("send worker request")?;
     drop(stdin);
-    receive(child, || {}, on_progress).await
+    receive_with_timeouts(child, || {}, timeouts, on_progress).await
 }
 
 /// A remote worker keeps the lease open until it supplies a terminal event.
@@ -289,12 +418,33 @@ pub(crate) async fn receive(
     release_lease: impl FnOnce(),
     on_progress: &mut impl FnMut(Value),
 ) -> Result<Value> {
+    receive_with_timeouts(child, release_lease, WorkerTimeouts::default(), on_progress).await
+}
+
+async fn receive_with_timeouts(
+    child: &mut Child,
+    release_lease: impl FnOnce(),
+    timeouts: WorkerTimeouts,
+    on_progress: &mut impl FnMut(Value),
+) -> Result<Value> {
     let mut stdout = BufReader::new(child.stdout.take().context("worker stdout unavailable")?);
     let mut buffer = Vec::new();
+    let mut first = true;
     let terminal = loop {
-        let event = next_event(&mut stdout, &mut buffer)
-            .await?
+        let deadline = if first {
+            timeouts.startup
+        } else {
+            timeouts.idle
+        };
+        let event = timeout(deadline, next_event(&mut stdout, &mut buffer))
+            .await
+            .context(if first {
+                "worker startup timed out before its first event"
+            } else {
+                "worker timed out waiting for progress or completion"
+            })??
             .context("worker closed stdout before sending a terminal event")?;
+        first = false;
         match event {
             Event::Progress(data) => {
                 ensure!(
