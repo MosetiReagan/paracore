@@ -1,0 +1,32 @@
+{
+  "observed_utc": "2026-12-03T20:18:06.967382+00:00",
+  "scope": "Authenticated read-only HTTPS Git and Actions capability; no publication, push or dispatch",
+  "https_git_read_exit": 0,
+  "remote_head_sha": "31f8a99bc9637717bba27e2fed06a22fdc82ade9",
+  "actions_permissions": {
+    "exit": 0,
+    "scope_header_available": true,
+    "repo_scope_present": true,
+    "workflow_scope_present": false,
+    "data": {
+      "enabled": true,
+      "allowed_actions": "all"
+    }
+  },
+  "workflows": {
+    "exit": 0,
+    "scope_header_available": true,
+    "repo_scope_present": true,
+    "workflow_scope_present": false,
+    "total_count": 0,
+    "workflows": []
+  },
+  "runners": {
+    "exit": 0,
+    "scope_header_available": true,
+    "repo_scope_present": true,
+    "workflow_scope_present": false,
+    "total_count": 0,
+    "runners": []
+  }
+}

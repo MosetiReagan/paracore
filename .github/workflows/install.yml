@@ -3,6 +3,7 @@ name: Linux release installation
 on:
   workflow_dispatch:
   push:
+    branches: ["remediation/**"]
     tags: ["v*"]
   pull_request:
     paths:

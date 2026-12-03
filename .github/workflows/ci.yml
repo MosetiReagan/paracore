@@ -62,7 +62,7 @@ jobs:
         run: |
           uv run --locked --python 3.12 python tests/e2e/verify_remediation.py \
             --binary target/debug/local-ai --python .venv/bin/python \
-            --postgres-bin "$(pg_config --bindir)" | tee "$RUNNER_TEMP/runtime-remediation.log"
+            --postgres-bin "$(pg_config --bindir)" 2>&1 | tee "$RUNNER_TEMP/runtime-remediation.log"
       - name: Build the audited runtime for schema rollback verification
         run: |
           release_baseline_source="$RUNNER_TEMP/audited-source"
@@ -79,13 +79,19 @@ jobs:
           uv run --locked --python 3.12 python tests/e2e/verify_runtime_hardening.py \
             --binary target/debug/local-ai --python .venv/bin/python \
             --postgres-bin "$(pg_config --bindir)" --baseline-binary "$LOCAL_AI_BASELINE_BINARY" \
-            | tee "$RUNNER_TEMP/runtime-hardening.log"
+            2>&1 | tee "$RUNNER_TEMP/runtime-hardening.log"
       - name: Verify database outage with buffered numerical-worker progress
         shell: bash
         run: |
           uv run --locked --python 3.12 python tests/e2e/verify_runtime_backlog.py \
             --binary target/debug/local-ai --python .venv/bin/python \
-            --postgres-bin "$(pg_config --bindir)" | tee "$RUNNER_TEMP/runtime-backlog.log"
+            --postgres-bin "$(pg_config --bindir)" 2>&1 | tee "$RUNNER_TEMP/runtime-backlog.log"
+      - name: Verify bounded database stalls and shutdown
+        shell: bash
+        run: |
+          uv run --locked --python 3.12 python tests/e2e/verify_database_deadlines.py \
+            --binary target/debug/local-ai --python .venv/bin/python \
+            --postgres-bin "$(pg_config --bindir)" 2>&1 | tee "$RUNNER_TEMP/runtime-deadlines.log"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -94,6 +100,7 @@ jobs:
             ${{ runner.temp }}/runtime-remediation.log
             ${{ runner.temp }}/runtime-hardening.log
             ${{ runner.temp }}/runtime-backlog.log
+            ${{ runner.temp }}/runtime-deadlines.log
           if-no-files-found: warn
 
   worker:
@@ -141,7 +148,7 @@ jobs:
         run: |
           uv run --locked python tests/e2e/verify_ml_remediation.py \
             --binary target/debug/local-ai --llama-server "$LOCAL_AI_LLAMA_SERVER" \
-            | tee "$RUNNER_TEMP/ml-remediation.log"
+            2>&1 | tee "$RUNNER_TEMP/ml-remediation.log"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

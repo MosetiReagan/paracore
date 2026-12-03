@@ -1,0 +1,19 @@
+{
+  "observed_utc": "2026-12-03T20:13:13.855977+00:00",
+  "scope": "Read-only git/gh capability checks; no push, dispatch or credential values",
+  "git_read_origin_head_exit": 128,
+  "gh_auth_status_exit": 0,
+  "gh_repository_query_exit": 0,
+  "repository": {
+    "full_name": "MosetiReagan/local_ai",
+    "private": true,
+    "default_branch": "main",
+    "permissions": {
+      "admin": true,
+      "maintain": true,
+      "push": true,
+      "triage": true,
+      "pull": true
+    }
+  }
+}

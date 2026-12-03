@@ -1,0 +1,5 @@
+start_utc=2026-12-03T20:27:10Z
+scope=Static CI verification; R11 source/test dependency255653c; no hosted execution
+25167fcd0606e1501f7ba3ab6215147365e118bb562bcec4d2bb64dac8e4b364  -
+PASS pinned actionlint and committed R11 gate dependency; stderr retained with pipefail
+end_utc=2026-12-03T20:27:10Z

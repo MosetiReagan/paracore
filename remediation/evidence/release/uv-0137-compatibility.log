@@ -1,0 +1,20 @@
+start_utc=2026-12-03T20:13:13Z
+scope=Isolated documented uv-version CLI/lock compatibility; no model-workload rerun
+Using CPython 3.12.3 interpreter at: /usr/bin/python3.12
+Creating virtual environment at: /home/boxd/.cache/local-ai-release-tools/uv-0.13.7
+Activate with: source /home/boxd/.cache/local-ai-release-tools/uv-0.13.7/bin/activate
+Using Python 3.12.3 environment at: /home/boxd/.cache/local-ai-release-tools/uv-0.13.7
+Resolved 1 package in 198ms
+Downloading uv (16.4MiB)
+ Downloaded uv
+Prepared 1 package in 135ms
+Installed 1 package in 2ms
+ + uv==0.13.7
+uv 0.13.7 (x86_64-unknown-linux-gnu)
+4b5e59bc557ff2cd70934beb59d0eaa92820702853d49f0066b50aa11a8f0c52  /home/boxd/.cache/local-ai-release-tools/uv-0.13.7/bin/uv
+94ab71b3e09cddcbc67dba13d4e9e2d779f9e119bac198c634ef045bfc52853c  uv.lock
+Resolved 37 packages in 1ms
+version_exit=0
+offline_lock_check_exit=0
+ci_audit_cli_parse_exit=0
+end_utc=2026-12-03T20:13:14Z
