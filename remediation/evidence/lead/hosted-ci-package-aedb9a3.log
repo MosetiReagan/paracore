@@ -1,0 +1,14 @@
+/tmp/tmp.dYIMpB3Zcx/022/local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz
+local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz: OK
+/tmp/tmp.dYIMpB3Zcx/077/local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz
+local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz: OK
+/tmp/tmp.dYIMpB3Zcx/000/local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz
+local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz: OK
+/tmp/tmp.dYIMpB3Zcx/configured/local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz
+Git archive omitted or changed a source file: Cargo.lock
+./README.md: FAILED
+Commit source changes before packaging a release.
+Credential or model artifact cannot be released: .env
+Credential or model artifact cannot be released: model.safetensors
+Unsupported source entry mode 120000: escape
+PASS identical archives across 022/077/000 and local archive overrides, exact source inventory, modes, checksums, tamper detection and unsafe-input rejection

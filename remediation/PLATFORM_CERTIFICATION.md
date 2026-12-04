@@ -18,6 +18,7 @@ The verified product source archive is pinned to `6dcb3a0b74ca27a1877140e5d001f9
 | Distribution-specific stock kernels | Not established by containers; all four container userspaces share host Linux `6.18.0+` |
 | Native legacy cgroup v1 execution | Not verified; parser fixtures do not establish native controller behavior |
 | Hosted CI on final source | No final-source run exists; current read-only capability and authorization checks are below |
+| New hosted browser harness, local x86-64 | Sandbox-enabled headed/headless real PostgreSQL/API/worker/dashboard checks pass; independent final-harness execution also passes the full workflow and eight timestamps. Real-training assertion-exit and SIGTERM controls preserve failure and clean private fixtures. [Independent evidence](evidence/review/HOSTED_SCOPE_REVIEW.md); no hosted/native ARM result is inferred |
 
 All four container invocations select the documented uv `0.13.7`, Rust `1.100.1` and an installed CPU worker. [Ubuntu 22.04](evidence/release/install-ubuntu22-f13295a.log), [Debian 12](evidence/release/install-debian12-f13295a.log), [Ubuntu 24.04](evidence/release/install-ubuntu24-6dcb3a0.log), [Debian 13](evidence/release/install-debian13-6dcb3a0.log). Exact image IDs/digests and shared host kernel are retained in [environment provenance](evidence/release/final-platform-environment.json). The historical b9 Ubuntu runs and original four-distribution audit remain separate evidence, with their original revisions.
 
@@ -39,6 +40,18 @@ The exact final archive passed byte equality under umasks 022/077/000 and tested
 
 Historical audit/remediation records remain in Git and are intentionally excluded from source archives. The packager rejects tested generated-data/model/credential paths and unsafe entry types; arbitrary secrets under other filenames still require source review. Archive reproducibility does not establish bitwise reproducibility of every compiled native binary or archive authenticity without a trusted checksum channel. Later commits limited to excluded evidence/reports do not change this pinned archive, and are not silently substituted for its identity.
 
+The current reviewed hosted-CI continuation is frozen at
+`aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a`. Its separate source archive and
+adjacent checksum are retained in `/home/boxd/local-ai-release/`; archive SHA-256
+is `47770a8d13555e2ff2a5c30b0803551e13d39f445e0c49e30918ba322449f63e`, and
+internal manifest SHA-256 is `ba44be5cf9ec672c7bda295cb9b7011efb144795e49674a1626d88242065c48c`.
+The complete package suite passes and all 124 source blobs match that commit.
+It adds CI/browser-test/documentation changes while keeping the tested product,
+installer and dependency files identical to `6dcb3a0`. Earlier installed/numerical
+runs retain their original identities; hosted and native ARM remain unverified.
+[New package identity and verification](evidence/lead/hosted-ci-final-package.json),
+[full executed package suite](evidence/lead/hosted-ci-package-aedb9a3.log).
+
 ## ARM64 build and native requirements
 
 Final-source cross-link succeeded with installed `aarch64-unknown-linux-gnu` Rust libraries and `aarch64-linux-gnu-gcc`. The ELF machine is AArch64; binary SHA-256 is `2ab2303cb61851e2a2b8c84adb11ebda895697fc2dbe17af100bf190a2feaeac`. This is compiler/linker evidence on x86-64. [Actual source, command, ELF header and digest](evidence/release/aarch64-link-6dcb3a0.log).
@@ -59,12 +72,12 @@ Fresh 2026-12-04 advisory checks found zero known affected entries among 229 Rus
 
 ## Reproduction and remaining release gates
 
-From `/home/boxd/local-ai-release`, verify and extract the pinned artifact:
+From `/home/boxd/local-ai-release`, verify and extract the reviewed continuation artifact:
 
 ```bash
-sha256sum --check local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz.sha256
-tar -xzf local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz
-cd local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d
+sha256sum --check local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz.sha256
+tar -xzf local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz
+cd local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a
 sha256sum --check --strict SOURCE_MANIFEST.sha256
 scripts/test-install.sh "$PWD"
 ```

@@ -20,6 +20,18 @@ Local AI's original demonstrated functional failures have been corrected and ret
 | Lead final debug runtime SHA-256 | `dc49e3e97fdb3c86b26111e360491f13b5fc7dac595abc6f49f08c6d162acfc1` |
 | Pinned external CPU llama.cpp | `f727eab9afb29fbf6a8a0f1aed30c369a1949bbc` |
 
+The reviewed hosted-CI/browser-test continuation is frozen separately at
+`aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a`. Its retained archive is
+`/home/boxd/local-ai-release/local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz`,
+SHA-256 `47770a8d13555e2ff2a5c30b0803551e13d39f445e0c49e30918ba322449f63e`,
+with an adjacent `.sha256` file. All 124 source blobs match that commit; the
+internal manifest digest is `ba44be5cf9ec672c7bda295cb9b7011efb144795e49674a1626d88242065c48c`.
+The full package reproducibility/inventory/mode/tamper/unsafe-input suite passes.
+This newer archive includes the reviewed CI/test/docs changes and preserves the
+tested runtime/worker/dashboard/installer/lock bytes. It has no hosted/native
+ARM execution result. [Exact package checks](evidence/lead/hosted-ci-final-package.json),
+[executed package suite](evidence/lead/hosted-ci-package-aedb9a3.log).
+
 Only `ROADMAP.md` and `TASKS.md` changed between the product boundary and archive source. Every runtime, numerical-worker, dashboard, dependency, installer, test and CI source blob is identical across those two commits. Separate builds may have different binary hashes because build paths and metadata differ; their source hashes and exact executable identities are retained in the evidence. The current continuation adds CI/browser-test/documentation changes with a separate source identity while preserving the tested runtime, worker, dashboard, installer and dependency blobs. The retained archive remains pinned; earlier executions are not silently attributed to a newer CI/test tree. [Original lead identities](evidence/lead/final-source-identities.json), [independent identities](evidence/review/final-source-identities.json), [audit preservation](evidence/lead/final-audit-preservation.json), [continuation source checks](evidence/lead/hosted-ci-continuation-static.json), [archive/platform provenance](PLATFORM_CERTIFICATION.md).
 
 ## Implemented behavior and architecture
@@ -47,12 +59,20 @@ Exact findings, changed components, original reproductions, tests and dispositio
 | Independent original-fault gate | All 57 data/API/security assertions pass, including original tokenizer95, process-death cleanup, upload/audit faults, queue/resume/capacity and database-loss recovery |
 | R11 independent regression | Unchanged stopped-backend probe reaps/exits in 5.081 seconds, versus the preserved baseline exceeding twelve seconds; all ten real deadline/control cases and a separate completed-publication/uncertain-acknowledgement control pass |
 | B08 independent browser | Eight native PostgreSQL timestamp instants pass through the actual API and headed dashboard; no browser errors |
-| Hosted browser harness, local verification | Sandbox-enabled Chromium passes the real dashboard workflow and all eight native PostgreSQL timestamp cases in headed and default headless modes. A deliberate assertion exit 23 during genuine training reaps the observed worker, removes fixtures and retains failure status. Independent SIGTERM cleanup is separately exercised. These are native x86-64 local checks, with exact harness hashes retained; hosted/ARM success is not inferred. [Browser evidence and commands](evidence/frontend/hosted-ci-local-20261204/REPORT.md) |
+| Hosted browser harness, local verification | Sandbox-enabled Chromium passes the real dashboard workflow and all eight native PostgreSQL timestamp cases in headed and default headless modes. Independent execution of the final harness also passes the full workflow (35.154 s) and all eight timestamps (9.540 s). Assertion exit 23 during actual training and independent SIGTERM at actual step 40 retain failure, reap the observed worker and remove fixtures; final signal cleanup takes 0.715 s. These are native x86-64 local checks; hosted/ARM success is not inferred. [Browser evidence and commands](evidence/frontend/hosted-ci-local-20261204/REPORT.md), [independent final-source review](evidence/review/HOSTED_SCOPE_REVIEW.md) |
 | Packaging/install/platform | Source archive reproducibility, manifest/inventory and tamper checks pass. All four x86-64 container installer/upgrade/rollback/data-preserving-uninstall suites pass: Ubuntu 22.04 and Debian 12 on byte-identical product source `f13295a`; Ubuntu 24.04 and Debian 13 on exact archive `6dcb3a0`. ARM64 cross-link passes as build-only evidence. [Exact platform scope](PLATFORM_CERTIFICATION.md) |
 | Dependencies/static gates | Fresh 2026-12-04 OSV scan of 229 Rust versions, uv scan of 36 dependencies and npm's 302-entry resolved scope report zero known advisories; shell/workflow checks pass |
 | Performance | Eighteen samples on archive `6dcb3a0` pass: the earlier twelve four/eight-CPU samples plus three normal and three contended six-CPU/six-thread runs. Every sample completes forty updates and identical 32-token greedy output. Six-core median training throughput is 2,898.895 targets/s normally and 163.415 under contention. No outliers are discarded; both disposable guests were removed after cleanup checks. The user-revised six-core requirement is complete within the stated limits. [Rates, variability, controls and raw evidence](PERFORMANCE_RESULTS.md) |
 
 The [regression record](REGRESSION_RESULTS.md) links exact commands, source/binary identities, JUnit and original negative probes. Earlier measurements keep their original revisions. The [independent review](evidence/review/INDEPENDENT_REVIEW.md) distinguishes independent closure from author checks and records the final platform/performance/artifact/document disposition. The [retained evidence inventory](evidence/MANIFEST.sha256) binds the actual evidence files. This report does not invent a line/branch coverage percentage, native execution from cross-compilation, or language quality from a tiny model's loss.
+
+The [current consolidated validation](evidence/lead/hosted-ci-final-validation.json)
+verifies the frozen included source, final independent browser suites and real
+training failure controls, the new archive digest, all 141 original audit files
+and edited-document links. The inventory now includes 473 retained evidence
+files. Full Rust/worker/dashboard product-suite results above retain their
+original executed source identities; unchanged product bytes are verified
+explicitly instead of claiming those suites were rerun for CI/docs-only changes.
 
 ## Agents and integration
 
@@ -61,6 +81,8 @@ The original remediation assigned actual separate data, ML, Rust, frontend, rele
 For this final continuation, the lead inspected and integrated the completed R11/CI commits, reran consolidated validation and owns the release verdict. Fresh independent reviewer `/root/review` owns adversarial source review, original R11/B08 retests, real data/API/security gates and review evidence; that agent authored no product fix. Release engineer `/root/release` owns package/platform/installer evidence, dependency/static checks and controlled performance measurements. Both use the existing isolated worktrees with exclusive file ownership. Agent completion messages are supported by inspected diffs, actual retained outputs and lead verification.
 
 The recovered hosted-CI continuation uses three actual specialists in the existing worktrees: release rechecks six-core measurements/provenance/guest cleanup, browser engineering owns the native hosted runner and assertion adapter, and independent QA/security reviews the exact workflow/harness/measurement/report changes and exercises interruption cleanup. Lead integrates their commits, fixes the reproduced Debian CI dependency omission, validates the combined source and owns authorization/publication. The product architecture, numerical dependencies and installer behavior remain unchanged.
+
+Independent hosted-scope review is integrated as `a5e4828`, following initial scope record `b162c59`. It verifies the final harness and archive, accepts the completed revised six-core scope, records the corrected Debian setup defect and finds no remaining demonstrated critical/high issue or integration blocker in these changes. [Review, exact commands, artifacts and limits](evidence/review/HOSTED_SCOPE_REVIEW.md).
 
 ## Security and remaining certification requirements
 
@@ -93,9 +115,9 @@ With the documented Rustup, uv 0.13.7, Python 3.12 support, Node.js and Linux bu
 
 ```bash
 cd /home/boxd/local-ai-release
-sha256sum --check local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz.sha256
-tar -xzf local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz
-cd local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d
+sha256sum --check local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz.sha256
+tar -xzf local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz
+cd local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a
 sha256sum --check --strict SOURCE_MANIFEST.sha256
 ./scripts/install.sh
 export PATH="$HOME/.local/bin:$PATH"

@@ -1,0 +1,17 @@
+{
+  "utc": "2026-12-04T09:39:27.078183+00:00",
+  "source_revision": "aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a",
+  "archive_path": "/home/boxd/local-ai-release/local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz",
+  "archive_sha256": "47770a8d13555e2ff2a5c30b0803551e13d39f445e0c49e30918ba322449f63e",
+  "manifest_sha256": "ba44be5cf9ec672c7bda295cb9b7011efb144795e49674a1626d88242065c48c",
+  "exact_source_blobs_verified": 124,
+  "archive_inventory_and_per_file_checksums": "PASS",
+  "test_package_suite": {
+    "result": "PASS",
+    "log": "hosted-ci-package-aedb9a3.log"
+  },
+  "working_tree_clean_at_archive_creation": true,
+  "hosted_ci": "unverified; no workflow authorization/publication",
+  "native_arm64": "unverified; no native execution",
+  "six_core_revised_scope": "COMPLETE within recorded constrained-vCPU and nominal-memory limits"
+}
