@@ -1,0 +1,12 @@
+{
+  "source_revision": "aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a",
+  "archive_path": "/home/boxd/local-ai-release/local-ai-aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a.tar.gz",
+  "archive_sha256": "47770a8d13555e2ff2a5c30b0803551e13d39f445e0c49e30918ba322449f63e",
+  "manifest_sha256": "ba44be5cf9ec672c7bda295cb9b7011efb144795e49674a1626d88242065c48c",
+  "git_source_file_count": 124,
+  "source_inventory_equals_frozen_git": true,
+  "all_file_blobs_equal_frozen_commit": true,
+  "source_manifest_check_exit": 0,
+  "unsafe_entries": [],
+  "hosted_or_ARM_execution_claimed": false
+}

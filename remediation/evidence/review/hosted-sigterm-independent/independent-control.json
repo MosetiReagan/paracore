@@ -1,0 +1,23 @@
+{
+  "utc": "2026-12-04T09:32:43.161826+00:00",
+  "control": "SIGTERM unchanged harness during actual CPU training",
+  "source_revision": "6577479221b183f0270559f1b6cd6ece14e0db29",
+  "source_sha256": {
+    "verify_hosted_dashboard.py": "fadd9ff834028b2e43c4db776afc9847b81502a0551cac81d4778119dbb47e71",
+    "verify_dashboard_remediation.py": "05df11524e51cbcafa84825074eb95f84615a8f97696f3bce6ce9e365e5a57db"
+  },
+  "observed_real_training": {
+    "id": "5c5dd066-982f-41b6-92d1-316d0f1986bf",
+    "state": "running",
+    "step": 25
+  },
+  "harness_exit": 143,
+  "cleanup_seconds": 0.8844005391001701,
+  "elapsed_seconds": 17.741559561342,
+  "cleanup_errors": [],
+  "remaining_live_observed_processes": [],
+  "observed_fixture_process_count": 48,
+  "temporary_root_removed": true,
+  "browser_sandbox_disabled": false,
+  "status": "PASS"
+}

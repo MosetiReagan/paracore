@@ -1,0 +1,54 @@
+{
+  "utc": "2026-12-04T09:39:38.440228+00:00",
+  "source_head": "aedb9a32f974b3b07cb576d75b3dfac4a5f4a55a",
+  "product_baseline": "6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d",
+  "unchanged_product_source_and_lock_count": 55,
+  "native_matrices_and_read_only_permissions": "PASS",
+  "always_retained_regression_artifacts": "PASS",
+  "genuine_logged_upstream_failure_exit": 23,
+  "source_sha256": {
+    ".github/workflows/ci.yml": "22a67d7d936116247c8126bfec647fc641141e999c542efe6d09bf33f9b511fa",
+    ".github/workflows/install.yml": "40b5789766c24dd2e8c9015bd50bd5a7a41d2b4455576fbb1782851c0e1d2ee8",
+    "browser-checkout/tests/e2e/verify_hosted_dashboard.py": "fadd9ff834028b2e43c4db776afc9847b81502a0551cac81d4778119dbb47e71",
+    "browser-checkout/tests/e2e/verify_dashboard_remediation.py": "05df11524e51cbcafa84825074eb95f84615a8f97696f3bce6ce9e365e5a57db",
+    "browser-checkout/tests/e2e/verify_dashboard_timestamps.py": "537374bcce0280384746ab515ae2599e500db5f68c6e1760c043b4cbc12aa650"
+  },
+  "executed_checks": [
+    {
+      "command": [
+        "go",
+        "run",
+        "github.com/rhysd/actionlint/cmd/actionlint@v1.7.7",
+        ".github/workflows/ci.yml",
+        ".github/workflows/install.yml"
+      ],
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/home/boxd/local_ai/.venv/bin/ruff",
+        "check",
+        "/home/boxd/local_ai/tests/e2e/verify_hosted_dashboard.py",
+        "/home/boxd/local_ai/tests/e2e/verify_dashboard_remediation.py"
+      ],
+      "exit": 0,
+      "stdout": "All checks passed!\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/home/boxd/local_ai/.venv/bin/ruff",
+        "format",
+        "--check",
+        "/home/boxd/local_ai/tests/e2e/verify_hosted_dashboard.py",
+        "/home/boxd/local_ai/tests/e2e/verify_dashboard_remediation.py"
+      ],
+      "exit": 0,
+      "stdout": "2 files already formatted\n",
+      "stderr": ""
+    }
+  ],
+  "hosted_or_native_ARM_execution": "UNVERIFIED; static checks do not establish execution"
+}

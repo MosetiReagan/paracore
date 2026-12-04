@@ -1,0 +1,324 @@
+$ agent-browser --headed open http://127.0.0.1:37263
+$ agent-browser set viewport 1440 1000
+PASS Connect to Local AI True
+PASS The server rejected this access token. True
+PASS authenticated project view True
+PASS project selected True
+PASS navigate Hardware True
+PASS live hardware True
+PASS navigate Settings True
+PASS postgresql True
+PASS navigate Datasets True
+$ agent-browser upload input[type=file] /tmp/la-hosted-ui-70z7tjcx/corpus.txt
+PASS Source uploaded. True
+PASS sources/corpus.txt True
+CORPUS SHA256 3a62aca614c23b1af481ebb2ec733346019c4346fada5c61fe123baeb40877f0
+PASS Source uploaded. True
+PASS same-selection upload retry
+PASS Select at least one uploaded source. True
+PASS prepare dataset True
+PASS prepare dataset history matches details True
+RECORDED JOB Prepare dataset
+Succeeded
+Job ID
+da8f3e19-c361-4821-b568-9fe2689e5502
+Started
+Dec 4, 2026, 9:32 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:32 AM
+Latest progress
+content tokens
+1,109
+discarded tokens
+0
+documents
+13
+phase
+pack
+rows
+71
+split
+validation
+target tokens
+1,134
+truncated documents
+0
+unknown tokens
+0
+Result
+{
+  "dataset": "datasets/browser",
+  "manifest": {
+    "block_size": 16,
+    "bos_token_id": 1,
+    "counts": {
+      "duplicates": 0,
+      "filtered": 0,
+      "retained": 128,
+      "seen": 128
+    },
+    "eos_token_id": 2,
+    "files": {
+      "provenance.parquet": {
+        "bytes": 12528,
+        "sha256": "4ae2d1be9f915d3cd1a9d4e702c6df6a7ac1b8ff025413b6ae4d167a45c6842d"
+      },
+      "tokenizer.json": {
+        "bytes": 9216,
+        "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+      },
+      "train.parquet": {
+        "bytes": 2790,
+        "sha256": "24ecb97aea47dfc1ef7776ef719643043556ea64907d5dbd3ce0e32b4940bded"
+      },
+      "validation.parquet": {
+        "bytes": 956,
+        "sha256": "e94818c11761d38255af71d2801bed8da8878aa01fdaa43d8f6e473cdd3b51b6"
+      }
+    },
+    "id": "86a353714dc65efade8133b659f8122d9506f70e8c2a8b622f3d8df54d1b9367",
+    "min_chars": 10,
+    "pad_token_id": 0,
+    "preprocessing": {
+      "cleaning": "utf8-nfc-newlines-remove-nul-strip-v1",
+      "deduplication": "first-cleaned-sha256-v1",
+      "max_spool_bytes": 4294967296,
+      "packing": "bos-eos-stride-block-size-v1",
+      "pyarrow_version": "24.0.0",
+      "split": "seed-sha256-ranked-v1",
+      "spool_retention_seconds": 0,
+      "tokenizers_version": "0.23.3",
+      "truncation": "reject",
+      "version": 1
+    },
+    "requested_vocab_size": 320,
+    "seed": 17,
+    "source_tokenizer": null,
+    "sources": [
+      {
+        "bytes": 23058,
+        "path": "sources/corpus.txt",
+        "records": 128,
+        "sha256": "3a62aca614c23b1af481ebb2ec733346019c4346fada5c61fe123baeb40877f0"
+      }
+    ],
+    "splits": {
+      "train": {
+        "documents": 115,
+        "rows": 627,
+        "target_tokens": 10018
+      },
+      "validation": {
+        "documents": 13,
+        "rows": 71,
+        "target_tokens": 1134
+      }
+    },
+    "text_column": "text",
+    "tokenization": {
+      "train": {
+        "content_tokens": 9789,
+        "discarded_tokens": 0,
+        "truncated_documents": 0,
+        "unknown_tokens": 0
+      },
+      "validation": {
+        "content_tokens": 1109,
+        "discarded_tokens": 0,
+        "truncated_documents": 0,
+        "unknown_tokens": 0
+      }
+    },
+    "tokenizer_identity": {
+      "configuration_sha256": "3de95ad766f824118da9121aa00fc5b212c48e11d1422c9df00bbd418ef1d896",
+      "encoding": {
+        "add_special_tokens": false,
+        "encode_special_tokens": true,
+        "padding": null,
+        "truncation": null
+      },
+      "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448",
+      "special_tokens": {
+        "bos_token_id": 1,
+        "eos_token_id": 2,
+        "pad_token_id": 0,
+        "unk_token_id": 3
+      },
+      "vocab_size": 320,
+      "vocabulary_sha256": "e059c3a43806f01ea6b6b4c92fd36263ad7aea2c44397cf75b7f7f940946a592"
+    },
+    "unk_token_id": 3,
+    "validation_fraction": 0.1,
+    "version": 1,
+    "vocab_size": 320
+  }
+}
+Recent job events
+Submitted configuration
+PASS navigate Datasets True
+PASS datasets/browser True
+PASS verify dataset True
+PASS verify dataset history matches details True
+RECORDED JOB Verify dataset
+Succeeded
+Job ID
+a033c000-3478-4b53-8302-de8e5c14eac1
+Started
+Dec 4, 2026, 9:32 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:32 AM
+Latest progress
+documents
+13
+phase
+verify
+rows
+71
+split
+validation
+target tokens
+1,134
+Result
+{
+  "dataset": "datasets/browser",
+  "manifest": {
+    "block_size": 16,
+    "bos_token_id": 1,
+    "counts": {
+      "duplicates": 0,
+      "filtered": 0,
+      "retained": 128,
+      "seen": 128
+    },
+    "eos_token_id": 2,
+    "files": {
+      "provenance.parquet": {
+        "bytes": 12528,
+        "sha256": "4ae2d1be9f915d3cd1a9d4e702c6df6a7ac1b8ff025413b6ae4d167a45c6842d"
+      },
+      "tokenizer.json": {
+        "bytes": 9216,
+        "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+      },
+      "train.parquet": {
+        "bytes": 2790,
+        "sha256": "24ecb97aea47dfc1ef7776ef719643043556ea64907d5dbd3ce0e32b4940bded"
+      },
+      "validation.parquet": {
+        "bytes": 956,
+        "sha256": "e94818c11761d38255af71d2801bed8da8878aa01fdaa43d8f6e473cdd3b51b6"
+      }
+    },
+    "id": "86a353714dc65efade8133b659f8122d9506f70e8c2a8b622f3d8df54d1b9367",
+    "min_chars": 10,
+    "pad_token_id": 0,
+    "preprocessing": {
+      "cleaning": "utf8-nfc-newlines-remove-nul-strip-v1",
+      "deduplication": "first-cleaned-sha256-v1",
+      "max_spool_bytes": 4294967296,
+      "packing": "bos-eos-stride-block-size-v1",
+      "pyarrow_version": "24.0.0",
+      "split": "seed-sha256-ranked-v1",
+      "spool_retention_seconds": 0,
+      "tokenizers_version": "0.23.3",
+      "truncation": "reject",
+      "version": 1
+    },
+    "requested_vocab_size": 320,
+    "seed": 17,
+    "source_tokenizer": null,
+    "sources": [
+      {
+        "bytes": 23058,
+        "path": "sources/corpus.txt",
+        "records": 128,
+        "sha256": "3a62aca614c23b1af481ebb2ec733346019c4346fada5c61fe123baeb40877f0"
+      }
+    ],
+    "splits": {
+      "train": {
+        "documents": 115,
+        "rows": 627,
+        "target_tokens": 10018
+      },
+      "validation": {
+        "documents": 13,
+        "rows": 71,
+        "target_tokens": 1134
+      }
+    },
+    "text_column": "text",
+    "tokenization": {
+      "train": {
+        "content_tokens": 9789,
+        "discarded_tokens": 0,
+        "truncated_documents": 0,
+        "unknown_tokens": 0
+      },
+      "validation": {
+        "content_tokens": 1109,
+        "discarded_tokens": 0,
+        "truncated_documents": 0,
+        "unknown_tokens": 0
+      }
+    },
+    "tokenizer_identity": {
+      "configuration_sha256": "3de95ad766f824118da9121aa00fc5b212c48e11d1422c9df00bbd418ef1d896",
+      "encoding": {
+        "add_special_tokens": false,
+        "encode_special_tokens": true,
+        "padding": null,
+        "truncation": null
+      },
+      "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448",
+      "special_tokens": {
+        "bos_token_id": 1,
+        "eos_token_id": 2,
+        "pad_token_id": 0,
+        "unk_token_id": 3
+      },
+      "vocab_size": 320,
+      "vocabulary_sha256": "e059c3a43806f01ea6b6b4c92fd36263ad7aea2c44397cf75b7f7f940946a592"
+    },
+    "unk_token_id": 3,
+    "validation_fraction": 0.1,
+    "version": 1,
+    "vocab_size": 320
+  }
+}
+Recent job events
+Submitted configuration
+PASS navigate Models True
+PASS model factory True
+PASS model factory history matches details True
+RECORDED JOB Create model
+Succeeded
+Job ID
+9c904fe8-ae33-48d5-95b9-aef0be2c0b65
+Started
+Dec 4, 2026, 9:32 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:32 AM
+Result
+{
+  "config": {
+    "block_size": 16,
+    "d_ff": 48,
+    "d_model": 24,
+    "dropout": 0,
+    "n_heads": 4,
+    "n_layers": 1,
+    "vocab_size": 320
+  },
+  "model": "models/browser",
+  "parameters": 20664
+}
+Submitted configuration
+PASS navigate Training True
+PASS fine-tuning model input True

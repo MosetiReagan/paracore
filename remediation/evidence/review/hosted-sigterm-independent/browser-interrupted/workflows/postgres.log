@@ -1,0 +1,9 @@
+2026-12-04 09:32:29.118 UTC [382635] LOG:  starting PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+2026-12-04 09:32:29.118 UTC [382635] LOG:  listening on Unix socket "/tmp/la-hosted-ui-70z7tjcx/.s.PGSQL.41681"
+2026-12-04 09:32:29.121 UTC [382638] LOG:  database system was shut down at 2026-12-04 09:32:29 UTC
+2026-12-04 09:32:29.125 UTC [382635] LOG:  database system is ready to accept connections
+2026-12-04 09:32:42.307 UTC [382650] LOG:  could not send data to client: Broken pipe
+2026-12-04 09:32:42.307 UTC [382650] FATAL:  connection to client lost
+2026-12-04 09:32:42.307 UTC [382798] LOG:  unexpected EOF on client connection with an open transaction
+2026-12-04 09:32:42.616 UTC [382635] LOG:  received immediate shutdown request
+2026-12-04 09:32:42.622 UTC [382635] LOG:  database system is shut down

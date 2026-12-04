@@ -1,0 +1,6 @@
+CONFIRMED initial installer dependency set leaves free absent
+/usr/bin/free
+               total        used        free      shared  buff/cache   available
+Mem:     16793759744  6089678848   674643968  4376096768 14758055936 10704080896
+Swap:     1073737728  1073270784      466944
+PASS explicit procps correction

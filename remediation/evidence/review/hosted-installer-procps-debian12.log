@@ -1,0 +1,8 @@
+debconf: delaying package configuration, since apt-utils is not installed
+CONFIRMED initial installer dependency set leaves free absent
+debconf: delaying package configuration, since apt-utils is not installed
+/usr/bin/free
+               total        used        free      shared  buff/cache   available
+Mem:     16793759744  5910568960   293576704  4376162304 15318253568 10883190784
+Swap:     1073737728  1073270784      466944
+PASS explicit procps correction

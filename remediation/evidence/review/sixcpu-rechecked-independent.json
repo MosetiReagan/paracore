@@ -1,0 +1,34 @@
+{
+  "utc": "2026-12-04T09:27:38.156034+00:00",
+  "verification": "Independent offline arithmetic, raw controls and retained cleanup evidence",
+  "prior_review_hashes_match": true,
+  "settings": [
+    {
+      "setting": "normal",
+      "samples": 3,
+      "computed_metrics": {
+        "train_targets_per_second_median": 2898.895339353325,
+        "train_average_sampled_rss_mib_median": 373.32895851135254,
+        "train_peak_sampled_rss_mib_max": 499.97265625,
+        "train_cpu_percent_one_logical_cpu_median": 185.21390530283418,
+        "checkpoint_milliseconds_median": 13.175166001019534
+      }
+    },
+    {
+      "setting": "contended",
+      "samples": 3,
+      "computed_metrics": {
+        "train_targets_per_second_median": 163.4146485081808,
+        "train_average_sampled_rss_mib_median": 476.0951318740845,
+        "train_peak_sampled_rss_mib_max": 484.6875,
+        "train_cpu_percent_one_logical_cpu_median": 279.8692459904178,
+        "checkpoint_milliseconds_median": 19.091783004114404
+      }
+    }
+  ],
+  "contention_cpu_seconds": 793.710843,
+  "all_six_load_children_exited_zero": true,
+  "same_dataset_tokenizer_loss_and_32_greedy_tokens": true,
+  "revised_six_core_scope": "PASS within constrained eight-vCPU/nominal-32GiB scope",
+  "sixteen_core_or_ARM_or_hosted_execution_claimed": false
+}

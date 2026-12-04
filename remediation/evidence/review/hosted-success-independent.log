@@ -1,0 +1,3 @@
+PASS hosted workflows assertions with real PostgreSQL/API/CPU worker
+PASS hosted timestamps assertions with real PostgreSQL/API/CPU worker
+PASS hosted dashboard workflow and timestamp suites; retained evidence: /home/boxd/.cache/local-ai-review-hosted-success-20261204

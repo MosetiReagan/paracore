@@ -1,0 +1,41 @@
+{
+  "utc": "2026-12-04T09:11:02.278186+00:00",
+  "review_kind": "independent offline raw-evidence arithmetic and scope review; no application rerun",
+  "source_revision": "6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d",
+  "raw_evidence_sha256": {
+    "sixcpu-normal.log": "07c43e53a85a7b84a87ad01d8c5f3959f9f083838bb76c18626a19fd95a5854d",
+    "sixcpu-contended.log": "ee65906747210c18bb468c6234ccaa93ac83ccfc79a5a12841df7c2249c144fa",
+    "sixcpu-summary.json": "6eb59fb237eda2bd416e607c5689bbff20bc2786ad8e37fe71453a0d5dbf7ca0",
+    "sixcpu-contention-load.log": "ebd08b9943dcd12afa1e472dcb3da7c0f10e5a8ebdfebbe19a380f55294f3e5a",
+    "sixcpu-vm-cleanup.log": "9a6a91af4082bd4efe0e96d08d48dcc0a76a8a887f57d862767d8288912703c8",
+    "sixcpu-environment.log": "0b87c982504592162e913082b47f04b05be09cf549395a56b4fc73619bec9dfa"
+  },
+  "samples": [
+    {
+      "setting": "normal",
+      "sample_count": 3,
+      "train_targets_per_second_median": 2898.895339353325,
+      "range": [
+        1585.0364973722908,
+        2997.5622216933884
+      ]
+    },
+    {
+      "setting": "contended",
+      "sample_count": 3,
+      "train_targets_per_second_median": 163.4146485081808,
+      "range": [
+        154.60682783145214,
+        220.78594539529865
+      ]
+    }
+  ],
+  "same_dataset_tokenizer_completion_and_loss": true,
+  "contention_cpu_seconds": 793.710843,
+  "contention_cpu_percent": 321.72119779790324,
+  "all_six_children_exited_zero": true,
+  "unexpected_test_processes": [],
+  "disposable_vm_destroyed": true,
+  "six_core_revised_scope": "PASS within stated constrained-VM workload",
+  "sixteen_core_execution": "NOT VERIFIED; explicitly superseded by user"
+}
