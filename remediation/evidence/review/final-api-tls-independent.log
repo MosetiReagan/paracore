@@ -1,0 +1,2 @@
+PASS API authentication, upload limits, path isolation, PostgreSQL persistence, scheduler cancellation, crash recovery, training, evaluation, downloads, and deployments
+PASS verified TLS, remote binding policy, and token rotation

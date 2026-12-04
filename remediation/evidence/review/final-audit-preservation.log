@@ -1,0 +1,5 @@
+PASS all 141 original audit files match baseline SHA-256 inventory; no additions or removals
+PASS original audit Git tree unchanged from first preservation commit 7964a82 through archive source 6dcb3a0
+PASS f13295a tested runtime/worker/dashboard/tests/scripts/CI/dependencies match archive source 6dcb3a0 byte for byte; only ROADMAP.md/TASKS.md differ
+PASS recovered independent frontend 3387417 lint/33 tests/build evidence has exact dashboard source identity with f13295a
+Scope note: audited product revision 37e31c3 predates recording the audit reports; an initial Git-tree comparison against it was rejected and corrected to the audit preservation commit, without changing hash-inventory acceptance.

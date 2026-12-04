@@ -1,0 +1,43 @@
+{
+  "source": "/home/boxd/.cache/local-ai-independent-final.h4wxql2j/source",
+  "binary_sha256": "b8cff07e696326c27a25a02e8d2b792a1eeed2cc875fe25c996b7f883401382d",
+  "source_files": {
+    "dashboard/src/api.ts": "768aed651c89e7147e5f9f2b233c24727098a0e7cf14fb59edc94c02745a1a4c",
+    "dashboard/src/runs.tsx": "379c5f682afecebf8cfc08392147f8332feb9d75d52c938c8f2180ca23f6104b",
+    "dashboard/src/style.css": "0373166b0556ae3426647b5f4e928119f998440e15ef19889a5f486d681364b6",
+    "dashboard/src/reliability.test.tsx": "cb0fb6ac24c20ab10205fdd203a934911ebcae4e4c0f7f08762588fc3c822e4b",
+    "dashboard/src/evaluation.tsx": "f6dc7e765d17cb768023f5fa8402b4188f07d605d213e8219f6226fa5d8790b0",
+    "dashboard/src/timestamps.ts": "a5fad3ca0bf77d3763af0437e5eb312f65472f5baaaeb017aa480c5f61dabda1",
+    "dashboard/src/App.tsx": "83190ab113168689bc0743003404b46d56ee966c24e5bf6d5309e280f60dda85",
+    "dashboard/src/timestamps.test.ts": "0ffa8184c25742ca4af28444ccc655eab09a72f469ac282069cada2adaae58cd",
+    "dashboard/src/App.test.tsx": "7b51969c655141e22dd7c3d07e5481bb288925cebe2f3d9100c45d72b3fad4f2",
+    "dashboard/src/main.tsx": "ba4dcd11e4f2b8abee57417f630afebb6589287b8b9d6aad9d344aba0f7305db",
+    "dashboard/src/poll.ts": "455d90e08d99f259962ac8b9755d8643b3b698460cb2f5aae5f1ab1b35fa82ee",
+    "dashboard/src/ui.tsx": "5ef68101bb7b8f501c896d62646aee17d2c8e5a8437fea5783e6c347328dd3a5",
+    "dashboard/src/workflows.tsx": "e7eb1990b42ff7228f38597e3d12d186a1ca51b1d3e0c195206ba26616871efb"
+  },
+  "built_assets": {
+    "dashboard/dist/index.html": "a12c6f021e78c6d3b0488eaa99298e348d6b021e8a73067d9ca5ee50a8561b37",
+    "dashboard/dist/third-party-licenses.txt": "999d30b8e342f56596f7d3975000833ba5177f93257dfca88c0e591c02ba7ba2",
+    "dashboard/dist/assets/ibm-plex-mono-cyrillic-ext-400-normal-DMdlQ8Kv.woff": "0e4a2393e8ed3185ae300e4a202b6d9149d47d8a0e5bb8f1d1db33e76b86ecd1",
+    "dashboard/dist/assets/inter-greek-wght-normal-CkhJZR-_.woff2": "1be3448e292fbf05ffe176fe1e43f135013d50b1e7d324ad1a558f623d3bb6f6",
+    "dashboard/dist/assets/ibm-plex-mono-cyrillic-400-normal-CEL4l2ZJ.woff": "42da81a28bbcddda6768a25a4b3105ee291e69d5fa6c74747bc51bbc6718c538",
+    "dashboard/dist/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2": "5c66f9e07e90c6d4ac4922cc68d60de26c17b1858e677fb5e603fce3952b3ff2",
+    "dashboard/dist/assets/index-CZ7wb-4h.css": "98de3c88de96e85e3f6949869c9583d89d368b2784328290ee49558e374d2380",
+    "dashboard/dist/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2": "ca157063339ac4ad418f214f3abfed119b0798ab4d377386ce5c9e5a7a435ebd",
+    "dashboard/dist/assets/ibm-plex-mono-latin-ext-400-normal-BmRBH3aV.woff2": "6bc0f226a5b7884a8170e3f62c63d7675609d4631bdc5931b5cdab81821f00eb",
+    "dashboard/dist/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2": "34b9c504cab7a73e37b746343a449132e56cf7b5481af2cb81dc74dcff25c956",
+    "dashboard/dist/assets/index-3i0ItFwz.js": "d82e5733a54a3c2adfff79f1e0f62835132a6e0a8926c1a7d81764f99f7443f8",
+    "dashboard/dist/assets/ibm-plex-mono-latin-400-normal-DMJ8VG8y.woff2": "08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7",
+    "dashboard/dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+    "dashboard/dist/assets/ibm-plex-mono-latin-400-normal-CvHOgSBP.woff": "328d50b6ece9ca25c46eea3e885ba497f6237f2fb84ef7b92f88e14a1a25e381",
+    "dashboard/dist/assets/ibm-plex-mono-vietnamese-400-normal-BulugwFq.woff2": "62632b6375305e70ddcafdd895218e6ae41a184fcd280a69c739460604ca00a9",
+    "dashboard/dist/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2": "71d5ee93cc1e9f1d520a3a8b66456de18c7879d8df09d57fcd2eaff75fef0075",
+    "dashboard/dist/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2": "6e9e020a25f9b56d418f2c085b1d3c09725a4da23fe693a5b463064606732190",
+    "dashboard/dist/assets/ibm-plex-mono-cyrillic-400-normal-BSMlKf0J.woff2": "7635422bd10ddbbcb0e0caa1154b928298f5c8319b8c00b30978d4395f4783ce",
+    "dashboard/dist/assets/ibm-plex-mono-latin-ext-400-normal-D3D2R8hC.woff": "f8ddaa0ab9d3c052c9fe035751c8214b7e0d59e6e7b69b045f8659c2fe4dced2",
+    "dashboard/dist/assets/ibm-plex-mono-cyrillic-ext-400-normal-xuaO2J-f.woff2": "f8c22ec1804bd6966b70f43ac7c327025645b4c09597117fca2a5a6c750106fe",
+    "dashboard/dist/assets/ibm-plex-mono-vietnamese-400-normal-DDuiU_S-.woff": "bced561d991e3f81c150c08e71f7fa849fcbff523560f6059245f2edce19b600"
+  },
+  "session": "review-final-511340d4e29a"
+}

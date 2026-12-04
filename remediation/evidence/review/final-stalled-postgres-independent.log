@@ -1,0 +1,2 @@
+Stopped real PG progress backend; service_pid=329519; backend_pid=329555; worker_pid=329575; checkpoint_published=true
+PASS stopped-backend shutdown/reaping within 5.081s; exit=0

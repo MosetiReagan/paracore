@@ -1,0 +1,38 @@
+PASS genuine CPU model job completed 2f1bbe9e-9a31-46fe-a71c-0cfca8eebfb9
+NATIVE {"input_instant": "2026-12-03T16:01:00+00:00", "postgres": "2026-12-03 16:01:00+00|1796313660.000000\nUPDATE 1", "api_list": "2026-12-03T16:01:00Z", "api_detail": "2026-12-03T16:01:00Z"}
+NATIVE {"input_instant": "2026-12-03T16:01:00.000001+00:00", "postgres": "2026-12-03 16:01:00.000001+00|1796313660.000001\nUPDATE 1", "api_list": "2026-12-03T16:01:00.000001Z", "api_detail": "2026-12-03T16:01:00.000001Z"}
+NATIVE {"input_instant": "2026-12-03T16:01:00.1+00:00", "postgres": "2026-12-03 16:01:00.1+00|1796313660.100000\nUPDATE 1", "api_list": "2026-12-03T16:01:00.1Z", "api_detail": "2026-12-03T16:01:00.1Z"}
+NATIVE {"input_instant": "2026-12-03T16:01:00.100001+00:00", "postgres": "2026-12-03 16:01:00.100001+00|1796313660.100001\nUPDATE 1", "api_list": "2026-12-03T16:01:00.100001Z", "api_detail": "2026-12-03T16:01:00.100001Z"}
+NATIVE {"input_instant": "2026-12-03T17:01:00.100002+01:00", "postgres": "2026-12-03 16:01:00.100002+00|1796313660.100002\nUPDATE 1", "api_list": "2026-12-03T16:01:00.100002Z", "api_detail": "2026-12-03T16:01:00.100002Z"}
+NATIVE {"input_instant": "2026-12-03T08:01:00.100003-08:00", "postgres": "2026-12-03 16:01:00.100003+00|1796313660.100003\nUPDATE 1", "api_list": "2026-12-03T16:01:00.100003Z", "api_detail": "2026-12-03T16:01:00.100003Z"}
+NATIVE {"input_instant": "2026-12-03T16:01:01+00:00", "postgres": "2026-12-03 16:01:01+00|1796313661.000000\nUPDATE 1", "api_list": "2026-12-03T16:01:01Z", "api_detail": "2026-12-03T16:01:01Z"}
+NATIVE {"input_instant": "2026-12-03T16:01:01.000001+00:00", "postgres": "2026-12-03 16:01:01.000001+00|1796313661.000001\nUPDATE 1", "api_list": "2026-12-03T16:01:01.000001Z", "api_detail": "2026-12-03T16:01:01.000001Z"}
+PASS actual PostgreSQL/Rust variable-precision counterexamples [{'older': '2026-12-03T16:01:00Z', 'newer': '2026-12-03T16:01:00.000001Z', 'legacy_newer_wins': False, 'date_parse_equal': True}, {'older': '2026-12-03T16:01:00.1Z', 'newer': '2026-12-03T16:01:00.100001Z', 'legacy_newer_wins': False, 'date_parse_equal': True}]
+NATIVE {"input_instant": "2026-12-03T16:01:00+00:00", "postgres": "2026-12-03 16:01:00+00|1796313660.000000\nUPDATE 1", "api_list": "2026-12-03T16:01:00Z", "api_detail": "2026-12-03T16:01:00Z"}
+$ agent-browser --headed open http://127.0.0.1:59215
+$ agent-browser set viewport 1440 1000
+PASS Connect to Local AI True
+PASS authenticated workbench True
+PASS navigate Experiments True
+PASS chronological UI update 2026-12-03T16:01:00Z {'detail': '2026-12-03T16:01:00Z', 'row': '2026-12-03T16:01:00Z'}
+NATIVE {"input_instant": "2026-12-03T16:01:00.000001+00:00", "postgres": "2026-12-03 16:01:00.000001+00|1796313660.000001\nUPDATE 1", "api_list": "2026-12-03T16:01:00.000001Z", "api_detail": "2026-12-03T16:01:00.000001Z"}
+PASS chronological UI update 2026-12-03T16:01:00.000001Z {'detail': '2026-12-03T16:01:00.000001Z', 'row': '2026-12-03T16:01:00.000001Z'}
+NATIVE {"input_instant": "2026-12-03T16:01:00.1+00:00", "postgres": "2026-12-03 16:01:00.1+00|1796313660.100000\nUPDATE 1", "api_list": "2026-12-03T16:01:00.1Z", "api_detail": "2026-12-03T16:01:00.1Z"}
+PASS chronological UI update 2026-12-03T16:01:00.1Z {'detail': '2026-12-03T16:01:00.1Z', 'row': '2026-12-03T16:01:00.1Z'}
+NATIVE {"input_instant": "2026-12-03T16:01:00.100001+00:00", "postgres": "2026-12-03 16:01:00.100001+00|1796313660.100001\nUPDATE 1", "api_list": "2026-12-03T16:01:00.100001Z", "api_detail": "2026-12-03T16:01:00.100001Z"}
+PASS chronological UI update 2026-12-03T16:01:00.100001Z {'detail': '2026-12-03T16:01:00.100001Z', 'row': '2026-12-03T16:01:00.100001Z'}
+NATIVE {"input_instant": "2026-12-03T17:01:00.100002+01:00", "postgres": "2026-12-03 16:01:00.100002+00|1796313660.100002\nUPDATE 1", "api_list": "2026-12-03T16:01:00.100002Z", "api_detail": "2026-12-03T16:01:00.100002Z"}
+PASS chronological UI update 2026-12-03T16:01:00.100002Z {'detail': '2026-12-03T16:01:00.100002Z', 'row': '2026-12-03T16:01:00.100002Z'}
+NATIVE {"input_instant": "2026-12-03T08:01:00.100003-08:00", "postgres": "2026-12-03 16:01:00.100003+00|1796313660.100003\nUPDATE 1", "api_list": "2026-12-03T16:01:00.100003Z", "api_detail": "2026-12-03T16:01:00.100003Z"}
+PASS chronological UI update 2026-12-03T16:01:00.100003Z {'detail': '2026-12-03T16:01:00.100003Z', 'row': '2026-12-03T16:01:00.100003Z'}
+NATIVE {"input_instant": "2026-12-03T16:01:01+00:00", "postgres": "2026-12-03 16:01:01+00|1796313661.000000\nUPDATE 1", "api_list": "2026-12-03T16:01:01Z", "api_detail": "2026-12-03T16:01:01Z"}
+PASS chronological UI update 2026-12-03T16:01:01Z {'detail': '2026-12-03T16:01:01Z', 'row': '2026-12-03T16:01:01Z'}
+NATIVE {"input_instant": "2026-12-03T16:01:01.000001+00:00", "postgres": "2026-12-03 16:01:01.000001+00|1796313661.000001\nUPDATE 1", "api_list": "2026-12-03T16:01:01.000001Z", "api_detail": "2026-12-03T16:01:01.000001Z"}
+PASS chronological UI update 2026-12-03T16:01:01.000001Z {'detail': '2026-12-03T16:01:01.000001Z', 'row': '2026-12-03T16:01:01.000001Z'}
+$ agent-browser screenshot /home/boxd/local_ai-remediation-review/remediation/evidence/review/final-browser-timestamps/timestamp-state.png
+$ agent-browser errors
+BROWSER ERRORS {'errors': [], 'lifecycle': {'effectiveLaunch': {'browserLaunched': True, 'engine': 'chrome', 'launchHash': 5342194392370577587}, 'launched': False, 'relaunchedBrowser': False, 'restartedBackground': False, 'restoreStatus': 'not_configured', 'reused': True, 'saveStatus': 'not_attempted'}}
+$ agent-browser console
+BROWSER CONSOLE {'lifecycle': {'effectiveLaunch': {'browserLaunched': True, 'engine': 'chrome', 'launchHash': 5342194392370577587}, 'launched': False, 'relaunchedBrowser': False, 'restartedBackground': False, 'restoreStatus': 'not_configured', 'reused': True, 'saveStatus': 'not_attempted'}, 'messages': []}
+PASS focused native API/browser microsecond ordering
+$ agent-browser close

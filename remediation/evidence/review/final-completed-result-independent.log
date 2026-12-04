@@ -1,0 +1,1 @@
+PASS completed real model survives stopped terminal DB acknowledgement and SIGTERM; elapsed_with_restart=2.375s; one_attempt=true; one_success_audit=true; weights_sha256=2e3511d336c964fed52a1843563a7e08551508b6a83643346fd917f3fb3dd57e
