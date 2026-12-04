@@ -1,0 +1,19 @@
+{
+  "utc": "2026-12-04T08:18:37.556555+00:00",
+  "source_revision": "6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d",
+  "product_source_unchanged": true,
+  "historical_audit_files_verified": 141,
+  "required_reports_complete": 8,
+  "worker_junit": {
+    "tests": 112,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "archive_sha256": "29cb5b97809961fc04609f6fe0fe3aa46cb6b5ff5debb99d8c6b8003d419db73",
+  "source_archive_blobs_independently_verified": 123,
+  "native_arm64_execution": "unverified",
+  "sixteen_core_performance": "unverified",
+  "hosted_ci": "unverified",
+  "classification": "PRODUCTION HARDENED, CERTIFICATION INCOMPLETE"
+}
