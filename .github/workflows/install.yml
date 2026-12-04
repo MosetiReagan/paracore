@@ -56,12 +56,13 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             build-essential ca-certificates curl git libssl-dev pkg-config procps shellcheck
+          mkdir -p "$RUNNER_TEMP/install-evidence"
           {
             uname -a
             cat /etc/os-release
             lscpu
             free -b
-          } | tee "$RUNNER_TEMP/install-environment.log"
+          } | tee "$RUNNER_TEMP/install-evidence/install-environment.log"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: local-ai-source
@@ -86,13 +87,13 @@ jobs:
           (cd "$source_dir" && sha256sum --check --strict SOURCE_MANIFEST.sha256)
           shellcheck "$source_dir"/scripts/*.sh
           "$source_dir/scripts/test-install.sh" "$source_dir" \
-            2>&1 | tee "$RUNNER_TEMP/install-workflow.log"
+            2>&1 | tee "$RUNNER_TEMP/install-evidence/install-workflow.log"
+          test -s "$RUNNER_TEMP/install-evidence/install-workflow.log"
       - name: Retain installer environment and complete transcript
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: install-${{ matrix.runner }}-${{ strategy.job-index }}
-          path: |
-            ${{ runner.temp }}/install-environment.log
-            ${{ runner.temp }}/install-workflow.log
-          if-no-files-found: warn
+          # Container actions translate a single host path to the shared mount.
+          path: ${{ runner.temp }}/install-evidence/
+          if-no-files-found: error
