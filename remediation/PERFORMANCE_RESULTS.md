@@ -28,6 +28,8 @@ The measured archive SHA-256 remains `29cb5b97809961fc04609f6fe0fe3aa46cb6b5ff5d
 
 The six-process load and numerical workers were reaped, all evidence was fetched, and the timed disposable guest was destroyed. Unrelated VMs and the main workspace were retained. [Provisioning](evidence/release/sixcpu-vm-provision.json), [no orphan workers and removal](evidence/release/sixcpu-vm-cleanup.log). The retained helpers passed Ruff and ShellCheck; initial formatting/import/closure-binding feedback was corrected in the helper before result analysis, with the workload/count/control requirements unchanged. [Helper checks](evidence/release/sixcpu-fixture-quality.log), [initial feedback](evidence/release/sixcpu-fixture-quality-initial.log).
 
+The next continuation recovered the committed measurements without repeating the workload. Recomputed summaries match the retained summary byte for byte; a separate raw-log check confirms all six samples, scope controls, numerical identities, real contention and clean load exits. It also rechecked all 123 archive source files against both recorded lead commits, the archive digest and report links. [Continuation verification](evidence/release/sixcpu-continuation-verification.json), [helper validation and current VM inventory](evidence/release/sixcpu-continuation-checks.log).
+
 ## Earlier four/eight-core source and environment
 
 | Item | Observed value |

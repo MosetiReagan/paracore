@@ -1,0 +1,48 @@
+{
+  "recorded_utc": "2026-12-04T09:22:24.910221+00:00",
+  "purpose": "Recovered interrupted six-core certification evidence; no benchmark or VM operation repeated",
+  "measured_archive_revision": "6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d",
+  "archive_sha256": "29cb5b97809961fc04609f6fe0fe3aa46cb6b5ff5debb99d8c6b8003d419db73",
+  "measured_source_compared_against_commits": [
+    "e83526dff5b8b6cba0e2ca8b0794a894f1ca0ada",
+    "6577479221b183f0270559f1b6cd6ece14e0db29"
+  ],
+  "archive_source_files_rechecked": 123,
+  "settings_independently_recomputed": {
+    "normal": {
+      "repetitions": 3,
+      "train_targets_per_second_median": 2898.895339353325,
+      "train_targets_per_second_range": [
+        1585.0364973722908,
+        2997.5622216933884
+      ],
+      "eval_targets_per_second_median": 10458.202441279565,
+      "inference_end_to_end_targets_per_second_median": 21.542745682052235,
+      "peak_sampled_training_rss_bytes": 524259328
+    },
+    "contended": {
+      "repetitions": 3,
+      "train_targets_per_second_median": 163.4146485081808,
+      "train_targets_per_second_range": [
+        154.60682783145214,
+        220.78594539529865
+      ],
+      "eval_targets_per_second_median": 948.3017015675315,
+      "inference_end_to_end_targets_per_second_median": 4.3726343634711125,
+      "peak_sampled_training_rss_bytes": 508231680
+    }
+  },
+  "dataset_tokenizer_greedy_tokens_and_eval_loss_identical": true,
+  "evaluation_loss": 4.432400383721662,
+  "cpu_contention_seconds": 793.710843,
+  "cpu_contention_wall_seconds": 246.70766130200354,
+  "all_six_load_children_exited_zero": true,
+  "retained_guest_cleanup_confirmed": true,
+  "all_performance_report_relative_links_resolve": true,
+  "limitations": [
+    "Six constrained vCPUs on an eight-vCPU x86-64 guest; no dedicated six-core physical server",
+    "32-GiB cgroup ceiling on nominal 32-GiB guest with 31.37 GiB usable; workload did not allocate full capacity",
+    "No sixteen-core or native ARM64 execution claimed",
+    "Later workflow/browser harness changes require their own provenance and validation"
+  ]
+}

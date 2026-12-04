@@ -1,0 +1,33 @@
+recorded_utc=2026-12-04T09:22:59Z
+PASS recomputed summary matches retained summary byte for byte
+All checks passed!
+3 files already formatted
+PASS ShellCheck six-core scope runner
+29cb5b97809961fc04609f6fe0fe3aa46cb6b5ff5debb99d8c6b8003d419db73  /home/boxd/local-ai-release/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz
+[
+  {
+    "name": "localai",
+    "status": "running",
+    "url": "localai.nyc.boxd.sh",
+    "source": "snapshot/deployxa-buildkit-template:1",
+    "sharing": "private",
+    "labels": {}
+  },
+  {
+    "name": "aibuilds",
+    "status": "stopped",
+    "url": "aibuilds.nyc.boxd.sh",
+    "source": "standalone",
+    "sharing": "private",
+    "labels": {}
+  },
+  {
+    "name": "build2",
+    "status": "stopped",
+    "url": "build2.nyc.boxd.sh",
+    "source": "snapshot/deployxa-buildkit-template:1",
+    "sharing": "private",
+    "labels": {}
+  }
+]
+PASS diff whitespace checks
