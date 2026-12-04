@@ -58,6 +58,10 @@ jobs:
         run: cargo test --locked --workspace
       - name: Build
         run: cargo build --locked --workspace
+      - name: Compare runtime hardware detection with Linux procfs and sysfs
+        run: |
+          python3 audit/evidence/rust/check_hardware.py target/debug/local-ai \
+            | tee "$RUNNER_TEMP/runtime-hardware.log"
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           version: "0.13.7"
@@ -114,6 +118,7 @@ jobs:
           name: runtime-remediation-${{ matrix.runner }}
           path: |
             ${{ runner.temp }}/runtime-environment.log
+            ${{ runner.temp }}/runtime-hardware.log
             ${{ runner.temp }}/runtime-remediation.log
             ${{ runner.temp }}/runtime-hardening.log
             ${{ runner.temp }}/runtime-backlog.log
