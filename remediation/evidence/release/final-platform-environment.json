@@ -1,0 +1,46 @@
+{
+  "observed_utc": "2026-12-04T08:09:01.056548+00:00",
+  "source_revision": "6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d",
+  "code_boundary": "f13295a18539f1519af0e46c0cfb590515bc757c",
+  "shared_container_kernel": "Linux 6.18.0+ x86_64 GNU/Linux",
+  "images": [
+    {
+      "image": "ubuntu:22.04",
+      "id": "sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb",
+      "repo_digests": [
+        "ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb"
+      ],
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    {
+      "image": "ubuntu:24.04",
+      "id": "sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
+      "repo_digests": [
+        "ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391"
+      ],
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    {
+      "image": "debian:12",
+      "id": "sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75",
+      "repo_digests": [
+        "debian@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75"
+      ],
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    {
+      "image": "debian:13",
+      "id": "sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2",
+      "repo_digests": [
+        "debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2"
+      ],
+      "architecture": "amd64",
+      "os": "linux"
+    }
+  ],
+  "archive_sha256": "29cb5b97809961fc04609f6fe0fe3aa46cb6b5ff5debb99d8c6b8003d419db73",
+  "declared_uv_version": "0.13.7"
+}

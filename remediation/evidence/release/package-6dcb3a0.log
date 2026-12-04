@@ -1,0 +1,28 @@
+start_utc=2026-12-04T08:02:25Z
+commit 6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d
+Author:     Codex Remediation <codex-remediation@localhost>
+AuthorDate: Fri Dec 4 08:01:46 2026 +0000
+Commit:     Codex Remediation <codex-remediation@localhost>
+CommitDate: Fri Dec 4 08:01:46 2026 +0000
+
+    Record integrated candidate ownership and explicit certification gates
+/tmp/tmp.Mk0kR8QQDb/022/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz
+local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz: OK
+/tmp/tmp.Mk0kR8QQDb/077/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz
+local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz: OK
+/tmp/tmp.Mk0kR8QQDb/000/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz
+local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz: OK
+/tmp/tmp.Mk0kR8QQDb/configured/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz
+Git archive omitted or changed a source file: Cargo.lock
+./README.md: FAILED
+Commit source changes before packaging a release.
+Credential or model artifact cannot be released: .env
+Credential or model artifact cannot be released: model.safetensors
+Unsupported source entry mode 120000: escape
+PASS identical archives across 022/077/000 and local archive overrides, exact source inventory, modes, checksums, tamper detection and unsafe-input rejection
+/home/boxd/.cache/local-ai-release-6dcb3a0.rRChg3/packages/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz
+local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz: OK
+130a0e6b3978c4efda5fb8d495996a1f43a3d13690a2d446adbd447adc9e8e6a  SOURCE_MANIFEST.sha256
+94ab71b3e09cddcbc67dba13d4e9e2d779f9e119bac198c634ef045bfc52853c  uv.lock
+78d12dc58030f8c3083ae6c7a3a430785f61d0b24d31fe336da161cb47d9a33e  Cargo.lock
+end_utc=2026-12-04T08:02:28Z

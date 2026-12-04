@@ -1,0 +1,12 @@
+observed_utc=2026-12-04T08:07:37Z
+ROADMAP.md
+TASKS.md
+PASS only ROADMAP.md and TASKS.md differ; all runtime, Python, dashboard, package/install, CI and test source blobs match
+040000 tree 25dca0897bb25e32baf838b2a9fb79737e04a6c9	.github
+040000 tree 0ae6c92ed672aaa2885ddb4c43b441dbef752b71	crates
+040000 tree a68079e70e78b548e021d51e5ab0f31ca9e9555d	dashboard
+040000 tree c5d40793bed44f13cd70c49184de448b95e0ed74	python
+040000 tree 24ea86f14f90e3eb98d207c0be55122259a67e39	scripts
+040000 tree 124eb742319101273597cdcca121d5566741b5ae	tests
+local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz: OK
+29cb5b97809961fc04609f6fe0fe3aa46cb6b5ff5debb99d8c6b8003d419db73  local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz

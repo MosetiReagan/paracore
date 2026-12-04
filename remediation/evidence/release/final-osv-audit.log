@@ -1,0 +1,8 @@
+start_utc=2026-12-04T08:01:52Z
+78d12dc58030f8c3083ae6c7a3a430785f61d0b24d31fe336da161cb47d9a33e  Cargo.lock
+Advisory endpoint: https://api.osv.dev/v1/querybatch HTTP 200
+{
+  "crates_io_lock_entries": 229,
+  "affected_entries": []
+}
+end_utc=2026-12-04T08:01:53Z

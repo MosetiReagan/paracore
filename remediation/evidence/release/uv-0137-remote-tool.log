@@ -1,0 +1,6 @@
+start_utc=2026-12-03T20:29:10Z
+scope=Prepare declared uv0.13.7 tooling for final candidate; no model workload
+copied /home/boxd/.cache/local-ai-release-tools/uv-0.13.7/bin/uv → local-ai-remediation-bench8:/home/boxd/release-tools/uv-0.13.7/uv (37512936 bytes, mode 755)
+uv 0.13.7 (x86_64-unknown-linux-gnu)
+4b5e59bc557ff2cd70934beb59d0eaa92820702853d49f0066b50aa11a8f0c52  /home/boxd/release-tools/uv-0.13.7/uv
+end_utc=2026-12-03T20:29:10Z

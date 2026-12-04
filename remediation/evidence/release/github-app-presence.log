@@ -1,0 +1,32 @@
+{
+  "observed_utc": "2026-12-03T20:33:35.665140+00:00",
+  "scope": "Read-only boxd integration presence, excluding credential values and authorization URLs",
+  "exit": 0,
+  "integration_presence": {
+    "agents": [
+      {
+        "account": null,
+        "connected": false,
+        "id": "<string omitted>"
+      },
+      {
+        "account": null,
+        "connected": false,
+        "id": "<string omitted>"
+      },
+      {
+        "account": "<string omitted>",
+        "connected": true,
+        "id": "<string omitted>"
+      }
+    ],
+    "connectable": [
+      {
+        "how": "<string omitted>",
+        "id": "git",
+        "name": "<string omitted>"
+      }
+    ],
+    "integrations": []
+  }
+}

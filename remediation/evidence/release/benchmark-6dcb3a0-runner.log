@@ -1,0 +1,40 @@
++ ((  1 != 1  ))
+++ realpath -e -- /home/boxd/remediation-final/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d
++ release_source=/home/boxd/remediation-final/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d
++ cd -- /home/boxd/remediation-final/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d
++ sha256sum --check --strict --quiet SOURCE_MANIFEST.sha256
++ release_revision=6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d
++ export PATH=/home/boxd/.cargo/bin:/home/boxd/release-tools/uv-0.13.7:/home/boxd/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++ PATH=/home/boxd/.cargo/bin:/home/boxd/release-tools/uv-0.13.7:/home/boxd/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++ uv sync --locked --python 3.12
+Resolved 37 packages in 1ms
+Checked 37 packages in 0.69ms
++ cargo build --locked --release -j 6 --target-dir /home/boxd/remediation-benchmark/target
+    Finished `release` profile [optimized] target(s) in 0.10s
++ mkdir -p scratch benchmark-results
++ release_binary=/home/boxd/remediation-benchmark/target/release/local-ai
++ release_scope_check=/home/boxd/assert-benchmark-scope.py
++ date -u +start_utc=%FT%TZ
++ uname -a
++ cat /etc/os-release
++ lscpu
++ free -b
++ uptime
++ uv --version
++ cargo --version
++ .venv/bin/python -c 'import platform,torch; print(platform.platform(), platform.python_version(), torch.__version__, torch.__config__.show())'
++ sha256sum /home/boxd/remediation-benchmark/target/release/local-ai SOURCE_MANIFEST.sha256 uv.lock Cargo.lock
++ for release_tier in 4 8
++ [[ 4 == 4 ]]
++ release_memory=8589934592
++ release_affinity=0-3
++ release_threads=(4)
++ env TMPDIR=/home/boxd/remediation-final/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d/scratch systemd-run --user --scope --quiet -p CPUQuota=400% -p MemoryMax=8589934592 -p MemorySwapMax=0 taskset -c 0-3 .venv/bin/python /home/boxd/assert-benchmark-scope.py 4 8589934592 .venv/bin/python tests/e2e/benchmark_cli.py --binary /home/boxd/remediation-benchmark/target/release/local-ai --revision 6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d --threads 4 --repeats 3 --with-evaluation --with-inference
++ for release_tier in 4 8
++ [[ 8 == 4 ]]
++ release_memory=17179869184
++ release_affinity=0-7
++ release_threads=(4 8)
++ env TMPDIR=/home/boxd/remediation-final/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d/scratch systemd-run --user --scope --quiet -p CPUQuota=800% -p MemoryMax=17179869184 -p MemorySwapMax=0 taskset -c 0-7 .venv/bin/python /home/boxd/assert-benchmark-scope.py 8 17179869184 .venv/bin/python tests/e2e/benchmark_cli.py --binary /home/boxd/remediation-benchmark/target/release/local-ai --revision 6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d --threads 4 8 --repeats 3 --with-evaluation --with-inference
++ printf '%s\n' 'PASS benchmark scopes with verified live kernel CPU/memory/swap controls'
+PASS benchmark scopes with verified live kernel CPU/memory/swap controls

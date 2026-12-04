@@ -1,0 +1,9 @@
+Linux local-ai-remediation-final8 6.18.0+ #1 SMP PREEMPT_DYNAMIC Fri Oct 16 14:27:07 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+8
+               total        used        free      shared  buff/cache   available
+Mem:     33679323136   567033856 33211342848      122880   285982720 33112289280
+Swap:     1073737728           0  1073737728
+/usr/local/bin/uv
+/usr/bin/cc
+/usr/bin/systemd-run
+/usr/bin/git

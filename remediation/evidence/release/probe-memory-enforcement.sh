@@ -3,7 +3,8 @@ set -euo pipefail
 release_log=$(mktemp)
 trap 'rm -f -- "$release_log"' EXIT
 release_scope_status=0
-systemd-run --user --scope --quiet -p MemoryMax=64M -p MemorySwapMax=0 bash -s > "$release_log" 2>&1 <<'PROBE' || release_scope_status=$?
+# Keep the observer alive when systemd handles the allocating child's OOM.
+systemd-run --user --scope --quiet -p MemoryMax=64M -p MemorySwapMax=0 -p OOMPolicy=continue bash -s > "$release_log" 2>&1 <<'PROBE' || release_scope_status=$?
 set -u
 release_control=$(awk -F: '$1 == "0" {print $3}' /proc/self/cgroup)
 release_control="/sys/fs/cgroup$release_control"

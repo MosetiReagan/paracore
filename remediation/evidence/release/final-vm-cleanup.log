@@ -1,0 +1,33 @@
+start_utc=2026-12-04T08:12:39Z
+{"cpu_only_pytorch": "2.15.0+cpu", "unexpected_test_processes": []}
+{
+  "name": "local-ai-remediation-final8",
+  "status": "destroyed"
+}
+[
+  {
+    "name": "localai",
+    "status": "running",
+    "url": "localai.nyc.boxd.sh",
+    "source": "snapshot/deployxa-buildkit-template:1",
+    "sharing": "private",
+    "labels": {}
+  },
+  {
+    "name": "aibuilds",
+    "status": "stopped",
+    "url": "aibuilds.nyc.boxd.sh",
+    "source": "standalone",
+    "sharing": "private",
+    "labels": {}
+  },
+  {
+    "name": "build2",
+    "status": "stopped",
+    "url": "build2.nyc.boxd.sh",
+    "source": "snapshot/deployxa-buildkit-template:1",
+    "sharing": "private",
+    "labels": {}
+  }
+]
+end_utc=2026-12-04T08:12:40Z

@@ -1,0 +1,25 @@
+start_utc=2026-12-04T08:01:52Z
+1768ebcc6230e14a92fa4430f906cba5df33239243404eb7c342843bd0407df2  dashboard/package-lock.json
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {},
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "dependencies": {
+      "prod": 7,
+      "dev": 296,
+      "optional": 53,
+      "peer": 10,
+      "peerOptional": 0,
+      "total": 302
+    }
+  }
+}
+end_utc=2026-12-04T08:01:53Z

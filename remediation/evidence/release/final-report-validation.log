@@ -1,0 +1,6 @@
+PASS linked local evidence exists: remediation/PLATFORM_CERTIFICATION.md
+PASS linked local evidence exists: remediation/PERFORMANCE_RESULTS.md
+PASS linked local evidence exists: remediation/evidence/release/REPORT.md
+PASS four benchmark settings, twelve samples, one greedy completion, clean load exits
+PASS stable authoritative archive digest
+PASS no GitHub credential markers in release evidence
