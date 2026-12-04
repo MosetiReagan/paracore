@@ -19,17 +19,16 @@ The working repository began clean at `31f8a99` with only a README. Work proceed
 - Worker tests cover deterministic data and models, CPU gradient updates, corruption detection, adapters and two-rank recovery.
 - The independent [CLI and API suites](docs/testing/README.md) check mathematical loss, checkpoint replay and live PostgreSQL scheduling. The headed dashboard test exercised login, upload, training, recovery, evaluation, deployment controls, inference and artifact downloads.
 - A pinned CPU llama.cpp build loaded GGUF artifacts and matched greedy tokens and next-token log probabilities on eight prompts. [GGUF checks](docs/implementation/gguf.md)
-- Ubuntu 24.04 and Debian 12 x86-64 installers exercised the packaged worker, upgrade, rollback and data-preserving uninstall. [Installation](docs/deployment/README.md)
-- The final Rust runtime linked for Linux ARM64. Native execution and compatibility certification are still open.
+- The first hosted [installation matrix](https://github.com/MosetiReagan/local_ai/actions/runs/47316008862) passed the packaged worker, upgrade, failed upgrade, rollback and data-preserving uninstall for Ubuntu 22.04/24.04 and Debian 12/13 container userspaces on both native architectures. [Installation guide](docs/deployment/README.md)
+- The initial hosted [CI run](https://github.com/MosetiReagan/local_ai/actions/runs/47316008430) exercised hardware detection, CPU training, export, inference, checkpoint and rank recovery, and PostgreSQL/API/TLS faults on native ARM64. Both browser jobs exposed a Chromium startup failure under the hosted AppArmor policy.
 
 - Gloo trained across two x86-64 VMs with different network addresses. The remote worker was killed after checkpoint step 2. Recovery matched the uninterrupted weights byte for byte after 32 updates. An isolated SSH lease test also exercised heartbeat expiry and reaping. [Distributed measurements](docs/benchmarking/two-vm-gloo.md)
 - Rust, Python and dashboard lock scans found zero known issues after dependency remediation. [Audit evidence](docs/security/dependency-audit.md)
 
 ## Release gates
 
-- Run the configured installation matrix on native ARM64 and the remaining Ubuntu/Debian versions.
-- The user-revised six-core/nominal 32-GiB workload is complete within its recorded scope: three normal and three contended samples with independent verification. Native ARM64 measurements remain pending. The user explicitly replaced the sixteen-core requirement on 2026-12-04; no sixteen-core pass is inferred. Earlier x86-64 evidence also includes four-vCPU/8 GiB and eight-vCPU/16 GiB scopes. [Measured results and limits](remediation/PERFORMANCE_RESULTS.md)
-- Collect the compatibility, performance, recovery and dependency evidence into a release certificate after the outstanding runs.
+- The revised six-core workload completed three normal and three contended samples under verified CPU and memory limits. Earlier x86-64 runs covered four-vCPU/8 GiB and eight-vCPU/16 GiB scopes. Hosted native ARM64 measurements cover the published short CPU workload. [Measured results and limits](remediation/PERFORMANCE_RESULTS.md)
+- Track exact release-source compatibility, performance, recovery and dependency evidence in the [release candidate report](remediation/RELEASE_CANDIDATE_REPORT.md).
 
 ## Production remediation assignments (2026-12-03)
 
@@ -52,3 +51,7 @@ The user explicitly replaced the sixteen-core benchmark with an actually execute
 The lead recovered the prior chat, preserved all unfinished workflow/report edits and integrated the completed six-core evidence as `04e827c`. Three normal and three genuine contended samples completed; the revised six-core benchmark is complete within its measured scope. Fresh actual agents use the existing worktrees: `/root/release` rechecks retained measurement arithmetic, source equivalence and VM cleanup and owns only performance/new release evidence; `/root/ci_browser` owns `tests/e2e/verify_hosted_dashboard.py`, its required browser attachment adapter in `verify_dashboard_remediation.py`, and new browser evidence; `/root/review` independently reviews the workflows, browser harness, measurements and final disposition and owns only review evidence. Lead owns workflow integration, authorization/publication and consolidated documentation. The GitHub CLI still lacks `workflow` scope, and the App integration fails because the metadata home service is unreachable. Device authorization has been restarted at the user's prior request; no approval or hosted/native execution is inferred while it is pending.
 
 Integrated release provenance verification as `0775e9f` and browser source/evidence as `b277cb1`. Sandbox-enabled headed and headless dashboard workflows and eight timestamp cases pass locally; a deliberate assertion exit 23 during actual training and an independent SIGTERM control verify failure status, child cleanup and fixture removal. All 81 maintained Python files pass Ruff lint/format. Independent fresh Debian 12/13 containers reproduce missing `free`; adding `procps` fixes the CI environment step. Actionlint, shell checks, source equivalence, summary reproduction and real upstream-failure propagation pass. The original 141 audit files remain byte-identical. Exact hosted and native ARM conclusions await authorized publication and real runs.
+
+## Hosted verification after publication (2026-12-04)
+
+The user authorized GitHub workflow access and `80d7b87` triggered both hosted workflows. `/root/ci_browser` owns the Chromium sandbox setup in the browser matrix, `/root/release_evidence` owns the installer transcript upload fix and hosted artifact verification, and `/root/qa_review` owns independent CI/security and browser verification. The lead owns integration, the retained original hardware comparison on both architectures, and the release verdict. The [platform report](remediation/PLATFORM_CERTIFICATION.md) records the exact run conclusions and artifacts.
