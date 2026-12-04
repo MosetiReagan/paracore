@@ -2,9 +2,9 @@
 
 **PRODUCTION HARDENED, CERTIFICATION INCOMPLETE**
 
-Current certification scope (2026-12-04): the user explicitly replaced the sixteen-core benchmark requirement with six cores and requested GitHub device authorization to publish/run CI. **The revised six-core benchmark is COMPLETE within its measured scope:** three normal and three genuinely contended runs, six constrained vCPUs on an eight-vCPU guest, a nominal 32-GiB guest with about 31.37 GiB usable RAM, an asserted 32-GiB ceiling and no swap. Independent verification confirms all six forty-update runs and matching numerical outputs. This small workload does not establish full-memory capacity. Native ARM64 execution and a successful hosted CI run on the corrected source remain unverified. The original sixteen-core requirement is superseded by the user and has no passing execution result. [Performance evidence and limits](PERFORMANCE_RESULTS.md).
+Current certification scope (2026-12-04): the user explicitly replaced the sixteen-core benchmark requirement with six cores and requested GitHub device authorization to publish/run CI. **The revised six-core benchmark is COMPLETE within its measured scope:** three normal and three genuinely contended runs, six constrained vCPUs on an eight-vCPU guest, a nominal 32-GiB guest with about 31.37 GiB usable RAM, an asserted 32-GiB ceiling and no swap. Independent verification confirms all six forty-update runs and matching numerical outputs. This small workload does not establish full-memory capacity. CI and the installation matrix pass on corrected source `7b5df37`, including native ARM64 runner jobs. Native legacy cgroup v1 and distribution-specific stock-kernel behavior remain unverified. The original sixteen-core requirement is superseded by the user and has no passing execution result. [Performance evidence and limits](PERFORMANCE_RESULTS.md).
 
-Local AI's original demonstrated functional failures have been corrected and retested within the recorded Linux x86-64 scope. The final continuation also integrates and independently verifies the stopped-PostgreSQL shutdown correction R11 and the dashboard timestamp correction B08. The actual unit, numerical, CLI, API/TLS, process-fault and browser runs pass. Native ARM64 execution and successful hosted CI on the release source remain unverified. This report does not authorize a production-ready label or assert compatibility beyond the executed matrix.
+Local AI's original demonstrated functional failures have been corrected and retested within the recorded Linux x86-64 scope. The final continuation also integrates and independently verifies the stopped-PostgreSQL shutdown correction R11 and the dashboard timestamp correction B08. The actual unit, numerical, CLI, API/TLS, process-fault and browser runs pass. Both hosted workflows passed for source `7b5df37`; ARM64 runtime, worker, browser and installer runner jobs also passed. This report does not authorize a production-ready label or assert compatibility beyond the executed matrix; stock distribution kernels and native legacy cgroup v1 remain outside the verified scope.
 
 ## Source and artifact identity
 
@@ -28,8 +28,9 @@ with an adjacent `.sha256` file. All 124 source blobs match that commit; the
 internal manifest digest is `ba44be5cf9ec672c7bda295cb9b7011efb144795e49674a1626d88242065c48c`.
 The full package reproducibility/inventory/mode/tamper/unsafe-input suite passes.
 This newer archive includes the reviewed CI/test/docs changes and preserves the
-tested runtime/worker/dashboard/installer/lock bytes. It has no hosted/native
-ARM execution result. [Exact package checks](evidence/lead/hosted-ci-final-package.json),
+tested runtime/worker/dashboard/installer/lock bytes. No hosted/native ARM result
+was attributed to this archive itself; subsequent source `7b5df37` passed both
+hosted workflows, including native ARM64 jobs. [Exact package checks](evidence/lead/hosted-ci-final-package.json),
 [executed package suite](evidence/lead/hosted-ci-package-aedb9a3.log).
 
 Only `ROADMAP.md` and `TASKS.md` changed between the product boundary and archive source. Every runtime, numerical-worker, dashboard, dependency, installer, test and CI source blob is identical across those two commits. Separate builds may have different binary hashes because build paths and metadata differ; their source hashes and exact executable identities are retained in the evidence. The current continuation adds CI/browser-test/documentation changes with a separate source identity while preserving the tested runtime, worker, dashboard, installer and dependency blobs. The retained archive remains pinned; earlier executions are not silently attributed to a newer CI/test tree. [Original lead identities](evidence/lead/final-source-identities.json), [independent identities](evidence/review/final-source-identities.json), [audit preservation](evidence/lead/final-audit-preservation.json), [continuation source checks](evidence/lead/hosted-ci-continuation-static.json), [archive/platform provenance](PLATFORM_CERTIFICATION.md).
@@ -59,7 +60,7 @@ Exact findings, changed components, original reproductions, tests and dispositio
 | Independent original-fault gate | All 57 data/API/security assertions pass, including original tokenizer95, process-death cleanup, upload/audit faults, queue/resume/capacity and database-loss recovery |
 | R11 independent regression | Unchanged stopped-backend probe reaps/exits in 5.081 seconds, versus the preserved baseline exceeding twelve seconds; all ten real deadline/control cases and a separate completed-publication/uncertain-acknowledgement control pass |
 | B08 independent browser | Eight native PostgreSQL timestamp instants pass through the actual API and headed dashboard; no browser errors |
-| Hosted browser harness, local verification | Sandbox-enabled Chromium passes the real dashboard workflow and all eight native PostgreSQL timestamp cases in headed and default headless modes. Independent execution of the final harness also passes the full workflow (35.154 s) and all eight timestamps (9.540 s). Assertion exit 23 during actual training and independent SIGTERM at actual step 40 retain failure, reap the observed worker and remove fixtures; final signal cleanup takes 0.715 s. These are native x86-64 local checks; hosted/ARM success is not inferred. [Browser evidence and commands](evidence/frontend/hosted-ci-local-20261204/REPORT.md), [independent final-source review](evidence/review/HOSTED_SCOPE_REVIEW.md) |
+| Hosted browser harness, local verification | Sandbox-enabled Chromium passes the real dashboard workflow and all eight native PostgreSQL timestamp cases in headed and default headless modes. Independent execution of the final harness also passes the full workflow (35.154 s) and all eight timestamps (9.540 s). Assertion exit 23 during actual training and independent SIGTERM at actual step 40 retain failure, reap the observed worker and remove fixtures; final signal cleanup takes 0.715 s. The later hosted run on `7b5df37` passed both x86-64 and ARM64 browser jobs. [Browser evidence and commands](evidence/frontend/hosted-ci-local-20261204/REPORT.md), [independent final-source review](evidence/review/HOSTED_SCOPE_REVIEW.md), [hosted run](https://github.com/MosetiReagan/local_ai/actions/runs/47341864867) |
 | Packaging/install/platform | Source archive reproducibility, manifest/inventory and tamper checks pass. All four x86-64 container installer/upgrade/rollback/data-preserving-uninstall suites pass: Ubuntu 22.04 and Debian 12 on byte-identical product source `f13295a`; Ubuntu 24.04 and Debian 13 on exact archive `6dcb3a0`. ARM64 cross-link passes as build-only evidence. [Exact platform scope](PLATFORM_CERTIFICATION.md) |
 | Dependencies/static gates | Fresh 2026-12-04 OSV scan of 229 Rust versions, uv scan of 36 dependencies and npm's 302-entry resolved scope report zero known advisories; shell/workflow checks pass |
 | Performance | Eighteen samples on archive `6dcb3a0` pass: the earlier twelve four/eight-CPU samples plus three normal and three contended six-CPU/six-thread runs. Every sample completes forty updates and identical 32-token greedy output. Six-core median training throughput is 2,898.895 targets/s normally and 163.415 under contention. No outliers are discarded; both disposable guests were removed after cleanup checks. The user-revised six-core requirement is complete within the stated limits. [Rates, variability, controls and raw evidence](PERFORMANCE_RESULTS.md) |
@@ -88,24 +89,23 @@ Independent hosted-scope review is integrated as `a5e4828`, following initial sc
 
 No unresolved critical or high application finding is demonstrated in the tested scope. Authentication, namespace/file handling, upload integrity, denial logging and the local GGUF HTTP origin boundary have actual fault/negative tests; advisory scans are additional evidence. The complete threat model and reliability limits are in [security closure](SECURITY_CLOSURE.md).
 
-The remaining active certification requirements and completed revised benchmark are:
+Certification evidence and remaining platform limits are:
 
-1. **Native ARM64:** obtain actual ARM hardware/native virtual machines and execute Ubuntu/Debian installation, worker numerics, recovery, API/browser, exports/inference and removal. The recorded aarch64 link establishes build compatibility only. Native legacy cgroup v1 operation is also unverified.
+1. **Native ARM64 — hosted matrix PASS:** on source `7b5df37`, `ubuntu-24.04-arm` passed runtime, worker, browser and timestamp jobs; the worker artifact records `aarch64` and 113 passing tests. The installation matrix passed all eight runner/userspace combinations, including ARM64. Native legacy cgroup v1 operation and distribution-specific stock kernels remain unverified.
 2. **Performance scope, user revised — COMPLETE:** the previous requirement was sixteen cores / 32 GiB. On 2026-12-04 the user replaced it with six-core verification. Three normal and three contended runs completed with verified affinity/quota/memory/no-swap, numerical agreement, six clean load-child exits and independent review. The report discloses constrained vCPUs and usable memory; no full-capacity memory or sixteen-core execution is claimed.
-3. **Hosted CI:** run [47330081663](https://github.com/MosetiReagan/local_ai/actions/runs/47330081663) exercised source `76bdd29`. The installation workflow passed; CI failed in x86 browser and both worker jobs. The browser failure was a render race after successful GGUF export. Worker teardown regressions sampled Gloo/TCPStore threads before their asynchronous exit, despite the process-group reference being gone. Focused local fixes and their checks are recorded below and in [engineering tasks](../TASKS.md). A new hosted run for the corrected commit is required; native ARM64 certification also remains open.
+3. **Hosted CI — PASS:** [CI run 47341864867](https://github.com/MosetiReagan/local_ai/actions/runs/47341864867) and [installation matrix 47341864954](https://github.com/MosetiReagan/local_ai/actions/runs/47341864954) both passed all jobs for `7b5df376d41a83fd5b33a51d0ea5984f04a00bb5`. This resolves the earlier failures in [run 47330081663](https://github.com/MosetiReagan/local_ai/actions/runs/47330081663), where the x86 browser download raced artifact rendering and both worker jobs sampled asynchronous Gloo/TCPStore shutdown too early. The focused fixes and checks are recorded below and in [engineering tasks](../TASKS.md).
 
-After integrating the fixes, publish the corrected branch and inspect both
-workflows for the exact pushed revision:
+The corrected branch was published and both workflows were inspected for the
+exact pushed revision:
 
 ```bash
-git push --set-upstream origin remediation/production-hardening-20261203
 gh run list --repo MosetiReagan/local_ai \
-  --branch remediation/production-hardening-20261203 --commit "$(git rev-parse HEAD)"
+  --branch remediation/production-hardening-20261203 --commit 7b5df376d41a83fd5b33a51d0ea5984f04a00bb5
 ```
 
-The branch push triggers CI and the installation matrix. Retain each run/job
-conclusion, native environment transcript and artifact before revising the
-certification verdict; a successful push alone does not close it.
+Both runs passed all jobs and retained native environment transcripts and
+artifacts. This closes the hosted CI gate for this revision; a successful push
+alone would not have been sufficient.
 
 ## Hosted CI blocker follow-up
 
@@ -118,11 +118,12 @@ test polling, not a runtime cleanup change.
 The exact local hosted-dashboard harness passed its workflow and timestamp
 suites on x86-64 (37.21 s and 9.55 s) with no cleanup errors. The focused
 teardown test passed ten consecutive runs, all five distributed tests passed,
-and the full worker suite passed 105 tests with eight expected skips because
-the local host lacks `LOCAL_AI_LLAMA_SERVER`. Ruff, formatting and whitespace
-checks passed; independent review approved both changes. The fixes have not yet
-been re-exercised by hosted CI. Keep certification incomplete until that run
-passes and the separate native ARM64 requirements are satisfied.
+and the full local worker suite passed 105 tests with eight expected skips
+because the host lacks `LOCAL_AI_LLAMA_SERVER`. Ruff, formatting and whitespace
+checks passed; independent review approved both changes. The hosted runs above
+then passed on both architectures, with all 113 worker tests passing on ARM64.
+Certification remains incomplete for the separate platform limits; the
+earlier failed run is not counted as a pass.
 
 Distribution userspaces in x86-64 containers share the host kernel; they do not establish every distribution's stock-kernel behavior. The service remains a single-operator application with workers sharing its UID, trusted local GGUF clients and a trusted private Gloo network. Audit/disk retention is operator-managed. Spool unlinking does not securely erase snapshots or backups. Database and project artifacts require coordinated backup; schema rollback requires the matching PostgreSQL backup. Physical power loss and exhaustive dependency/reachability proofs are not established. The historical intermittent native Gloo abort has no captured failing C++ stack; the deterministic retained-group defect is fixed and actual clean-lifetime/stress/recovery evidence passes, with that historical causal limit retained.
 
@@ -142,4 +143,4 @@ local-ai hardware
 local-ai-manage doctor
 ```
 
-The [deployment guide](../docs/deployment/README.md) gives PostgreSQL provisioning, a private token file, loopback serving, upgrade, database backup/restore and data-preserving uninstall. Source packages intentionally omit audit/remediation evidence; retain this Git branch and its reports alongside the artifact. Completing native ARM64 and hosted CI execution and reviewing their actual results is required before changing the release classification.
+The [deployment guide](../docs/deployment/README.md) gives PostgreSQL provisioning, a private token file, loopback serving, upgrade, database backup/restore and data-preserving uninstall. Source packages intentionally omit audit/remediation evidence; retain this Git branch and its reports alongside the artifact. Hosted CI and the recorded native ARM64 workflows now pass for the cited revision. Keep certification incomplete until the remaining stock-kernel and native cgroup v1 limits are addressed or explicitly scoped out.
