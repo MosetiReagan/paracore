@@ -206,10 +206,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Install PostgreSQL for the real dashboard workflow
+      - name: Install AppArmor and PostgreSQL for the real dashboard workflow
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends postgresql
+          sudo apt-get install -y --no-install-recommends apparmor postgresql
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           version: "0.13.7"
@@ -230,7 +230,20 @@ jobs:
           npm install -g agent-browser@0.34.0
           browser_binary=$(node -e 'process.stdout.write(require(process.argv[1]).chromium.executablePath())' \
             "$RUNNER_TEMP/browser-tools/node_modules/playwright")
-          echo "LOCAL_AI_CHROMIUM=$browser_binary" >> "$GITHUB_ENV"
+          # Ubuntu restricts unprivileged user namespaces. Grant them to the
+          # pinned Chromium executable in a root-owned location so it can sandbox renderers.
+          browser_dir=/opt/local-ai-ci-chromium
+          sudo install -d -m 0755 "$browser_dir"
+          sudo cp -R -- "$(dirname "$browser_binary")/." "$browser_dir"
+          sudo chmod -R a+rX,go-w "$browser_dir"
+          sudo apparmor_parser --replace --verbose <<'APPARMOR'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile local-ai-ci-chromium /opt/local-ai-ci-chromium/chrome flags=(unconfined) {
+            userns,
+          }
+          APPARMOR
+          echo "LOCAL_AI_CHROMIUM=$browser_dir/chrome" >> "$GITHUB_ENV"
       - name: Record native browser runner identity
         run: |
           {
@@ -242,7 +255,10 @@ jobs:
             node --version
             agent-browser --version
             "$LOCAL_AI_CHROMIUM" --version
-            sha256sum Cargo.lock uv.lock dashboard/package-lock.json target/debug/local-ai
+            stat -c '%U:%G %a %n' "$LOCAL_AI_CHROMIUM"
+            sysctl kernel.apparmor_restrict_unprivileged_userns
+            sudo grep -E '^local-ai-ci-chromium \(' /sys/kernel/security/apparmor/profiles
+            sha256sum Cargo.lock uv.lock dashboard/package-lock.json target/debug/local-ai "$LOCAL_AI_CHROMIUM"
             uv run --locked python -c 'import platform,torch; assert torch.version.cuda is None and torch.version.hip is None; print(platform.platform(), torch.__version__, torch.__config__.show())'
           } | tee "$RUNNER_TEMP/browser-environment.log"
       - name: Verify the real dashboard and native database timestamps
