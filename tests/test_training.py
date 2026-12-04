@@ -2,6 +2,7 @@ import itertools
 
 import pytest
 import torch
+from local_ai_worker import training
 from local_ai_worker.batches import open_dataset
 from local_ai_worker.data import prepare
 from local_ai_worker.model import create_model, load_model
@@ -48,6 +49,26 @@ def initial_model(workspace, prepared):
         },
         lambda _: None,
     )["model"]
+
+
+def test_average_rss_does_not_round_above_peak(monkeypatch):
+    peak = 499_998_720
+    seconds = 0.7
+    byte_seconds = peak * seconds
+    assert byte_seconds / seconds > peak
+    monkeypatch.setattr(training, "peak_rss_bytes", lambda: peak)
+
+    result = training._metrics(
+        training.TrainingState(
+            seconds=seconds,
+            rss_byte_seconds=byte_seconds,
+            peak_rss_bytes=peak,
+        ),
+        steps=1,
+    )
+
+    assert result["peak_rss_bytes"] == peak
+    assert result["average_rss_bytes"] == peak
 
 
 def test_cpu_training_changes_parameters_and_emits_real_loss(tmp_path):

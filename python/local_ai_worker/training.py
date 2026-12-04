@@ -210,13 +210,17 @@ def _update(
 
 
 def _metrics(state: TrainingState, steps: int) -> dict:
+    peak_rss = max(state.peak_rss_bytes, peak_rss_bytes())
+    average_rss = state.rss_byte_seconds / max(state.seconds, 1e-9)
+    # A weighted average cannot exceed its peak; float accumulation can exceed that bound slightly.
+    average_rss = min(average_rss, float(peak_rss))
     return {
         **asdict(state),
         "steps": steps,
         "tokens_per_second": state.tokens / max(state.seconds, 1e-9),
         "steps_per_second": state.step / max(state.seconds, 1e-9),
-        "peak_rss_bytes": max(state.peak_rss_bytes, peak_rss_bytes()),
-        "average_rss_bytes": state.rss_byte_seconds / max(state.seconds, 1e-9),
+        "peak_rss_bytes": peak_rss,
+        "average_rss_bytes": average_rss,
     }
 
 
