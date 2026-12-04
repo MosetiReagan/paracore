@@ -1,0 +1,8 @@
+{
+  "suite": "workflows",
+  "status": "PASS",
+  "cleanup_errors": [],
+  "corpus_sha256": "3a62aca614c23b1af481ebb2ec733346019c4346fada5c61fe123baeb40877f0",
+  "exit_code": 0,
+  "elapsed_seconds": 38.33037219988182
+}

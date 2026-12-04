@@ -1,0 +1,1052 @@
+$ agent-browser --headed open http://127.0.0.1:39071
+$ agent-browser set viewport 1440 1000
+PASS Connect to Local AI True
+PASS The server rejected this access token. True
+PASS authenticated project view True
+PASS project selected True
+PASS navigate Hardware True
+PASS live hardware True
+PASS navigate Settings True
+PASS postgresql True
+PASS navigate Datasets True
+$ agent-browser upload input[type=file] /tmp/la-hosted-ui-rp8yyq9t/corpus.txt
+PASS Source uploaded. True
+PASS sources/corpus.txt True
+CORPUS SHA256 3a62aca614c23b1af481ebb2ec733346019c4346fada5c61fe123baeb40877f0
+PASS Source uploaded. True
+PASS same-selection upload retry
+PASS Select at least one uploaded source. True
+PASS prepare dataset True
+PASS prepare dataset history matches details True
+RECORDED JOB Prepare dataset
+Succeeded
+Job ID
+da3ef51e-efb3-4ae7-874e-0d073aa31105
+Started
+Dec 4, 2026, 9:27 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:27 AM
+Latest progress
+content tokens
+1,109
+discarded tokens
+0
+documents
+13
+phase
+pack
+rows
+71
+split
+validation
+target tokens
+1,134
+truncated documents
+0
+unknown tokens
+0
+Result
+{
+  "dataset": "datasets/browser",
+  "manifest": {
+    "block_size": 16,
+    "bos_token_id": 1,
+    "counts": {
+      "duplicates": 0,
+      "filtered": 0,
+      "retained": 128,
+      "seen": 128
+    },
+    "eos_token_id": 2,
+    "files": {
+      "provenance.parquet": {
+        "bytes": 12528,
+        "sha256": "4ae2d1be9f915d3cd1a9d4e702c6df6a7ac1b8ff025413b6ae4d167a45c6842d"
+      },
+      "tokenizer.json": {
+        "bytes": 9216,
+        "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+      },
+      "train.parquet": {
+        "bytes": 2790,
+        "sha256": "24ecb97aea47dfc1ef7776ef719643043556ea64907d5dbd3ce0e32b4940bded"
+      },
+      "validation.parquet": {
+        "bytes": 956,
+        "sha256": "e94818c11761d38255af71d2801bed8da8878aa01fdaa43d8f6e473cdd3b51b6"
+      }
+    },
+    "id": "86a353714dc65efade8133b659f8122d9506f70e8c2a8b622f3d8df54d1b9367",
+    "min_chars": 10,
+    "pad_token_id": 0,
+    "preprocessing": {
+      "cleaning": "utf8-nfc-newlines-remove-nul-strip-v1",
+      "deduplication": "first-cleaned-sha256-v1",
+      "max_spool_bytes": 4294967296,
+      "packing": "bos-eos-stride-block-size-v1",
+      "pyarrow_version": "24.0.0",
+      "split": "seed-sha256-ranked-v1",
+      "spool_retention_seconds": 0,
+      "tokenizers_version": "0.23.3",
+      "truncation": "reject",
+      "version": 1
+    },
+    "requested_vocab_size": 320,
+    "seed": 17,
+    "source_tokenizer": null,
+    "sources": [
+      {
+        "bytes": 23058,
+        "path": "sources/corpus.txt",
+        "records": 128,
+        "sha256": "3a62aca614c23b1af481ebb2ec733346019c4346fada5c61fe123baeb40877f0"
+      }
+    ],
+    "splits": {
+      "train": {
+        "documents": 115,
+        "rows": 627,
+        "target_tokens": 10018
+      },
+      "validation": {
+        "documents": 13,
+        "rows": 71,
+        "target_tokens": 1134
+      }
+    },
+    "text_column": "text",
+    "tokenization": {
+      "train": {
+        "content_tokens": 9789,
+        "discarded_tokens": 0,
+        "truncated_documents": 0,
+        "unknown_tokens": 0
+      },
+      "validation": {
+        "content_tokens": 1109,
+        "discarded_tokens": 0,
+        "truncated_documents": 0,
+        "unknown_tokens": 0
+      }
+    },
+    "tokenizer_identity": {
+      "configuration_sha256": "3de95ad766f824118da9121aa00fc5b212c48e11d1422c9df00bbd418ef1d896",
+      "encoding": {
+        "add_special_tokens": false,
+        "encode_special_tokens": true,
+        "padding": null,
+        "truncation": null
+      },
+      "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448",
+      "special_tokens": {
+        "bos_token_id": 1,
+        "eos_token_id": 2,
+        "pad_token_id": 0,
+        "unk_token_id": 3
+      },
+      "vocab_size": 320,
+      "vocabulary_sha256": "e059c3a43806f01ea6b6b4c92fd36263ad7aea2c44397cf75b7f7f940946a592"
+    },
+    "unk_token_id": 3,
+    "validation_fraction": 0.1,
+    "version": 1,
+    "vocab_size": 320
+  }
+}
+Recent job events
+Submitted configuration
+PASS navigate Datasets True
+PASS datasets/browser True
+PASS verify dataset True
+PASS verify dataset history matches details True
+RECORDED JOB Verify dataset
+Succeeded
+Job ID
+d3042066-9edc-41a1-bac1-c8ca6ad69b1d
+Started
+Dec 4, 2026, 9:27 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:27 AM
+Latest progress
+documents
+13
+phase
+verify
+rows
+71
+split
+validation
+target tokens
+1,134
+Result
+{
+  "dataset": "datasets/browser",
+  "manifest": {
+    "block_size": 16,
+    "bos_token_id": 1,
+    "counts": {
+      "duplicates": 0,
+      "filtered": 0,
+      "retained": 128,
+      "seen": 128
+    },
+    "eos_token_id": 2,
+    "files": {
+      "provenance.parquet": {
+        "bytes": 12528,
+        "sha256": "4ae2d1be9f915d3cd1a9d4e702c6df6a7ac1b8ff025413b6ae4d167a45c6842d"
+      },
+      "tokenizer.json": {
+        "bytes": 9216,
+        "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+      },
+      "train.parquet": {
+        "bytes": 2790,
+        "sha256": "24ecb97aea47dfc1ef7776ef719643043556ea64907d5dbd3ce0e32b4940bded"
+      },
+      "validation.parquet": {
+        "bytes": 956,
+        "sha256": "e94818c11761d38255af71d2801bed8da8878aa01fdaa43d8f6e473cdd3b51b6"
+      }
+    },
+    "id": "86a353714dc65efade8133b659f8122d9506f70e8c2a8b622f3d8df54d1b9367",
+    "min_chars": 10,
+    "pad_token_id": 0,
+    "preprocessing": {
+      "cleaning": "utf8-nfc-newlines-remove-nul-strip-v1",
+      "deduplication": "first-cleaned-sha256-v1",
+      "max_spool_bytes": 4294967296,
+      "packing": "bos-eos-stride-block-size-v1",
+      "pyarrow_version": "24.0.0",
+      "split": "seed-sha256-ranked-v1",
+      "spool_retention_seconds": 0,
+      "tokenizers_version": "0.23.3",
+      "truncation": "reject",
+      "version": 1
+    },
+    "requested_vocab_size": 320,
+    "seed": 17,
+    "source_tokenizer": null,
+    "sources": [
+      {
+        "bytes": 23058,
+        "path": "sources/corpus.txt",
+        "records": 128,
+        "sha256": "3a62aca614c23b1af481ebb2ec733346019c4346fada5c61fe123baeb40877f0"
+      }
+    ],
+    "splits": {
+      "train": {
+        "documents": 115,
+        "rows": 627,
+        "target_tokens": 10018
+      },
+      "validation": {
+        "documents": 13,
+        "rows": 71,
+        "target_tokens": 1134
+      }
+    },
+    "text_column": "text",
+    "tokenization": {
+      "train": {
+        "content_tokens": 9789,
+        "discarded_tokens": 0,
+        "truncated_documents": 0,
+        "unknown_tokens": 0
+      },
+      "validation": {
+        "content_tokens": 1109,
+        "discarded_tokens": 0,
+        "truncated_documents": 0,
+        "unknown_tokens": 0
+      }
+    },
+    "tokenizer_identity": {
+      "configuration_sha256": "3de95ad766f824118da9121aa00fc5b212c48e11d1422c9df00bbd418ef1d896",
+      "encoding": {
+        "add_special_tokens": false,
+        "encode_special_tokens": true,
+        "padding": null,
+        "truncation": null
+      },
+      "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448",
+      "special_tokens": {
+        "bos_token_id": 1,
+        "eos_token_id": 2,
+        "pad_token_id": 0,
+        "unk_token_id": 3
+      },
+      "vocab_size": 320,
+      "vocabulary_sha256": "e059c3a43806f01ea6b6b4c92fd36263ad7aea2c44397cf75b7f7f940946a592"
+    },
+    "unk_token_id": 3,
+    "validation_fraction": 0.1,
+    "version": 1,
+    "vocab_size": 320
+  }
+}
+Recent job events
+Submitted configuration
+PASS navigate Models True
+PASS model factory True
+PASS model factory history matches details True
+RECORDED JOB Create model
+Succeeded
+Job ID
+5f7b1e6e-625e-4c67-aacf-1b50a8685d3b
+Started
+Dec 4, 2026, 9:27 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:27 AM
+Result
+{
+  "config": {
+    "block_size": 16,
+    "d_ff": 48,
+    "d_model": 24,
+    "dropout": 0,
+    "n_heads": 4,
+    "n_layers": 1,
+    "vocab_size": 320
+  },
+  "model": "models/browser",
+  "parameters": 20664
+}
+Submitted configuration
+PASS navigate Training True
+PASS fine-tuning model input True
+PASS live training chart after checkpoint True
+PASS training canceled True
+PASS training canceled history matches details True
+RECORDED JOB Train model
+Canceled
+Job ID
+3b35a0d5-9dea-441e-b7fe-6de0e0234a4c
+Started
+Dec 4, 2026, 9:28 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:28 AM
+Resume from checkpoint
+
+Cancellation requested.
+
+Training loss
+Chart metric
+Loss
+Throughput
+
+Latest recorded point · step 297 · 1.685
+
+Latest progress
+average rss bytes
+380,734,127.778
+cpu seconds
+0.559
+examples
+594
+loss
+1.685
+peak rss bytes
+380,841,984
+rss byte seconds
+206,522,677.898
+seconds
+0.542
+step
+297
+steps
+1,000
+steps per second
+547.533
+tokens
+9,504
+tokens per second
+17,521.064
+Recent job events
+Submitted configuration
+PASS checkpoint recovery available True
+PASS training recovered True
+PASS training recovered history matches details True
+RECORDED JOB Train model
+Succeeded
+Job ID
+3b35a0d5-9dea-441e-b7fe-6de0e0234a4c
+Started
+Dec 4, 2026, 9:28 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:28 AM
+
+Run queued for recovery.
+
+Training loss
+Chart metric
+Loss
+Throughput
+
+Latest recorded point · step 1000 · 0.376
+
+Latest progress
+average rss bytes
+381,023,124.832
+checkpoint
+runs/browser/checkpoints/step-00001000
+checkpoint seconds
+0.003
+cpu seconds
+1.966
+examples
+1,997
+loss
+0.376
+peak rss bytes
+381,292,544
+rss byte seconds
+725,506,456.481
+seconds
+1.904
+step
+1,000
+steps
+1,000
+steps per second
+525.182
+tokens
+31,910
+tokens per second
+16,758.566
+Result
+{
+  "average_rss_bytes": 381023124.8323501,
+  "checkpoint": "runs/browser/checkpoints/step-00001000",
+  "cpu_seconds": 1.966340936999996,
+  "examples": 1997,
+  "loss": 0.3757427632808686,
+  "model": "runs/browser/model",
+  "peak_rss_bytes": 381292544,
+  "rss_byte_seconds": 725506456.4807549,
+  "seconds": 1.9041008516214788,
+  "step": 1000,
+  "steps": 1000,
+  "steps_per_second": 525.1822660277832,
+  "tokens": 31910,
+  "tokens_per_second": 16758.56610894656,
+  "trainable_parameters": 20664
+}
+Recent job events
+Submitted configuration
+$ agent-browser screenshot /home/boxd/.cache/local-ai-hosted-validation-20261204-headless/workflows/recovered-training.png
+PASS navigate Checkpoints True
+PASS step-00001000 True
+PASS navigate Evaluation True
+PASS ordinary evaluation True
+PASS ordinary evaluation history matches details True
+RECORDED JOB Evaluate model
+Succeeded
+Job ID
+be9d4423-022a-445c-90df-0ec87995d145
+Started
+Dec 4, 2026, 9:28 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:28 AM
+Latest progress
+batches
+1
+evaluation role
+candidate
+loss
+0.531
+tokens
+32
+Result
+{
+  "batches": 3,
+  "elapsed_seconds": 0.003395827952772379,
+  "loss": 0.5022474328676859,
+  "peak_rss_bytes": 295731200,
+  "perplexity": 1.6524308280026554,
+  "provenance": {
+    "configuration": {
+      "batch_size": 2,
+      "block_size": 16,
+      "dtype": "float32",
+      "max_batches": 3,
+      "metric": "token-weighted-causal-cross-entropy-v1",
+      "pad_token_id": 0,
+      "split": "validation"
+    },
+    "configuration_id": "96d0d312da9881b847b3114d3f44e6d04eac523b387506e8a3d7fbbd4426a8d0",
+    "dataset": {
+      "files": {
+        "provenance.parquet": {
+          "bytes": 12528,
+          "sha256": "4ae2d1be9f915d3cd1a9d4e702c6df6a7ac1b8ff025413b6ae4d167a45c6842d"
+        },
+        "tokenizer.json": {
+          "bytes": 9216,
+          "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+        },
+        "train.parquet": {
+          "bytes": 2790,
+          "sha256": "24ecb97aea47dfc1ef7776ef719643043556ea64907d5dbd3ce0e32b4940bded"
+        },
+        "validation.parquet": {
+          "bytes": 956,
+          "sha256": "e94818c11761d38255af71d2801bed8da8878aa01fdaa43d8f6e473cdd3b51b6"
+        }
+      },
+      "id": "86a353714dc65efade8133b659f8122d9506f70e8c2a8b622f3d8df54d1b9367",
+      "manifest_sha256": "0f5bb6a3177a9b9d0b2af5e1c0167b91407e33ca09cf7c025e78d47f9e161df6",
+      "path": "datasets/browser"
+    },
+    "environment": {
+      "interop_threads": 1,
+      "machine": "x86_64",
+      "python_version": "3.12.3",
+      "threads": 1,
+      "torch_version": "2.15.0+cpu"
+    },
+    "model": {
+      "config": {
+        "block_size": 16,
+        "d_ff": 48,
+        "d_model": 24,
+        "dropout": 0,
+        "n_heads": 4,
+        "n_layers": 1,
+        "vocab_size": 320
+      },
+      "files": {
+        "config.json": "97125ffcfa1fbcfe8440b9078531c42115d348f2df26248967ab21a4eb449a19",
+        "model.safetensors": "6cd422cd1a44d5cf762333d7e08bdbfc7ab418402de5a91dab0d8c757fbebcfa",
+        "tokenizer.json": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+      },
+      "format": "safetensors",
+      "id": "73ee180877895c65e9ca9cd49528af2d0288862f81c72cb85e974474ef0f9ab9",
+      "path": "runs/browser/model"
+    },
+    "tokenizer_sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448",
+    "version": 1
+  },
+  "tokens": 96,
+  "tokens_per_second": 28269.983442955316
+}
+Recent job events
+Submitted configuration
+PASS navigate Evaluation True
+PASS comparison execution passed True
+PASS comparison execution passed history matches details True
+RECORDED JOB Evaluate model
+Succeeded
+Job ID
+30c2371b-8b4b-4933-934e-12e6cc832b06
+Started
+Dec 4, 2026, 9:28 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:28 AM
+
+Regression check passed.
+
+Both models were evaluated on the same validation data and configuration.
+
+Baseline model
+runs/browser/model
+Loss change
+0
+Maximum allowed loss increase
+0
+Metric	Baseline	Candidate
+Validation loss	0.5022474329	0.5022474329
+Perplexity	1.652430828	1.652430828
+Evaluated tokens	96	96
+Evaluated batches	3	3
+Evaluation provenance
+Latest progress
+batches
+1
+evaluation role
+baseline
+loss
+0.531
+tokens
+32
+Result
+{
+  "batches": 3,
+  "comparison": {
+    "baseline": {
+      "batches": 3,
+      "elapsed_seconds": 0.0015778630040585997,
+      "loss": 0.5022474328676859,
+      "peak_rss_bytes": 295768064,
+      "perplexity": 1.6524308280026554,
+      "provenance": {
+        "configuration": {
+          "batch_size": 2,
+          "block_size": 16,
+          "dtype": "float32",
+          "max_batches": 3,
+          "metric": "token-weighted-causal-cross-entropy-v1",
+          "pad_token_id": 0,
+          "split": "validation"
+        },
+        "configuration_id": "96d0d312da9881b847b3114d3f44e6d04eac523b387506e8a3d7fbbd4426a8d0",
+        "dataset": {
+          "files": {
+            "provenance.parquet": {
+              "bytes": 12528,
+              "sha256": "4ae2d1be9f915d3cd1a9d4e702c6df6a7ac1b8ff025413b6ae4d167a45c6842d"
+            },
+            "tokenizer.json": {
+              "bytes": 9216,
+              "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+            },
+            "train.parquet": {
+              "bytes": 2790,
+              "sha256": "24ecb97aea47dfc1ef7776ef719643043556ea64907d5dbd3ce0e32b4940bded"
+            },
+            "validation.parquet": {
+              "bytes": 956,
+              "sha256": "e94818c11761d38255af71d2801bed8da8878aa01fdaa43d8f6e473cdd3b51b6"
+            }
+          },
+          "id": "86a353714dc65efade8133b659f8122d9506f70e8c2a8b622f3d8df54d1b9367",
+          "manifest_sha256": "0f5bb6a3177a9b9d0b2af5e1c0167b91407e33ca09cf7c025e78d47f9e161df6",
+          "path": "datasets/browser"
+        },
+        "environment": {
+          "interop_threads": 1,
+          "machine": "x86_64",
+          "python_version": "3.12.3",
+          "threads": 1,
+          "torch_version": "2.15.0+cpu"
+        },
+        "model": {
+          "config": {
+            "block_size": 16,
+            "d_ff": 48,
+            "d_model": 24,
+            "dropout": 0,
+            "n_heads": 4,
+            "n_layers": 1,
+            "vocab_size": 320
+          },
+          "files": {
+            "config.json": "97125ffcfa1fbcfe8440b9078531c42115d348f2df26248967ab21a4eb449a19",
+            "model.safetensors": "6cd422cd1a44d5cf762333d7e08bdbfc7ab418402de5a91dab0d8c757fbebcfa",
+            "tokenizer.json": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+          },
+          "format": "safetensors",
+          "id": "73ee180877895c65e9ca9cd49528af2d0288862f81c72cb85e974474ef0f9ab9",
+          "path": "runs/browser/model"
+        },
+        "tokenizer_sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448",
+        "version": 1
+      },
+      "tokens": 96,
+      "tokens_per_second": 60841.783952768754
+    },
+    "loss_delta": 0,
+    "max_loss_increase": 0,
+    "passed": true
+  },
+  "elapsed_seconds": 0.003983753267675638,
+  "loss": 0.5022474328676859,
+  "peak_rss_bytes": 295768064,
+  "perplexity": 1.6524308280026554,
+  "provenance": {
+    "configuration": {
+      "batch_size": 2,
+      "block_size": 16,
+      "dtype": "float32",
+      "max_batches": 3,
+      "metric": "token-weighted-causal-cross-entropy-v1",
+      "pad_token_id": 0,
+      "split": "validation"
+    },
+    "configuration_id": "96d0d312da9881b847b3114d3f44e6d04eac523b387506e8a3d7fbbd4426a8d0",
+    "dataset": {
+      "files": {
+        "provenance.parquet": {
+          "bytes": 12528,
+          "sha256": "4ae2d1be9f915d3cd1a9d4e702c6df6a7ac1b8ff025413b6ae4d167a45c6842d"
+        },
+        "tokenizer.json": {
+          "bytes": 9216,
+          "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+        },
+        "train.parquet": {
+          "bytes": 2790,
+          "sha256": "24ecb97aea47dfc1ef7776ef719643043556ea64907d5dbd3ce0e32b4940bded"
+        },
+        "validation.parquet": {
+          "bytes": 956,
+          "sha256": "e94818c11761d38255af71d2801bed8da8878aa01fdaa43d8f6e473cdd3b51b6"
+        }
+      },
+      "id": "86a353714dc65efade8133b659f8122d9506f70e8c2a8b622f3d8df54d1b9367",
+      "manifest_sha256": "0f5bb6a3177a9b9d0b2af5e1c0167b91407e33ca09cf7c025e78d47f9e161df6",
+      "path": "datasets/browser"
+    },
+    "environment": {
+      "interop_threads": 1,
+      "machine": "x86_64",
+      "python_version": "3.12.3",
+      "threads": 1,
+      "torch_version": "2.15.0+cpu"
+    },
+    "model": {
+      "config": {
+        "block_size": 16,
+        "d_ff": 48,
+        "d_model": 24,
+        "dropout": 0,
+        "n_heads": 4,
+        "n_layers": 1,
+        "vocab_size": 320
+      },
+      "files": {
+        "config.json": "97125ffcfa1fbcfe8440b9078531c42115d348f2df26248967ab21a4eb449a19",
+        "model.safetensors": "6cd422cd1a44d5cf762333d7e08bdbfc7ab418402de5a91dab0d8c757fbebcfa",
+        "tokenizer.json": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+      },
+      "format": "safetensors",
+      "id": "73ee180877895c65e9ca9cd49528af2d0288862f81c72cb85e974474ef0f9ab9",
+      "path": "runs/browser/model"
+    },
+    "tokenizer_sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448",
+    "version": 1
+  },
+  "tokens": 96,
+  "tokens_per_second": 24097.8779431318
+}
+Recent job events
+Submitted configuration
+PASS Regression check passed. True
+PASS comparison provenance True
+PASS navigate Evaluation True
+PASS comparison execution failed True
+PASS comparison execution failed history matches details True
+RECORDED JOB Evaluate model
+Succeeded
+Job ID
+7c0e6ac4-cf6b-4608-8fb8-c80144be338f
+Started
+Dec 4, 2026, 9:28 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:28 AM
+
+Regression check failed.
+
+Both models were evaluated on the same validation data and configuration.
+
+Baseline model
+runs/browser/model
+Loss change
+5.271391292
+Maximum allowed loss increase
+0
+Metric	Baseline	Candidate
+Validation loss	0.5022474329	5.773638725
+Perplexity	1.652430828	321.706206
+Evaluated tokens	96	96
+Evaluated batches	3	3
+Evaluation provenance
+Latest progress
+batches
+1
+evaluation role
+baseline
+loss
+0.531
+tokens
+32
+Result
+{
+  "batches": 3,
+  "comparison": {
+    "baseline": {
+      "batches": 3,
+      "elapsed_seconds": 0.0013834410347044468,
+      "loss": 0.5022474328676859,
+      "peak_rss_bytes": 295702528,
+      "perplexity": 1.6524308280026554,
+      "provenance": {
+        "configuration": {
+          "batch_size": 2,
+          "block_size": 16,
+          "dtype": "float32",
+          "max_batches": 3,
+          "metric": "token-weighted-causal-cross-entropy-v1",
+          "pad_token_id": 0,
+          "split": "validation"
+        },
+        "configuration_id": "96d0d312da9881b847b3114d3f44e6d04eac523b387506e8a3d7fbbd4426a8d0",
+        "dataset": {
+          "files": {
+            "provenance.parquet": {
+              "bytes": 12528,
+              "sha256": "4ae2d1be9f915d3cd1a9d4e702c6df6a7ac1b8ff025413b6ae4d167a45c6842d"
+            },
+            "tokenizer.json": {
+              "bytes": 9216,
+              "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+            },
+            "train.parquet": {
+              "bytes": 2790,
+              "sha256": "24ecb97aea47dfc1ef7776ef719643043556ea64907d5dbd3ce0e32b4940bded"
+            },
+            "validation.parquet": {
+              "bytes": 956,
+              "sha256": "e94818c11761d38255af71d2801bed8da8878aa01fdaa43d8f6e473cdd3b51b6"
+            }
+          },
+          "id": "86a353714dc65efade8133b659f8122d9506f70e8c2a8b622f3d8df54d1b9367",
+          "manifest_sha256": "0f5bb6a3177a9b9d0b2af5e1c0167b91407e33ca09cf7c025e78d47f9e161df6",
+          "path": "datasets/browser"
+        },
+        "environment": {
+          "interop_threads": 1,
+          "machine": "x86_64",
+          "python_version": "3.12.3",
+          "threads": 1,
+          "torch_version": "2.15.0+cpu"
+        },
+        "model": {
+          "config": {
+            "block_size": 16,
+            "d_ff": 48,
+            "d_model": 24,
+            "dropout": 0,
+            "n_heads": 4,
+            "n_layers": 1,
+            "vocab_size": 320
+          },
+          "files": {
+            "config.json": "97125ffcfa1fbcfe8440b9078531c42115d348f2df26248967ab21a4eb449a19",
+            "model.safetensors": "6cd422cd1a44d5cf762333d7e08bdbfc7ab418402de5a91dab0d8c757fbebcfa",
+            "tokenizer.json": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+          },
+          "format": "safetensors",
+          "id": "73ee180877895c65e9ca9cd49528af2d0288862f81c72cb85e974474ef0f9ab9",
+          "path": "runs/browser/model"
+        },
+        "tokenizer_sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448",
+        "version": 1
+      },
+      "tokens": 96,
+      "tokens_per_second": 69392.18773462874
+    },
+    "loss_delta": 5.2713912924130755,
+    "max_loss_increase": 0,
+    "passed": false
+  },
+  "elapsed_seconds": 0.0038440111093223095,
+  "loss": 5.773638725280762,
+  "peak_rss_bytes": 295702528,
+  "perplexity": 321.70620598607053,
+  "provenance": {
+    "configuration": {
+      "batch_size": 2,
+      "block_size": 16,
+      "dtype": "float32",
+      "max_batches": 3,
+      "metric": "token-weighted-causal-cross-entropy-v1",
+      "pad_token_id": 0,
+      "split": "validation"
+    },
+    "configuration_id": "96d0d312da9881b847b3114d3f44e6d04eac523b387506e8a3d7fbbd4426a8d0",
+    "dataset": {
+      "files": {
+        "provenance.parquet": {
+          "bytes": 12528,
+          "sha256": "4ae2d1be9f915d3cd1a9d4e702c6df6a7ac1b8ff025413b6ae4d167a45c6842d"
+        },
+        "tokenizer.json": {
+          "bytes": 9216,
+          "sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448"
+        },
+        "train.parquet": {
+          "bytes": 2790,
+          "sha256": "24ecb97aea47dfc1ef7776ef719643043556ea64907d5dbd3ce0e32b4940bded"
+        },
+        "validation.parquet": {
+          "bytes": 956,
+          "sha256": "e94818c11761d38255af71d2801bed8da8878aa01fdaa43d8f6e473cdd3b51b6"
+        }
+      },
+      "id": "86a353714dc65efade8133b659f8122d9506f70e8c2a8b622f3d8df54d1b9367",
+      "manifest_sha256": "0f5bb6a3177a9b9d0b2af5e1c0167b91407e33ca09cf7c025e78d47f9e161df6",
+      "path": "datasets/browser"
+    },
+    "environment": {
+      "interop_threads": 1,
+      "machine": "x86_64",
+      "python_version": "3.12.3",
+      "threads": 1,
+      "torch_version": "2.15.0+cpu"
+    },
+    "model": {
+      "config": {
+        "block_size": 16,
+        "d_ff": 48,
+        "d_model": 24,
+        "dropout": 0,
+        "n_heads": 4,
+        "n_layers": 1,
+        "vocab_size": 320
+      },
+      "files": {
+        "config.json": "97125ffcfa1fbcfe8440b9078531c42115d348f2df26248967ab21a4eb449a19",
+        "model.safetensors": "dd53641a80ef1dfe3989c436bcd1535bf2ecca04b3f6e79116280597bc32dbf1"
+      },
+      "format": "safetensors",
+      "id": "2f1ef822a6f7984f9768426b167cae8529cf80b84bc92bf8ddab3466f7791acc",
+      "path": "models/browser"
+    },
+    "tokenizer_sha256": "45816020bd5c653e2e413e1e4648dd50e3dc2f9bbe578573a0f6f7a452c2d448",
+    "version": 1
+  },
+  "tokens": 96,
+  "tokens_per_second": 24973.91325617802
+}
+Recent job events
+Submitted configuration
+PASS Regression check failed. True
+PASS comparison provenance True
+$ agent-browser screenshot /home/boxd/.cache/local-ai-hosted-validation-20261204-headless/workflows/regression-failed.png
+PASS navigate Export & deploy True
+PASS export safetensors True
+PASS export safetensors history matches details True
+RECORDED JOB Export model
+Succeeded
+Job ID
+1cf6ffed-37df-4eee-a435-f88f6447d193
+Started
+Dec 4, 2026, 9:28 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:28 AM
+Result
+{
+  "artifact": "exports/safetensors",
+  "bytes": 93669,
+  "format": "safetensors"
+}
+Submitted configuration
+PASS navigate Export & deploy True
+PASS export int8 True
+PASS export int8 history matches details True
+RECORDED JOB Export model
+Succeeded
+Job ID
+d4fad3c2-396f-42f7-b9c4-53a5be3d8c49
+Started
+Dec 4, 2026, 9:28 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:28 AM
+Result
+{
+  "artifact": "exports/int8",
+  "bytes": 36530,
+  "format": "int8"
+}
+Submitted configuration
+PASS navigate Export & deploy True
+PASS export gguf True
+PASS export gguf history matches details True
+RECORDED JOB Export model
+Succeeded
+Job ID
+fea8ae56-c49d-41b7-b185-5693346046eb
+Started
+Dec 4, 2026, 9:28 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:28 AM
+Result
+{
+  "artifact": "exports/gguf",
+  "bytes": 90188,
+  "cpu_runtime": {
+    "flash_attention": "off",
+    "head_dimension": 6,
+    "llama_cpp_revision": "f727eab9afb29fbf6a8a0f1aed30c369a1949bbc",
+    "q_row_stride_bytes": 24,
+    "reason": "FP32 Q row stride is not aligned to 16 bytes; use unfused attention"
+  },
+  "file": "exports/gguf/model.gguf",
+  "format": "gguf",
+  "runtime_manifest": "exports/gguf/model.runtime.json"
+}
+Submitted configuration
+PASS navigate Export & deploy True
+PASS deployment registered True
+PASS deployment disabled True
+PASS deployment enabled True
+PASS deployed inference True
+PASS deployed inference history matches details True
+RECORDED JOB Generate text
+Succeeded
+Job ID
+88b3729d-862c-4163-9821-32f12e9a6cf1
+Started
+Dec 4, 2026, 9:28 AM
+CPU threads
+1
+Last update
+Dec 4, 2026, 9:28 AM
+Result
+{
+  "elapsed_seconds": 0.0024140002205967903,
+  "peak_rss_bytes": 282316800,
+  "stop_reason": "limit",
+  "text": " learns from from",
+  "token_ids": [
+    284,
+    86,
+    265,
+    312,
+    265,
+    312
+  ],
+  "tokens": 6,
+  "tokens_per_second": 2485.5010156199064
+}
+Submitted configuration
+PASS navigate Export & deploy True
+$ agent-browser download [aria-label="Download exports/gguf/model.gguf"] /home/boxd/.cache/local-ai-hosted-validation-20261204-headless/workflows/browser-export.gguf
+$ agent-browser download [aria-label="Download exports/gguf/model.runtime.json"] /home/boxd/.cache/local-ai-hosted-validation-20261204-headless/workflows/browser-runtime.json
+PASS downloaded runtime integrity and original model dimensions {'flash_attention': 'off', 'head_dimension': 6, 'llama_cpp_revision': 'f727eab9afb29fbf6a8a0f1aed30c369a1949bbc', 'q_row_stride_bytes': 24, 'reason': 'FP32 Q row stride is not aligned to 16 bytes; use unfused attention'}
+PASS actual browser download 89792 dc3a23fe86dccf1ee9d94c15f20821d96994e77837518267359520c89e0bea64
+$ agent-browser screenshot /home/boxd/.cache/local-ai-hosted-validation-20261204-headless/workflows/deployment.png
+$ agent-browser set viewport 390 844
+PASS navigate Hardware True
+PASS mobile layout {'viewport': 390, 'width': 375}
+$ agent-browser screenshot /home/boxd/.cache/local-ai-hosted-validation-20261204-headless/workflows/mobile.png
+$ agent-browser errors
+BROWSER ERRORS {'errors': [], 'lifecycle': {'effectiveLaunch': {'browserLaunched': True, 'engine': 'chrome', 'launchHash': 7046552934655360360}, 'launched': False, 'relaunchedBrowser': False, 'restartedBackground': False, 'restoreStatus': 'not_configured', 'reused': True, 'saveStatus': 'not_attempted'}}
+$ agent-browser console
+BROWSER CONSOLE {'lifecycle': {'effectiveLaunch': {'browserLaunched': True, 'engine': 'chrome', 'launchHash': 7046552934655360360}, 'launched': False, 'relaunchedBrowser': False, 'restartedBackground': False, 'restoreStatus': 'not_configured', 'reused': True, 'saveStatus': 'not_attempted'}, 'messages': []}
+PASS scope full remediation
+$ agent-browser close

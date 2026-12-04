@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "actual_numerical_progress": 27,
+  "expected_assertion_exit": 23,
+  "root_removed": true,
+  "remaining_fixture_processes": [],
+  "workers_reaped": [
+    383820
+  ],
+  "no_weights_token_or_profile_in_evidence": true,
+  "cleanup_errors": [],
+  "runner_sha256": "fadd9ff834028b2e43c4db776afc9847b81502a0551cac81d4778119dbb47e71",
+  "binary_sha256": "dc49e3e97fdb3c86b26111e360491f13b5fc7dac595abc6f49f08c6d162acfc1"
+}

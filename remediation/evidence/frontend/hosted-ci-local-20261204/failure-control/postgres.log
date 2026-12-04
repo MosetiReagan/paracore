@@ -1,0 +1,7 @@
+2026-12-04 09:33:31.588 UTC [383687] LOG:  starting PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+2026-12-04 09:33:31.588 UTC [383687] LOG:  listening on Unix socket "/tmp/la-hosted-ui-sfsrqt24/.s.PGSQL.50185"
+2026-12-04 09:33:31.590 UTC [383690] LOG:  database system was shut down at 2026-12-04 09:33:31 UTC
+2026-12-04 09:33:31.596 UTC [383687] LOG:  database system is ready to accept connections
+2026-12-04 09:33:36.945 UTC [383704] WARNING:  there is no transaction in progress
+2026-12-04 09:33:37.159 UTC [383687] LOG:  received immediate shutdown request
+2026-12-04 09:33:37.166 UTC [383687] LOG:  database system is shut down

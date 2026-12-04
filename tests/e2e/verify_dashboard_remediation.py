@@ -8,6 +8,7 @@ fresh workspace/database for every run. See --help for the required inputs.
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -16,12 +17,18 @@ from pathlib import Path
 class Browser:
     def __init__(self, session: str) -> None:
         self.base = ["agent-browser", "--session", session, "--json"]
+        if endpoint := os.environ.get("LOCAL_AI_BROWSER_CDP"):
+            # Hosted runners can attach the unchanged assertions to an owned
+            # headless Chromium rather than requiring a desktop installation.
+            self.base += ["--cdp", endpoint]
 
     def command(self, *args: str):
         print("$ agent-browser", " ".join(args), flush=True)
         result = subprocess.run(
-            [*self.base, *args], capture_output=True, text=True, check=True, timeout=55
+            [*self.base, *args], capture_output=True, text=True, check=False, timeout=55
         )
+        if result.returncode:
+            raise AssertionError(result.stdout or result.stderr)
         value = json.loads(result.stdout)
         if not value["success"]:
             raise AssertionError(value.get("error"))

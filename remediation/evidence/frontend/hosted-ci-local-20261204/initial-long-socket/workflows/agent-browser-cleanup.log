@@ -1,0 +1,2 @@
+✗ Session name 'hosted-ui-77dd7763b87e4cbca8d8657f51f482ac' is too long. Socket path would be 134 bytes (max 103).
+Use a shorter session name or set AGENT_BROWSER_SOCKET_DIR to a shorter path.

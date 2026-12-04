@@ -1,0 +1,12 @@
+$ agent-browser --headed open http://127.0.0.1:54575
+Traceback (most recent call last):
+  File "/home/boxd/local_ai-remediation-frontend/tests/e2e/verify_dashboard_remediation.py", line 371, in <module>
+    main()
+  File "/home/boxd/local_ai-remediation-frontend/tests/e2e/verify_dashboard_remediation.py", line 148, in main
+    browser.command("--headed", "open", args.url)
+  File "/home/boxd/local_ai-remediation-frontend/tests/e2e/verify_dashboard_remediation.py", line 27, in command
+    result = subprocess.run(
+             ^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['agent-browser', '--session', 'hosted-ui-77dd7763b87e4cbca8d8657f51f482ac', '--json', '--cdp', 'http://127.0.0.1:35795', '--headed', 'open', 'http://127.0.0.1:54575']' returned non-zero exit status 1.

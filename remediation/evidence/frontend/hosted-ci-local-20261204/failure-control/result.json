@@ -1,0 +1,7 @@
+{
+  "suite": "failure-control",
+  "status": "FAIL",
+  "cleanup_errors": [],
+  "exit_code": 23,
+  "elapsed_seconds": 4.882251348812133
+}

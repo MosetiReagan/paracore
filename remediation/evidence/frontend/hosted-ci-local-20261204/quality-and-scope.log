@@ -1,0 +1,13 @@
+$ uv run --locked ruff check .
+All checks passed!
+exit_code=0
+$ uv run --locked ruff format --check .
+81 files already formatted
+exit_code=0
+$ git diff --check
+exit_code=0
+PASS 42 Rust/SQL/Python/dashboard product source files equal primary worktree
+fadd9ff834028b2e43c4db776afc9847b81502a0551cac81d4778119dbb47e71  tests/e2e/verify_hosted_dashboard.py
+05df11524e51cbcafa84825074eb95f84615a8f97696f3bce6ce9e365e5a57db  tests/e2e/verify_dashboard_remediation.py
+PASS no token, dataset, model weight, GGUF or browser profile files in retained evidence
+PASS no private la-hosted-ui PostgreSQL/API/browser fixture processes
