@@ -323,10 +323,18 @@ def main() -> None:
     browser.status("deployed inference")
     browser.navigate("Export & deploy")
     download = args.evidence / "browser-export.gguf"
+    browser.wait(
+        "GGUF download available",
+        "!!document.querySelector('[aria-label=\"Download exports/gguf/model.gguf\"]')",
+    )
     browser.command("download", '[aria-label="Download exports/gguf/model.gguf"]', str(download))
     assert download.read_bytes()[:4] == b"GGUF"
     if not args.existing_workflows_only:
         manifest_path = args.evidence / "browser-runtime.json"
+        browser.wait(
+            "GGUF runtime manifest download available",
+            "!!document.querySelector('[aria-label=\"Download exports/gguf/model.runtime.json\"]')",
+        )
         browser.command(
             "download",
             '[aria-label="Download exports/gguf/model.runtime.json"]',

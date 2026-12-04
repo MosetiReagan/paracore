@@ -119,6 +119,7 @@ def test_success_releases_native_gloo_resources_before_publishing_result(tmp_pat
     # modules, so an in-process test could conceal their group-lifetime bug.
     worker_code = r"""
 import sys
+import time
 import weakref
 from pathlib import Path
 import torch.distributed as dist
@@ -137,13 +138,19 @@ def require_released(*args, **kwargs):
     value = original_rank(*args, **kwargs)
     assert not dist.is_initialized()
     assert len(groups) == 1 and groups[0]() is None, "native process group remains live after teardown"
-    native_names = set()
-    for task in Path("/proc/self/task").iterdir():
-        try:
-            native_names.add((task / "comm").read_text().strip())
-        except FileNotFoundError:
-            pass  # An unrelated native thread may finish while /proc is read.
-    assert not native_names & {"gloo_tcp_loop", "pt_gloo_runloop", "pt_tcpstore_uv"}, native_names
+    gloo_threads = {"gloo_tcp_loop", "pt_gloo_runloop", "pt_tcpstore_uv"}
+    deadline = time.monotonic() + 5
+    while True:
+        native_names = set()
+        for task in Path("/proc/self/task").iterdir():
+            try:
+                native_names.add((task / "comm").read_text().strip())
+            except FileNotFoundError:
+                pass  # An unrelated native thread may finish while /proc is read.
+        if not native_names & gloo_threads or time.monotonic() >= deadline:
+            break
+        time.sleep(0.01)
+    assert not native_names & gloo_threads, native_names
     return value
 worker.train_rank = require_released
 sys.exit(main())

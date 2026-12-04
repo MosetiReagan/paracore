@@ -2,7 +2,7 @@
 
 **PRODUCTION HARDENED, CERTIFICATION INCOMPLETE**
 
-Current certification scope (2026-12-04): the user explicitly replaced the sixteen-core benchmark requirement with six cores and requested GitHub device authorization to publish/run CI. **The revised six-core benchmark is COMPLETE within its measured scope:** three normal and three genuinely contended runs, six constrained vCPUs on an eight-vCPU guest, a nominal 32-GiB guest with about 31.37 GiB usable RAM, an asserted 32-GiB ceiling and no swap. Independent verification confirms all six forty-update runs and matching numerical outputs. This small workload does not establish full-memory capacity. Native ARM64 and hosted CI still require actual execution. The original sixteen-core requirement is superseded by the user and has no passing execution result. [Performance evidence and limits](PERFORMANCE_RESULTS.md).
+Current certification scope (2026-12-04): the user explicitly replaced the sixteen-core benchmark requirement with six cores and requested GitHub device authorization to publish/run CI. **The revised six-core benchmark is COMPLETE within its measured scope:** three normal and three genuinely contended runs, six constrained vCPUs on an eight-vCPU guest, a nominal 32-GiB guest with about 31.37 GiB usable RAM, an asserted 32-GiB ceiling and no swap. Independent verification confirms all six forty-update runs and matching numerical outputs. This small workload does not establish full-memory capacity. Native ARM64 execution and a successful hosted CI run on the corrected source remain unverified. The original sixteen-core requirement is superseded by the user and has no passing execution result. [Performance evidence and limits](PERFORMANCE_RESULTS.md).
 
 Local AI's original demonstrated functional failures have been corrected and retested within the recorded Linux x86-64 scope. The final continuation also integrates and independently verifies the stopped-PostgreSQL shutdown correction R11 and the dashboard timestamp correction B08. The actual unit, numerical, CLI, API/TLS, process-fault and browser runs pass. Native ARM64 execution and successful hosted CI on the release source remain unverified. This report does not authorize a production-ready label or assert compatibility beyond the executed matrix.
 
@@ -92,10 +92,10 @@ The remaining active certification requirements and completed revised benchmark 
 
 1. **Native ARM64:** obtain actual ARM hardware/native virtual machines and execute Ubuntu/Debian installation, worker numerics, recovery, API/browser, exports/inference and removal. The recorded aarch64 link establishes build compatibility only. Native legacy cgroup v1 operation is also unverified.
 2. **Performance scope, user revised — COMPLETE:** the previous requirement was sixteen cores / 32 GiB. On 2026-12-04 the user replaced it with six-core verification. Three normal and three contended runs completed with verified affinity/quota/memory/no-swap, numerical agreement, six clean load-child exits and independent review. The report discloses constrained vCPUs and usable memory; no full-capacity memory or sixteen-core execution is claimed.
-3. **Hosted CI:** the existing GitHub CLI can read the private repository and reports push access, but its OAuth grant lacks the separate `workflow` scope; the connected App route remains unavailable. The remote has no published workflows. A fresh device authorization was initiated at the user's prior request and awaits human approval. Publish the reviewed source/workflow branch after authorization, then retain successful CI and installation matrix executions for its exact source. No source was pushed and no workflow was dispatched during these checks. [Fresh access evidence](evidence/lead/hosted-ci-continuation-access.log).
+3. **Hosted CI:** run [47330081663](https://github.com/MosetiReagan/local_ai/actions/runs/47330081663) exercised source `76bdd29`. The installation workflow passed; CI failed in x86 browser and both worker jobs. The browser failure was a render race after successful GGUF export. Worker teardown regressions sampled Gloo/TCPStore threads before their asynchronous exit, despite the process-group reference being gone. Focused local fixes and their checks are recorded below and in [engineering tasks](../TASKS.md). A new hosted run for the corrected commit is required; native ARM64 certification also remains open.
 
-After the GitHub device grant includes `workflow`, publish this branch and inspect
-both workflows for the exact pushed revision:
+After integrating the fixes, publish the corrected branch and inspect both
+workflows for the exact pushed revision:
 
 ```bash
 git push --set-upstream origin remediation/production-hardening-20261203
@@ -105,7 +105,24 @@ gh run list --repo MosetiReagan/local_ai \
 
 The branch push triggers CI and the installation matrix. Retain each run/job
 conclusion, native environment transcript and artifact before revising the
-certification verdict; definitions and a successful push alone do not close it.
+certification verdict; a successful push alone does not close it.
+
+## Hosted CI blocker follow-up
+
+The corrected dashboard test waits for the exact GGUF and runtime-manifest
+download controls after export. The distributed-worker regression continues to
+require immediate process-group release, then allows up to five seconds for
+named Gloo/TCPStore threads to exit; it fails if they remain. This is bounded
+test polling, not a runtime cleanup change.
+
+The exact local hosted-dashboard harness passed its workflow and timestamp
+suites on x86-64 (37.21 s and 9.55 s) with no cleanup errors. The focused
+teardown test passed ten consecutive runs, all five distributed tests passed,
+and the full worker suite passed 105 tests with eight expected skips because
+the local host lacks `LOCAL_AI_LLAMA_SERVER`. Ruff, formatting and whitespace
+checks passed; independent review approved both changes. The fixes have not yet
+been re-exercised by hosted CI. Keep certification incomplete until that run
+passes and the separate native ARM64 requirements are satisfied.
 
 Distribution userspaces in x86-64 containers share the host kernel; they do not establish every distribution's stock-kernel behavior. The service remains a single-operator application with workers sharing its UID, trusted local GGUF clients and a trusted private Gloo network. Audit/disk retention is operator-managed. Spool unlinking does not securely erase snapshots or backups. Database and project artifacts require coordinated backup; schema rollback requires the matching PostgreSQL backup. Physical power loss and exhaustive dependency/reachability proofs are not established. The historical intermittent native Gloo abort has no captured failing C++ stack; the deterministic retained-group defect is fixed and actual clean-lifetime/stress/recovery evidence passes, with that historical causal limit retained.
 
