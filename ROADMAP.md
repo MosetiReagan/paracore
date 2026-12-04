@@ -13,6 +13,6 @@ Statuses describe the acceptance evidence in [TASKS.md](TASKS.md). Tests with na
 | M6 Fine-tuning | VERIFIED | Continued and full updates, LoRA freeze, adapter integrity and merge parity |
 | M7 Evaluation | VERIFIED | Reference perplexity, throughput, reloadable Safetensors, int8 storage, GGUF and llama.cpp CPU inference |
 | M8 Interfaces | VERIFIED | Rust CLI, durable PostgreSQL API, TLS and browser workflows through inference deployments |
-| M9 Installation | TESTED | Ubuntu 24.04 and Debian 12 source install on x86-64; remaining distribution/architecture matrix pending |
+| M9 Installation | TESTED | Source installation, upgrade, rollback and data-preserving uninstall exercised on x86-64; exact revision/distribution coverage is retained in the repository's remediation evidence; native ARM64 execution pending |
 | M10 Distributed | VERIFIED | Authenticated SSH across two x86-64 VMs, worker loss, bit-exact recovery and measured two-rank scaling |
-| M11 Certification | BLOCKED | Native ARM64, the remaining Linux distribution matrix and the 16-core/32 GiB benchmark tier remain outstanding |
+| M11 Certification | BLOCKED | Native ARM64 execution, the 16-core/32 GiB benchmark tier and hosted CI on the final release commit remain outstanding; containers and cross-compilation do not certify native execution |
