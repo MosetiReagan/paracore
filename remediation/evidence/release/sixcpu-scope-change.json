@@ -1,0 +1,31 @@
+{
+  "recorded_utc": "2026-12-04T09:04:41.154743+00:00",
+  "source_of_revision": "Explicit user message in parent thread on 2026-12-04",
+  "user_request_excerpt": "on the 16 core just get the bechnmarks for the 6 cores and mark them complete",
+  "original_requirement": "16-core/32-GiB benchmark; historical audit and its prior unverified status are preserved",
+  "replacement_requirement": {
+    "effective_vcpu": 6,
+    "worker_threads": 6,
+    "cpu_affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "cpu_quota_percent": 600,
+    "memory_max_bytes": 34359738368,
+    "memory_swap_max_bytes": 0,
+    "normal_repetitions": 3,
+    "contended_repetitions": 3,
+    "bounded_competing_processes": 6,
+    "competing_memory_max_bytes": 134217728,
+    "competing_maximum_seconds": 300,
+    "workload": "Unchanged final6d fixed4096-document/40-update CLI preparation, training, evaluation and greedy inference workload",
+    "execution_environment": "Nominal32-GiB8-vCPU guest constrained to6vCPUs, with actual guest memory/CPU details retained"
+  },
+  "archive_revision": "6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d",
+  "archive_sha256": "29cb5b97809961fc04609f6fe0fe3aa46cb6b5ff5debb99d8c6b8003d419db73",
+  "completion_rule": "The revised requirement is complete only after all six real samples, live control assertions, measured competing CPU use and clean child exits pass; no16-core execution is inferred"
+}

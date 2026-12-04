@@ -1,0 +1,44 @@
+start_utc=2026-12-04T09:03:21Z
+I001 [*] Import block is un-sorted or un-formatted
+ --> remediation/evidence/release/sixcpu-summarize.py:3:1
+  |
+1 |   """Validate the revised six-core workload, live limits and real competing CPU use."""
+2 |
+3 | / import argparse
+4 | | import json
+5 | | import math
+6 | | from pathlib import Path
+7 | | from statistics import median
+  | |_____________________________^
+help: Organize imports
+  |
+8 |
+  -
+9 | REVISION = "6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d"
+  |
+
+B023 Function definition does not bind loop variable `samples`
+  --> remediation/evidence/release/sixcpu-summarize.py:80:58
+   |
+79 |         def values(stage, key):
+80 |             measured = [sample[stage][key] for sample in samples]
+   |                                                          ^^^^^^^
+81 |             assert all(math.isfinite(value) and value >= 0 for value in measured)
+82 |             return measured
+   |
+
+Found 2 errors.
+[*] 1 fixable with `--fix`.
+unformatted: File would be reformatted
+   --> remediation/evidence/release/sixcpu-summarize.py:103:55
+    |
+102 |                 / 2**20,
+    -                 "train_peak_sampled_rss_mib_max": max(
+    -                     values("training", "peak_sampled_rss_bytes")
+    -                 )
+103 +                 "train_peak_sampled_rss_mib_max": max(values("training", "peak_sampled_rss_bytes"))
+104 |                 / 2**20,
+    |
+
+1 file would be reformatted, 1 file already formatted
+end_utc=2026-12-04T09:03:21Z

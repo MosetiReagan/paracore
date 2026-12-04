@@ -1,0 +1,11 @@
+{
+  "boot_time_ms": 22,
+  "delete_after_cron": "",
+  "delete_at_ms": 1796380287654,
+  "image": "europe-docker.pkg.dev/azin-console-prod/boxd/computer:0.1.56",
+  "name": "local-ai-sixcpu-bench",
+  "paused_automations": 0,
+  "status": "running",
+  "url": "local-ai-sixcpu-bench.nyc.boxd.sh",
+  "vm_id": "c4681db7-0a65-49e1-8382-097c7cea0103"
+}

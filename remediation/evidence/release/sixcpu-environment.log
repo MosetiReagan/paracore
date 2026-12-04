@@ -1,0 +1,95 @@
+start_utc=2026-12-04T09:03:49Z
+6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d
+Linux local-ai-sixcpu-bench 6.18.0+ #1 SMP PREEMPT_DYNAMIC Fri Oct 16 14:27:07 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+NAME="Ubuntu"
+VERSION_ID="24.04"
+VERSION="24.04.5 LTS (Noble Numbat)"
+VERSION_CODENAME=noble
+ID=ubuntu
+ID_LIKE=debian
+HOME_URL="https://www.ubuntu.com/"
+SUPPORT_URL="https://help.ubuntu.com/"
+BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"
+PRIVACY_POLICY_URL="https://www.ubuntu.com/legal/terms-and-policies/privacy-policy"
+UBUNTU_CODENAME=noble
+LOGO=ubuntu-logo
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           52 bits physical, 57 bits virtual
+Byte Order:                              Little Endian
+CPU(s):                                  8
+On-line CPU(s) list:                     0-7
+Vendor ID:                               AuthenticAMD
+Model name:                              AMD EPYC
+CPU family:                              25
+Model:                                   17
+Thread(s) per core:                      1
+Core(s) per socket:                      8
+Socket(s):                               1
+Stepping:                                1
+BogoMIPS:                                6499.99
+Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid extd_apicid tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext perfctr_core ssbd perfmon_v2 ibrs ibpb stibp ibrs_enhanced vmmcall fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves avx512_bf16 clzero xsaveerptr wbnoinvd arat npt lbrv nrip_save tsc_scale vmcb_clean flushbyasid pausefilter pfthreshold v_vmsave_vmload vgif vnmi avx512vbmi umip pku ospke avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm flush_l1d
+Virtualization:                          AMD-V
+Hypervisor vendor:                       KVM
+Virtualization type:                     full
+L1d cache:                               256 KiB (8 instances)
+L1i cache:                               256 KiB (8 instances)
+L2 cache:                                8 MiB (8 instances)
+L3 cache:                                32 MiB (1 instance)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-7
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Ghostwrite:                Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Old microcode:             Not affected
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Mitigation; Safe RET
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization
+Vulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; STIBP disabled; PBRSB-eIBRS Not affected; BHI Not affected
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsa:                       Not affected
+Vulnerability Tsx async abort:           Not affected
+Vulnerability Vmscape:                   Not affected
+               total        used        free      shared  buff/cache   available
+Mem:     33679323136   666034176 30469345280      122880  2993741824 33013288960
+Swap:     1073737728           0  1073737728
+uv 0.13.7 (x86_64-unknown-linux-gnu)
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+3.12.3 2.15.0+cpu PyTorch built with:
+  - GCC 13.3
+  - C++ Version: 202002
+  - Intel(R) oneAPI Math Kernel Library Version 2024.2-Product Build 20240605 for Intel(R) 64 architecture applications
+  - Intel(R) MKL-DNN v3.13.3 (Git Hash b38f97eb6f2173513112f15a0481750b8a66e901)
+  - OpenMP 201511 (a.k.a. OpenMP 4.5)
+  - LAPACK is enabled (usually provided by MKL)
+  - NNPACK is enabled
+  - CPU capability usage: AVX512
+  - Build settings: BLAS_INFO=mkl, BUILD_TYPE=Release, COMMIT_SHA=d0f2af8b66b20da4baa50644c0cd3f887a2eae2e, CUDA_FLAGS= -DLIBCUDACXX_ENABLE_SIMPLIFIED_COMPLEX_OPERATIONS -Xfatbin -compress-all  -Wno-deprecated-gpu-targets --expt-extended-lambda -DCUB_WRAPPED_NAMESPACE=at_cuda_detail -DDISABLE_CUSPARSE_DEPRECATED -DCUDA_HAS_FP16=1 -D__CUDA_NO_HALF_OPERATORS__ -D__CUDA_NO_HALF_CONVERSIONS__ -D__CUDA_NO_HALF2_OPERATORS__ -D__CUDA_NO_BFLOAT16_CONVERSIONS__ -DC10_NODEPRECATED, CXX_COMPILER=/opt/rh/gcc-toolset-13/root/usr/bin/c++, CXX_FLAGS= -fvisibility-inlines-hidden -DUSE_PTHREADPOOL -DNDEBUG -DUSE_KINETO -DUSE_FBGEMM -DUSE_PYTORCH_QNNPACK -DSYMBOLICATE_MOBILE_DEBUG_HANDLE -O2 -fPIC -DC10_NODEPRECATED -Wall -Wextra -Werror=return-type -Werror=non-virtual-dtor -Werror=range-loop-construct -Werror=bool-operation -Wnarrowing -Wno-missing-field-initializers -Wno-unknown-pragmas -Wno-unused-parameter -Wno-strict-overflow -Wno-strict-aliasing -Wno-stringop-overflow -Wsuggest-override -Wno-psabi -Wno-error=old-style-cast -faligned-new -Wno-maybe-uninitialized -fno-math-errno -fno-trapping-math -Werror=format -Wno-dangling-reference -Wno-error=dangling-reference -Wno-stringop-overflow, LAPACK_INFO=mkl, PERF_WITH_AVX=1, PERF_WITH_AVX2=1, TORCH_VERSION=2.15.0, USE_CUDA=0, USE_CUDNN=OFF, USE_CUSPARSELT=OFF, USE_GFLAGS=OFF, USE_GLOG=OFF, USE_GLOO=ON, USE_HIPSPARSELT=OFF, USE_MKL=ON, USE_MKLDNN=ON, USE_MPI=OFF, USE_NCCL=OFF, USE_NNPACK=ON, USE_OPENMP=ON, USE_ROCM=OFF, USE_ROCM_KERNEL_ASSERT=OFF, USE_XCCL=OFF, USE_XPU=OFF, 
+
+5608e5428d08295c5937b0ef4f5afa8dd5cf89ce2d003b75e29aa2dc2afd83e0  /home/boxd/sixcpu-build/target/release/local-ai
+130a0e6b3978c4efda5fb8d495996a1f43a3d13690a2d446adbd447adc9e8e6a  SOURCE_MANIFEST.sha256
+78d12dc58030f8c3083ae6c7a3a430785f61d0b24d31fe336da161cb47d9a33e  Cargo.lock
+94ab71b3e09cddcbc67dba13d4e9e2d779f9e119bac198c634ef045bfc52853c  uv.lock
+225ebcebcc0093653f8da467bd1c4937ae60d579676a0ce99e58f52cbc59590f  python/local_ai_worker/__init__.py
+9241b8c709deffd908fce200f42df5d1d8e961638b85e415e8b004e17b44e5f2  python/local_ai_worker/__main__.py
+57ce6ebf0fdd3b2c87a20ffb45829c573ab05bbf22f134ea99dc4d30b9e98cea  python/local_ai_worker/adapters.py
+22d88e34e865249482ecf4bb7483f3c3282cfd4c586cf518d473992888cc6e95  python/local_ai_worker/batches.py
+bcb2b4d4df9503d08f60c62a8d31cf5942effe685c2406b7a5921c0187ef0847  python/local_ai_worker/checkpoints.py
+67a15eb74a3df0972a1f40b51fea325779176d129baa41c93a121358fd6ddac3  python/local_ai_worker/config.py
+19a6a91b837bf552c3e28e62af66de5879344d5344ed4c1e4fde1309c4ad805f  python/local_ai_worker/data.py
+664a1cce6c4baa8a818647f973e9f653720e9ee83e0b2f3791e2e6e6c176aa57  python/local_ai_worker/distributed.py
+4b61b2a8e9a78a68f6d29adf2fc0cfe17fba4ada3c63e2d19443736a589aa846  python/local_ai_worker/gguf_export.py
+05bf991ed345f8f45aff42d4d3f7cc18e5aef64cde81f70202f9511a80ea8afd  python/local_ai_worker/gguf_runtime.py
+eaabcda8dc3118690ff4e4497ef5b2f1b62dd384d20dc48cd3e1b61896d04427  python/local_ai_worker/model.py
+e3f37d0f06ca03e2aaea1af4cc1092b6ad18ec6339831c16a30d64b5c600c08e  python/local_ai_worker/operations.py
+59fabb82cc83cbbc72b24ccb080c4bc32481545cfcd50f44cca4d2ca40eab9e3  python/local_ai_worker/paths.py
+c8ac5fe47b724d686d48e3c8e1c6a083914ff2b966c9619aa5049bb84b80328d  python/local_ai_worker/resources.py
+e7eed5a1dac9c397e5ee1c9d5c4789d2f71403058d871df1ad6a776d87f82e6e  python/local_ai_worker/training.py
