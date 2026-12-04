@@ -1,0 +1,64 @@
+utc=2026-12-04T08:02:31.112806+00:00
+revision=6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d
+binary_sha256=dc49e3e97fdb3c86b26111e360491f13b5fc7dac595abc6f49f08c6d162acfc1
+llama_revision=f727eab9afb29fbf6a8a0f1aed30c369a1949bbc
+LD_PRELOAD_present=False
+
+$ uv sync --locked --python 3.12
+Resolved 37 packages in 1ms
+Checked 37 packages in 3ms
+EXIT 0 elapsed_seconds=0.035
+
+$ uv run --locked ruff check .
+All checks passed!
+EXIT 0 elapsed_seconds=0.081
+
+$ uv run --locked ruff format --check .
+80 files already formatted
+EXIT 0 elapsed_seconds=0.053
+
+$ uv run --locked python -c import torch; assert torch.version.cuda is None and torch.version.hip is None; print(torch.__version__)
+2.15.0+cpu
+EXIT 0 elapsed_seconds=2.512
+
+$ uv run --locked pytest --junitxml=remediation/evidence/lead/final-worker-results.xml
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/boxd/local_ai
+configfile: pyproject.toml
+plugins: anyio-4.16.0
+collected 112 items
+
+tests/test_adapters.py ....                                              [  3%]
+tests/test_data.py ...............                                       [ 16%]
+tests/test_data_remediation.py ......................................... [ 53%]
+......                                                                   [ 58%]
+tests/test_distributed.py .....                                          [ 63%]
+tests/test_evaluation.py .......                                         [ 69%]
+tests/test_gguf_export.py ..............                                 [ 82%]
+tests/test_inference.py ...                                              [ 84%]
+tests/test_model.py .......                                              [ 91%]
+tests/test_resources.py ....                                             [ 94%]
+tests/test_training.py ......                                            [100%]
+
+- generated xml file: /home/boxd/local_ai/remediation/evidence/lead/final-worker-results.xml -
+======================== 112 passed in 79.53s (0:01:19) ========================
+EXIT 0 elapsed_seconds=81.100
+
+$ uv run --locked python tests/e2e/verify_cli.py --binary target/debug/local-ai --llama-completion /tmp/local-ai-llama/build/bin/llama-completion
+PASS runtime
+PASS datasets
+PASS model initialization and reload
+PASS CPU training, parameter changes and causal loss
+PASS interruption, integrity, and deterministic recovery
+PASS continued pretraining, full fine-tuning and LoRA merge
+PASS llama.cpp CPU load and generation
+PASS evaluation, inference, quantization and export
+EXIT 0 elapsed_seconds=72.429
+
+$ uv run --locked python tests/e2e/verify_distributed.py --binary target/debug/local-ai
+{"loopback_comparison": {"steps": 12, "tokens": 1536, "single_cli_wall_seconds": 3.4910187982022762, "two_rank_cli_wall_seconds": 5.284476717934012, "wall_speedup": 0.6606176892320768, "wall_scaling_efficiency": 0.3303088446160384, "single_update_tokens_per_second": 13491.490472273988, "two_rank_update_tokens_per_second": 1346.613973045988, "update_scaling_efficiency": 0.04990604914310169}}
+PASS distributed gradient updates match an equivalent global batch
+PASS coordinator stops on worker loss and resumes bit-exactly
+PASS ranks reject incompatible artifact fingerprints
+EXIT 0 elapsed_seconds=38.901

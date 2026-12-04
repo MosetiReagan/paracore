@@ -1,16 +1,94 @@
-# Defect register
+# Remediation defect register
 
-Original findings and closure criteria remain in ../audit/RELEASE_READINESS.md and ../audit/FEATURE_VERIFICATION.md. This record will contain actual root causes, changed files, original-probe results and independent reviewer evidence after implementation.
+The original findings, severities and closure criteria remain unchanged in [the historical release audit](../audit/RELEASE_READINESS.md) and [canonical feature ledger](../audit/FEATURE_VERIFICATION.md). All 141 original audit files match their preserved SHA-256 inventory. This register records corrections and their evidence rather than changing the original verdict.
 
-| Finding | Priority | Initial status |
+An independent reviewer below means the separately assigned QA/Security Reviewer, `/root/review`, who did not author product fixes. Subsystem-author checks and independent checks are identified separately. Exact tested revisions, source hashes, commands and remaining release gates are consolidated in [regression results](REGRESSION_RESULTS.md) and [the release report](RELEASE_CANDIDATE_REPORT.md). A verified x86-64 case is not native ARM64 or universal configuration certification.
+
+## Original release-blocking findings
+
+### D06 — tokenizer reuse silently truncated a 95-token document (High)
+
+- **Root cause:** preparation accepted embedded tokenizer truncation/padding and trusted its shortened encoding.
+- **Correction and files:** `python/local_ai_worker/data.py` rejects embedded truncation/padding, stochastic BPE and incompatible special/unknown IDs; records byte/configuration/vocabulary identity; checks content coverage; preserves full sequences across packed windows. `tests/test_data_remediation.py` and `docs/architecture/datasets.md` define the rejection/migration contract and provenance.
+- **Actual result:** the exact original 95-token untruncated control preserves all IDs; the three-token embedded-truncation variant fails before publication; explicitly migrated tokenizer bytes produce complete data. Both split boundaries, long/short inputs, Unicode, reserved spellings, unknowns, empty/duplicate records and reproducible reloads pass. No truncation policy is silently enabled.
+- **Independent review and evidence:** the independent CLI gate reproduces the baseline failure and verifies the corrected control/rejection. [Data record](DATA_REMEDIATION.md), [original-case retest](evidence/data/continuation-original-cli.log), [independent data gate](evidence/review/integrated-data-gate.log).
+- **Disposition:** corrected and original failure scenario independently verified within the recorded scope.
+
+### E04 — valid width-24/four-head GGUF aborted with default CPU attention (High)
+
+- **Root cause:** the pinned external llama.cpp graph's fused-attention construction requires 16-byte FP32 Q row-stride alignment; head dimension six produces a 24-byte stride and aborts before automatic fallback. GGUF file alignment was not the cause.
+- **Correction and files:** `python/local_ai_worker/gguf_export.py` emits a hash-bound runtime sidecar; `gguf_runtime.py` checks dimensions/digests, selects unfused attention for an unaligned automatic/default request and rejects explicit unsupported `on` before spawning. Original model dimensions and tensors are preserved. See `tests/test_gguf_export.py`, `tests/e2e/verify_original_gguf.py` and `docs/implementation/gguf.md`.
+- **Actual result:** the exact historical model's 17 tensors remain equal; supported default CPU generation passes three autoregressive steps on three prompts with maximum full-vocabulary log-probability error `0.0001282692`, below `2e-4`. Head-six default/off and aligned head-twelve default/on/off pass. The lead's real Emma workflow also generates through the default launcher.
+- **Independent review and evidence:** independent historical-model and focused real-server execution passed. [ML record](ML_REMEDIATION.md), [exact historical test](evidence/ml/exact-original-gguf.log), [independent model/evaluation workflow](evidence/review/integrated-ml-cli.log), [real-corpus execution](evidence/lead/corpus-and-api-candidate.log).
+- **Disposition:** corrected for the documented paired CPU workflow. The unpatched external executable's raw default remains unsafe for this shape; copying both GGUF and sidecar and using the launcher is part of the supported contract.
+
+### R07 — resumed/historical jobs could remain unschedulable (Medium)
+
+- **Root cause:** resume bypassed admission while the claim query excluded jobs exceeding reduced limits; no actionable transition or queue bound existed.
+- **Correction and files:** `crates/local-ai/src/api.rs`, `api/deployments.rs`, migration `0004_runtime_hardening.sql`, worker supervision and `docs/implementation/job-lifecycle.md` add transactional resume/queue admission, bounded queue/wait/retries, shared CPU/worker/enforced-memory reservations, explicit historical rejection, observable worker deadlines and checkpoint validation.
+- **Actual result:** the original two-thread job is rejected at a one-thread limit without mutating its stopped state; historical incompatible work becomes failed with an explanation; restoring capacity resumes the checkpoint. Duplicate resumes cause one additional execution. Worker kill, restart, cancellation, missing/corrupt checkpoint and DB-outage cases pass. The API requires a committed checkpoint; direct CLI replay before the first committed checkpoint is explicitly reported as recorded original initialization, while all-corrupt checkpoints fail.
+- **Independent review and evidence:** independent real PostgreSQL gate passed; the separate runtime matrix expanded from 17 to 19 real fault cases. [Runtime record](evidence/runtime/RUNTIME_REMEDIATION.md), [19-case transcript](evidence/runtime/continuation-integrated-19-cases.log), [lead lifecycle tests](evidence/lead/continuation-quality.log). The distinct stopped-database-session defect R11 is tracked below rather than hidden by these passing outage cases.
+- **Disposition:** original admission failure corrected and independently verified; the distinct R11 database-session failure and its independently tested correction are recorded separately below.
+
+### S04 — failed upload left a readable, unaudited artifact (Medium)
+
+- **Root cause:** filesystem publication preceded the success audit transaction.
+- **Correction and files:** `api/uploads.rs`, `api.rs`, `api/db.rs` and migration 4 introduce receiving/staged/ready/failed registration, complete format/hash/size validation, durable non-overwriting publication, transactional ready/audit finalization, idempotent retry and crash reconciliation. Listing/download/preparation require ready state; download and preparation verify expected content.
+- **Actual result:** the original forced audit fault yields a hidden staged source, no false success event and a recoverable retry. Restoring storage/DB consistency produces exactly one ready source and success audit. Actual partial-stream/finalization process death, concurrent/duplicate/invalid input, permission faults, active-stream preservation and checksum corruption pass. Noncanonical aliases cannot consume unregistered bytes; overlapping staged retries do not delete active private streams.
+- **Independent review and evidence:** independent real-DB fault gate and runtime matrices passed. [Runtime record](evidence/runtime/RUNTIME_REMEDIATION.md), [original fault](evidence/runtime/original-upload-denial-reproduction.log), [19-case retest](evidence/runtime/continuation-integrated-19-cases.log).
+- **Disposition:** corrected and original fault independently verified. An uncertain client response is reconciled through recorded state/idempotent retry; it is not represented as proof that a transaction did not commit.
+
+### D07 — cancellation retained raw SQLite text and journal (Medium)
+
+- **Root cause:** abrupt termination bypassed context cleanup and historical stages lacked durable ownership.
+- **Correction and files:** `data.py` adds fsynced owner markers and advisory locks through publication, active-safe cleanup, bounded explicit retention, raw-spool monitoring/admission and private-stage rejection. `worker.rs` reaps then cleans; API startup records cleanup outcomes durably. Dataset/worker contracts document lifecycle and recovery.
+- **Actual result:** original SIGINT at 10,000 records automatically removes SQLite and journal. Python/supervisor SIGKILL, ingestion/tokenization/packing/final-publication deaths, retention expiry and concurrent active preservation pass. No partial dataset is published or admitted to training. The separate concurrent-budget defect D08 is corrected below.
+- **Independent review and evidence:** independent process-fault CLI gate passed. [Data record](DATA_REMEDIATION.md), [original CLI retest](evidence/data/continuation-original-cli.log), [independent data gate](evidence/review/integrated-data-gate.log).
+- **Disposition:** corrected for marked new stages. Historical markerless stages are inventoried and preserved until an operator reviews them with old workers stopped. Cleanup unlinks files; physical erasure of SSD/COW/snapshot/backup copies is outside the documented threat model.
+
+### ML-08 — comparative regression evaluation absent (Medium)
+
+- **Root cause:** evaluation accepted one model and rejected baseline/threshold fields.
+- **Correction and files:** `operations.py`, `tests/test_evaluation.py`, the real CLI remediation harness and dashboard expose identical-target candidate/baseline scoring with stable model/dataset/tokenizer/configuration identities, mutation detection, absolute loss delta and explicit pass/fail decision.
+- **Actual result:** real base/full/continued/INT8/FP32-reloaded comparisons pass and a deliberately degraded model fails its quality threshold. Independent loss reconstruction and tokenizer/configuration mismatch rejection pass. Actual browser comparisons show both outcomes and provenance; numerical execution success remains distinct from quality-gate failure.
+- **Independent review and evidence:** independent CLI and real-server checks passed. [ML record](ML_REMEDIATION.md), [independent comparisons](evidence/review/integrated-ml-cli.log), [headed browser](evidence/frontend/integrated-fixed/browser.log).
+- **Disposition:** implemented and independently verified. No language-quality claim follows from lower training loss alone.
+
+### P06 — source archive changed under restrictive umask (Medium)
+
+- **Root cause:** extraction/generated file modes inherited shell umask and local archive/tool settings.
+- **Correction and files:** `scripts/package.sh`, `scripts/test-package.sh`, `.gitattributes` and installer verification normalize modes/ownership/time/compression, validate every Git source blob, supply internal/external checksums and reject missing/substituted/unsafe source. Historical evidence is retained in Git and excluded from releases.
+- **Actual result:** archive bytes/checksums match under 022/077/000 and tested local tool/Git overrides; exact inventory, executable modes, tamper and unsafe-input rejection pass. An attempt to hide `Cargo.lock` fails before release.
+- **Independent review and evidence:** independent package execution passed. [Release record](evidence/release/REPORT.md), [independent packaging](evidence/review/package-independent.log), [completeness cases](evidence/release/package-completeness-regressions.log).
+- **Disposition:** corrected and independently verified. This establishes source-archive reproducibility, not universal bitwise native-binary reproducibility or authenticity without a trusted checksum channel.
+
+## Original lower-severity findings
+
+### D05 — forged semantic counts passed after fingerprint refresh (Low)
+
+`data.py` previously checked byte hashes without reconstructing all derivable counts. It now validates metadata/configuration schema, count algebra and split fractions, reconstructs framing/content/unknown counts and per-document token hashes, and checks unique provenance. The original refreshed-fingerprint forgery and physically inconsistent yet algebraically adjusted counts are rejected; legacy three-file manifests remain readable with stricter derivable checks. Independent reviewer: `/root/review`; [data record](DATA_REMEDIATION.md) and [independent original-case gate](evidence/review/integrated-data-gate.log). **Corrected and verified.** A self-consistent malicious replacement of every artifact is not authenticated by its own hashes; original-source retention/reprocessing is the documented stronger check.
+
+### S03 — no durable authentication-denial events (Low)
+
+`api.rs` previously returned before recording denials. It now persists a fixed `auth.failure` action, with no bearer/header/body/query/token fingerprint. If persistence fails, access remains denied and a fixed credential-free diagnostic is emitted. Real denial/audit/secrecy tests passed independently; [runtime record](evidence/runtime/RUNTIME_REMEDIATION.md), [security policy](../docs/implementation/job-lifecycle.md). **Corrected and verified within available-DB policy; audit retention remains operator-managed.** Client-side waits for an unresponsive DB session are additionally tracked by R11.
+
+## Additional defects found during remediation
+
+| ID / severity | Reproduced cause and correction / changed components | Actual verification and disposition |
 |---|---|---|
-| D06 tokenizer truncation | High | Under remediation |
-| E04 GGUF default CPU abort | High | Under remediation |
-| R07 resume queue admission | Medium | Under remediation |
-| S04 upload/audit consistency | Medium | Under remediation |
-| D07 raw spool retention | Medium | Under remediation |
-| ML-08 comparative evaluation | Medium | Under remediation |
-| P06 archive umask | Medium | Under remediation |
-| D05 semantic manifest | Low | Under remediation |
-| S03 denial logging | Low | Under remediation |
-| A03/P07/F03 hosted CI/native ARM64/16-core | Certification | Infrastructure investigation |
+| D08 / Medium | Five concurrent preparations reused stale aggregate usage and exceeded a 1 MiB raw budget (1,352,395 bytes observed). `data.py` now serializes mutable SQLite ingestion/split assignment under a safely retained, bounded writer lock, refreshing aggregate usage; packers/readers remain concurrent. | 62 data tests, original two-publisher assertions and original CLI probe pass; independent affected-code run includes real five-process budget/kill/lock cases. [Continuation record](evidence/data/CONTINUATION_REVIEW.md). Corrected/independently tested. The limit is explicit per request; use consistent limits for one shared ceiling. |
+| ML-R01 / Medium | Native inference interpreted literal reserved spellings differently from training/GGUF. `operations.py` now uses the same literal-text tokenizer policy and inserts BOS explicitly. | Old/new prompt behavior distinguishes all four reserved fixtures; independent prompt/parity checks pass. [ML record](ML_REMEDIATION.md). Corrected/independently tested. |
+| ML-R02 / Medium | Hash-valid nonfinite model tensors could be exported. `gguf_export.py` checks tensors before opening output. | NaN case rejects before GGUF/sidecar publication; real-server regression suite passes. [ML record](ML_REMEDIATION.md). Corrected/tested; independent review covers exported-artifact handling. |
+| ML-R03 / Medium | First AdamW use lazily imported ten distributed-autograd function defaults holding WORLD alive into interpreter teardown. `distributed.py` imports that public module before group creation. | New fresh-process regression fails before fix; five Gloo tests and independent group-weakref/native-thread checks pass. Forty two-rank jobs yield 80 clean exits. [Lifetime investigation](ML_REMEDIATION.md). Deterministic retention defect corrected; the historical intermittent SIGABRT has no captured failing C++ stack, so the precise historical linkage remains an evidence limitation. No forced successful exit, sleep workaround or accepted abort was added. |
+| B07 / Low | Separate job-detail/list polls displayed conflicting states. `dashboard/src/{App,runs}.tsx` share freshest backend resources. | Red/green UI tests and 67 real headed-browser assertions pass, including history/detail consistency. [Frontend record](evidence/frontend/REPORT.md). Corrected; timestamp precision is separately challenged in B08. |
+| S07 / Medium | GGUF launcher inherited permissive upstream cross-origin defaults. `gguf_runtime.py` now requests the pinned server's same-origin HTTP policy. | Real-server tests deny hostile/null/different-port origins, simple cross-origin POST, cross-site metadata and hostile Host headers, while local/same-origin generation works. [ML continuation](evidence/ml/continuation/gguf-origin-after-fix.log). Corrected; independent final-source verification is recorded in the final review. Origin-less trusted local clients still do not inherit Rust bearer auth. |
+| Q03 / Medium | CI Python-to-tee pipelines could hide a failing upstream exit. `.github/workflows/ci.yml` selects explicit Bash/pipefail and retains independent/runtime/backlog logs. | Actual negative shell probe changes masked exit 0 to preserved exit 23; workflow static checks pass. [Probe](evidence/release/ci-pipeline-failure-probe.log). Corrected locally/static; hosted execution remains unverified. |
+| B08 / Low | Raw RFC3339 string ordering inverted valid timestamps serialized with differing fractional precision. `dashboard/src/timestamps.ts` now compares whole UTC seconds plus exact decimal fractions, and both selected-job/history consumers use it. | Preserved old UI/unit failures and native PostgreSQL serialization establish the regression. All 33 dashboard tests, lint/build and the independent final real PostgreSQL/headed-browser eight-instant test pass; no browser errors. [Frontend correction](evidence/frontend/timestamp-quality.log), [independent browser](evidence/review/final-browser-timestamps.log). **Corrected and independently verified.** |
+| R11 / Medium | A real PostgreSQL progress backend stopped with SIGSTOP could not execute its server-side timeout, leaving service and numerical worker alive after SIGTERM. `api.rs` and `api/uploads.rs` now impose application database deadlines, observe scheduler cancellation and reap children before one capped final-state flush; uncertain terminal retries are idempotent. | The unchanged independent original probe now reaps/exits in 5.081 seconds, below the unchanged 12-second failure bound. All ten real DB-deadline cases and an additional independent completed-publication/terminal-acknowledgement shutdown control pass, with genuine checkpoints, one execution/audit and preserved result weights. [Runtime correction](evidence/runtime/RUNTIME_REMEDIATION.md), [original independent retest](evidence/review/final-stalled-postgres-independent.log), [deadline controls](evidence/review/final-database-deadlines-independent.log), [completed-result control](evidence/review/final-completed-result-independent.log). **Corrected and independently verified in this scope.** A timed-out write may have committed; state inspection and restoring the underlying database remain required. |
+
+## Certification findings that remain separate
+
+- **A03:** actual hosted CI on the final release commit has not run. The authenticated GitHub CLI can read the private repository and reports push access, but its OAuth grant lacks `workflow`; the connected App route is unavailable. Publishing the workflow definitions and obtaining successful exact-source hosted runs remain unverified. Static validation is narrower evidence.
+- **R03 / P07:** native ARM64 installation/runtime/numerics/recovery and native legacy-cgroup execution remain unverified. Cross-compilation and fixtures are explicitly insufficient.
+- **F03:** no native 16-core/32 GiB or ARM64 performance host is available; this account's verified VM ceiling is eight vCPUs.
+- Final package installer scopes, controlled 4/8-core measurements and exact infrastructure limitations are recorded in [platform certification](PLATFORM_CERTIFICATION.md) and [performance results](PERFORMANCE_RESULTS.md). No unchecked cell is inferred to pass.

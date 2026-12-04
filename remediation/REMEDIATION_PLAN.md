@@ -1,6 +1,6 @@
 # Production remediation plan
 
-Baseline: `37e31c35ac0330b1dfb8ef3467b50e10ab66e20d`. Original reports in `audit/` are immutable historical evidence, preserved in commit 7964a82. Starting state and SHA-256 inventory are in `evidence/baseline/`. Main remains at the audited revision; work is on `remediation/production-hardening-20261203`.
+Baseline: `37e31c35ac0330b1dfb8ef3467b50e10ab66e20d`. Original reports in `audit/` are immutable historical evidence, preserved in commit 7964a82. Starting state and SHA-256 inventory are in `evidence/baseline/`. Work is on `remediation/production-hardening-20261203`; the following original assignments were established before implementation. The final source boundary, continuation assignments and actual closure are recorded in [the release report](RELEASE_CANDIDATE_REPORT.md).
 
 Lead owns architecture, integration, worker timeouts/cleanup hooks, consolidated evidence and verdict. Six independent worktrees isolate specialist edits.
 

@@ -1,0 +1,10 @@
+{
+  "archive": "/home/boxd/local-ai-release/local-ai-6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d.tar.gz",
+  "revision": "6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d",
+  "archive_sha256": "29cb5b97809961fc04609f6fe0fe3aa46cb6b5ff5debb99d8c6b8003d419db73",
+  "source_blobs_verified": 123,
+  "inventory_exact": true,
+  "source_modes_exact": true,
+  "symlinks_or_hardlinks": false,
+  "audit_and_remediation_excluded": true
+}

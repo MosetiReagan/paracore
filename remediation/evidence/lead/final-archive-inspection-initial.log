@@ -1,0 +1,1 @@
+Initial lead inspection rejected the normal top-level directory entry because tarfile strips its trailing slash. The source archive was not modified. Corrected inspection explicitly permits that single expected root directory, then retains exact inventory/blob/mode/link checks.
