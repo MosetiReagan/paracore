@@ -28,7 +28,7 @@ The working repository began clean at `31f8a99` with only a README. Work proceed
 ## Release gates
 
 - Run the configured installation matrix on native ARM64 and the remaining Ubuntu/Debian versions.
-- Measure 16-core/32 GiB and native ARM64 workloads. Current x86-64 evidence includes a four-vCPU/8 GiB scope and an eight-vCPU/16 GiB scope. [Benchmark reports](docs/benchmarking/README.md)
+- Measure the user-revised six-core/32 GiB and native ARM64 workloads. The user explicitly replaced the sixteen-core requirement on 2026-12-04; it is not a passing sixteen-core measurement. Current x86-64 evidence includes a four-vCPU/8 GiB scope and an eight-vCPU/16 GiB scope. [Benchmark reports](docs/benchmarking/README.md)
 - Collect the compatibility, performance, recovery and dependency evidence into a release certificate after the outstanding runs.
 
 ## Production remediation assignments (2026-12-03)
@@ -42,3 +42,7 @@ Continuation evidence now records all 112 combined worker tests, the full CLI, r
 ## Final continuation assignments (2026-12-04)
 
 The lead recovered both interrupted chats and preserved all existing work. The R11 database-deadline correction and its CI gate are integrated into frozen product source `f13295a18539f1519af0e46c0cfb590515bc757c`. Lead owns integration, final consolidated checks, the defect/security/regression records and the release verdict. Independent QA/security reviewer `/root/review` owns only its review harnesses and `remediation/evidence/review/`, using the existing review worktree to challenge R11, B08 and the combined fault/security gate. Release engineer `/root/release` owns `remediation/PLATFORM_CERTIFICATION.md`, `remediation/PERFORMANCE_RESULTS.md` and `remediation/evidence/release/`, using the existing release worktree for the exact source archive, four x86-64 container installers, ARM64 build-only check and controlled normal/contended measurements. Product fixes discovered during verification return to the lead before changing the frozen boundary. These are actual delegated agents; native ARM64, sixteen-core execution and hosted CI remain separate evidence requirements.
+
+## User-revised certification scope (2026-12-04)
+
+The user explicitly replaced the sixteen-core benchmark with an actually executed six-core benchmark and requested GitHub device authorization with workflow access to add hosted CI. The original audit and earlier release verdict remain historical records. Lead owns GitHub authorization/publication, workflow corrections, native ARM/CI evidence, roadmap/tasks and the consolidated release/platform reports. Release engineer `/root/release` owns `remediation/PERFORMANCE_RESULTS.md` and new six-core measurement evidence, using the existing release worktree and a disposable eight-vCPU guest constrained to affinity 0–5, 600% CPU, nominal 32 GiB and no swap. Three normal and three genuine contended samples must complete before the revised six-core requirement is marked complete. Independent reviewer `/root/review` owns read-only source/workflow/measurement review and its review evidence. No sixteen-core execution is inferred. EC2 Graviton and the configured native ARM64 hosted runners are candidate ways to obtain actual ARM execution; neither is a passing result until run.
