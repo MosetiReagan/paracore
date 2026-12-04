@@ -2,7 +2,9 @@
 
 **PRODUCTION HARDENED, CERTIFICATION INCOMPLETE**
 
-Local AI's original demonstrated functional failures have been corrected and retested within the recorded Linux x86-64 scope. The final continuation also integrates and independently verifies the stopped-PostgreSQL shutdown correction R11 and the dashboard timestamp correction B08. The actual unit, numerical, CLI, API/TLS, process-fault and browser runs pass. Native ARM64 execution, the sixteen-core performance tier and successful hosted CI on the release source remain unverified. This report does not authorize a production-ready label or assert compatibility beyond the executed matrix.
+Current certification scope (2026-12-04): the user explicitly replaced the sixteen-core benchmark requirement with six cores and requested GitHub device authorization to publish/run CI. **The revised six-core benchmark is COMPLETE within its measured scope:** three normal and three genuinely contended runs, six constrained vCPUs on an eight-vCPU guest, a nominal 32-GiB guest with about 31.37 GiB usable RAM, an asserted 32-GiB ceiling and no swap. Independent verification confirms all six forty-update runs and matching numerical outputs. This small workload does not establish full-memory capacity. Native ARM64 and hosted CI still require actual execution. The original sixteen-core requirement is superseded by the user and has no passing execution result. [Performance evidence and limits](PERFORMANCE_RESULTS.md).
+
+Local AI's original demonstrated functional failures have been corrected and retested within the recorded Linux x86-64 scope. The final continuation also integrates and independently verifies the stopped-PostgreSQL shutdown correction R11 and the dashboard timestamp correction B08. The actual unit, numerical, CLI, API/TLS, process-fault and browser runs pass. Native ARM64 execution and successful hosted CI on the release source remain unverified. This report does not authorize a production-ready label or assert compatibility beyond the executed matrix.
 
 ## Source and artifact identity
 
@@ -18,7 +20,7 @@ Local AI's original demonstrated functional failures have been corrected and ret
 | Lead final debug runtime SHA-256 | `dc49e3e97fdb3c86b26111e360491f13b5fc7dac595abc6f49f08c6d162acfc1` |
 | Pinned external CPU llama.cpp | `f727eab9afb29fbf6a8a0f1aed30c369a1949bbc` |
 
-Only `ROADMAP.md` and `TASKS.md` changed between the product boundary and archive source. Every runtime, numerical-worker, dashboard, dependency, installer, test and CI source blob is identical across those two commits. Separate builds may have different binary hashes because build paths and metadata differ; their source hashes and exact executable identities are retained in the evidence. Later commits complete excluded remediation reports and evidence, preserving this archive boundary rather than pretending every earlier execution tested a later commit. [Lead identities](evidence/lead/final-source-identities.json), [independent identities](evidence/review/final-source-identities.json), [audit preservation](evidence/lead/final-audit-preservation.json), [archive/platform provenance](PLATFORM_CERTIFICATION.md).
+Only `ROADMAP.md` and `TASKS.md` changed between the product boundary and archive source. Every runtime, numerical-worker, dashboard, dependency, installer, test and CI source blob is identical across those two commits. Separate builds may have different binary hashes because build paths and metadata differ; their source hashes and exact executable identities are retained in the evidence. The current continuation adds CI/browser-test/documentation changes with a separate source identity while preserving the tested runtime, worker, dashboard, installer and dependency blobs. The retained archive remains pinned; earlier executions are not silently attributed to a newer CI/test tree. [Original lead identities](evidence/lead/final-source-identities.json), [independent identities](evidence/review/final-source-identities.json), [audit preservation](evidence/lead/final-audit-preservation.json), [continuation source checks](evidence/lead/hosted-ci-continuation-static.json), [archive/platform provenance](PLATFORM_CERTIFICATION.md).
 
 ## Implemented behavior and architecture
 
@@ -45,9 +47,10 @@ Exact findings, changed components, original reproductions, tests and dispositio
 | Independent original-fault gate | All 57 data/API/security assertions pass, including original tokenizer95, process-death cleanup, upload/audit faults, queue/resume/capacity and database-loss recovery |
 | R11 independent regression | Unchanged stopped-backend probe reaps/exits in 5.081 seconds, versus the preserved baseline exceeding twelve seconds; all ten real deadline/control cases and a separate completed-publication/uncertain-acknowledgement control pass |
 | B08 independent browser | Eight native PostgreSQL timestamp instants pass through the actual API and headed dashboard; no browser errors |
+| Hosted browser harness, local verification | Sandbox-enabled Chromium passes the real dashboard workflow and all eight native PostgreSQL timestamp cases in headed and default headless modes. A deliberate assertion exit 23 during genuine training reaps the observed worker, removes fixtures and retains failure status. Independent SIGTERM cleanup is separately exercised. These are native x86-64 local checks, with exact harness hashes retained; hosted/ARM success is not inferred. [Browser evidence and commands](evidence/frontend/hosted-ci-local-20261204/REPORT.md) |
 | Packaging/install/platform | Source archive reproducibility, manifest/inventory and tamper checks pass. All four x86-64 container installer/upgrade/rollback/data-preserving-uninstall suites pass: Ubuntu 22.04 and Debian 12 on byte-identical product source `f13295a`; Ubuntu 24.04 and Debian 13 on exact archive `6dcb3a0`. ARM64 cross-link passes as build-only evidence. [Exact platform scope](PLATFORM_CERTIFICATION.md) |
 | Dependencies/static gates | Fresh 2026-12-04 OSV scan of 229 Rust versions, uv scan of 36 dependencies and npm's 302-entry resolved scope report zero known advisories; shell/workflow checks pass |
-| Performance | Twelve final-source samples pass: three repetitions each for four CPUs/four threads, eight CPUs/four threads, eight CPUs/eight threads and four CPUs/four threads under measured competing CPU load. All finish forty updates and identical 32-token greedy output; no outliers are discarded. The guest was removed after worker/load absence checks. [Rates, variability, controls and raw evidence](PERFORMANCE_RESULTS.md); smaller hosts do not establish sixteen-core or native ARM64 behavior |
+| Performance | Eighteen samples on archive `6dcb3a0` pass: the earlier twelve four/eight-CPU samples plus three normal and three contended six-CPU/six-thread runs. Every sample completes forty updates and identical 32-token greedy output. Six-core median training throughput is 2,898.895 targets/s normally and 163.415 under contention. No outliers are discarded; both disposable guests were removed after cleanup checks. The user-revised six-core requirement is complete within the stated limits. [Rates, variability, controls and raw evidence](PERFORMANCE_RESULTS.md) |
 
 The [regression record](REGRESSION_RESULTS.md) links exact commands, source/binary identities, JUnit and original negative probes. Earlier measurements keep their original revisions. The [independent review](evidence/review/INDEPENDENT_REVIEW.md) distinguishes independent closure from author checks and records the final platform/performance/artifact/document disposition. The [retained evidence inventory](evidence/MANIFEST.sha256) binds the actual evidence files. This report does not invent a line/branch coverage percentage, native execution from cross-compilation, or language quality from a tiny model's loss.
 
@@ -57,15 +60,30 @@ The original remediation assigned actual separate data, ML, Rust, frontend, rele
 
 For this final continuation, the lead inspected and integrated the completed R11/CI commits, reran consolidated validation and owns the release verdict. Fresh independent reviewer `/root/review` owns adversarial source review, original R11/B08 retests, real data/API/security gates and review evidence; that agent authored no product fix. Release engineer `/root/release` owns package/platform/installer evidence, dependency/static checks and controlled performance measurements. Both use the existing isolated worktrees with exclusive file ownership. Agent completion messages are supported by inspected diffs, actual retained outputs and lead verification.
 
+The recovered hosted-CI continuation uses three actual specialists in the existing worktrees: release rechecks six-core measurements/provenance/guest cleanup, browser engineering owns the native hosted runner and assertion adapter, and independent QA/security reviews the exact workflow/harness/measurement/report changes and exercises interruption cleanup. Lead integrates their commits, fixes the reproduced Debian CI dependency omission, validates the combined source and owns authorization/publication. The product architecture, numerical dependencies and installer behavior remain unchanged.
+
 ## Security and remaining certification requirements
 
 No unresolved critical or high application finding is demonstrated in the tested scope. Authentication, namespace/file handling, upload integrity, denial logging and the local GGUF HTTP origin boundary have actual fault/negative tests; advisory scans are additional evidence. The complete threat model and reliability limits are in [security closure](SECURITY_CLOSURE.md).
 
-Three external requirements prevent certification:
+The remaining active certification requirements and completed revised benchmark are:
 
 1. **Native ARM64:** obtain actual ARM hardware/native virtual machines and execute Ubuntu/Debian installation, worker numerics, recovery, API/browser, exports/inference and removal. The recorded aarch64 link establishes build compatibility only. Native legacy cgroup v1 operation is also unverified.
-2. **Sixteen cores / 32 GiB:** obtain a real sixteen-core allocation with verified CPU/memory/no-swap controls and run the same pinned workload. The available account's verified maximum is eight vCPUs; four/eight-core results cannot be extrapolated.
-3. **Hosted CI:** the existing GitHub CLI can read the private repository and reports push access, but its OAuth grant lacks the separate `workflow` scope; the connected App route remains unavailable. The remote has no published workflows/runs. Obtain suitable workflow authorization, publish the reviewed source/workflow branch and retain successful CI plus installation matrix executions for its exact source. No source was pushed and no workflow was dispatched during these checks.
+2. **Performance scope, user revised — COMPLETE:** the previous requirement was sixteen cores / 32 GiB. On 2026-12-04 the user replaced it with six-core verification. Three normal and three contended runs completed with verified affinity/quota/memory/no-swap, numerical agreement, six clean load-child exits and independent review. The report discloses constrained vCPUs and usable memory; no full-capacity memory or sixteen-core execution is claimed.
+3. **Hosted CI:** the existing GitHub CLI can read the private repository and reports push access, but its OAuth grant lacks the separate `workflow` scope; the connected App route remains unavailable. The remote has no published workflows. A fresh device authorization was initiated at the user's prior request and awaits human approval. Publish the reviewed source/workflow branch after authorization, then retain successful CI and installation matrix executions for its exact source. No source was pushed and no workflow was dispatched during these checks. [Fresh access evidence](evidence/lead/hosted-ci-continuation-access.log).
+
+After the GitHub device grant includes `workflow`, publish this branch and inspect
+both workflows for the exact pushed revision:
+
+```bash
+git push --set-upstream origin remediation/production-hardening-20261203
+gh run list --repo MosetiReagan/local_ai \
+  --branch remediation/production-hardening-20261203 --commit "$(git rev-parse HEAD)"
+```
+
+The branch push triggers CI and the installation matrix. Retain each run/job
+conclusion, native environment transcript and artifact before revising the
+certification verdict; definitions and a successful push alone do not close it.
 
 Distribution userspaces in x86-64 containers share the host kernel; they do not establish every distribution's stock-kernel behavior. The service remains a single-operator application with workers sharing its UID, trusted local GGUF clients and a trusted private Gloo network. Audit/disk retention is operator-managed. Spool unlinking does not securely erase snapshots or backups. Database and project artifacts require coordinated backup; schema rollback requires the matching PostgreSQL backup. Physical power loss and exhaustive dependency/reachability proofs are not established. The historical intermittent native Gloo abort has no captured failing C++ stack; the deterministic retained-group defect is fixed and actual clean-lifetime/stress/recovery evidence passes, with that historical causal limit retained.
 
@@ -85,4 +103,4 @@ local-ai hardware
 local-ai-manage doctor
 ```
 
-The [deployment guide](../docs/deployment/README.md) gives PostgreSQL provisioning, a private token file, loopback serving, upgrade, database backup/restore and data-preserving uninstall. Source packages intentionally omit audit/remediation evidence; retain this Git branch and its reports alongside the artifact. Completing the three external requirements and reviewing their actual results is required before changing the release classification.
+The [deployment guide](../docs/deployment/README.md) gives PostgreSQL provisioning, a private token file, loopback serving, upgrade, database backup/restore and data-preserving uninstall. Source packages intentionally omit audit/remediation evidence; retain this Git branch and its reports alongside the artifact. Completing native ARM64 and hosted CI execution and reviewing their actual results is required before changing the release classification.

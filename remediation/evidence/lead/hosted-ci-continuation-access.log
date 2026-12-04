@@ -1,0 +1,38 @@
+recorded_utc=2026-12-04T09:27:44.166113+00:00
+$ run
+No toolkits enabled for this team yet.
+Browse with `run list`, connect with `run auth <toolkit>`.
+exit_code=0
+$ run auth
+Nothing connected yet. `run auth <toolkit>` to start.
+exit_code=0
+$ run remediation/evidence/release/probe-hosted-ci-final.run.ts
+Error: metadata require failed (400 Bad Request): EnableAutomationToolkits at home: home can't be reached from nyc right now: changes to accounts, keys and org settings wait until it is back (machines in nyc work as usual)
+exit_code=1
+$ gh auth status
+github.com
+  ✓ Logged in to github.com account MosetiReagan (/home/boxd/.config/gh/hosts.yml)
+  - Active account: true
+  - Git operations protocol: https
+  - Token: <omitted>
+  - Token scopes: 'gist', 'read:org', 'repo'
+
+  Tip: you can give boxd access to your GitHub repos and enjoy a hassle free git experience! Just sayin..
+  Connect from https://app.boxd.sh — or for organization VMs, ask your org admin
+  to install the boxd GitHub App (console -> Integrations).
+exit_code=0
+$ gh api repos/MosetiReagan/local_ai --jq {full_name,private,default_branch,permissions}
+{"default_branch":"main","full_name":"MosetiReagan/local_ai","permissions":{"admin":true,"maintain":true,"pull":true,"push":true,"triage":true},"private":true}
+
+  Tip: you can give boxd access to your GitHub repos and enjoy a hassle free git experience! Just sayin..
+  Connect from https://app.boxd.sh — or for organization VMs, ask your org admin
+  to install the boxd GitHub App (console -> Integrations).
+exit_code=0
+$ gh api repos/MosetiReagan/local_ai/actions/workflows --jq {total_count,workflows:[.workflows[]|{id,path,state}]}
+{"total_count":0,"workflows":[]}
+
+  Tip: you can give boxd access to your GitHub repos and enjoy a hassle free git experience! Just sayin..
+  Connect from https://app.boxd.sh — or for organization VMs, ask your org admin
+  to install the boxd GitHub App (console -> Integrations).
+exit_code=0
+A new gh device authorization was started at the user's prior request. The human approval remains pending. No push or workflow dispatch was attempted. Device codes and credential material are intentionally excluded.

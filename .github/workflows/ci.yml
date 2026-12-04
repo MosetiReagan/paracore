@@ -7,8 +7,13 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   runtime:
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +37,17 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Record native runner and source identity
+        run: |
+          {
+            git rev-parse HEAD
+            uname -a
+            cat /etc/os-release
+            lscpu
+            free -b
+            cat /proc/self/cgroup
+            sha256sum Cargo.lock uv.lock dashboard/package-lock.json
+          } | tee "$RUNNER_TEMP/runtime-environment.log"
       - name: Install pinned Rust toolchain
         run: rustup toolchain install --profile minimal --component rustfmt --component clippy
       - name: Check formatting
@@ -97,6 +113,7 @@ jobs:
         with:
           name: runtime-remediation-${{ matrix.runner }}
           path: |
+            ${{ runner.temp }}/runtime-environment.log
             ${{ runner.temp }}/runtime-remediation.log
             ${{ runner.temp }}/runtime-hardening.log
             ${{ runner.temp }}/runtime-backlog.log
@@ -104,6 +121,7 @@ jobs:
           if-no-files-found: warn
 
   worker:
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -137,8 +155,18 @@ jobs:
           echo "LOCAL_AI_LLAMA_SERVER=$llama_source/build/bin/llama-server" >> "$GITHUB_ENV"
       - name: Verify CPU PyTorch and run tests
         run: |
-          uv run --locked python -c 'import torch; assert torch.version.cuda is None and torch.version.hip is None'
-          uv run --locked pytest --junitxml="$RUNNER_TEMP/worker-results.xml"
+          {
+            git rev-parse HEAD
+            uname -a
+            cat /etc/os-release
+            lscpu
+            free -b
+            sha256sum Cargo.lock uv.lock
+            uv --version
+            uv run --locked python -c 'import platform,torch; assert torch.version.cuda is None and torch.version.hip is None; print(platform.platform(), torch.__version__, torch.__config__.show())'
+          } | tee "$RUNNER_TEMP/worker-environment.log"
+          uv run --locked pytest --junitxml="$RUNNER_TEMP/worker-results.xml" \
+            2>&1 | tee "$RUNNER_TEMP/worker-tests.log"
       - name: Build the Rust CLI for the independent ML regression workflow
         run: |
           rustup toolchain install --profile minimal
@@ -149,13 +177,90 @@ jobs:
           uv run --locked python tests/e2e/verify_ml_remediation.py \
             --binary target/debug/local-ai --llama-server "$LOCAL_AI_LLAMA_SERVER" \
             2>&1 | tee "$RUNNER_TEMP/ml-remediation.log"
+      - name: Measure native CPU preparation, training, evaluation and inference
+        run: |
+          uv run --locked python tests/e2e/benchmark_cli.py \
+            --binary target/debug/local-ai --revision "$GITHUB_SHA" --threads 2 \
+            --repeats 3 --with-evaluation --with-inference \
+            > "$RUNNER_TEMP/native-cpu-benchmark.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: worker-remediation-${{ matrix.runner }}
           path: |
+            ${{ runner.temp }}/worker-environment.log
+            ${{ runner.temp }}/worker-tests.log
             ${{ runner.temp }}/worker-results.xml
             ${{ runner.temp }}/ml-remediation.log
+            ${{ runner.temp }}/native-cpu-benchmark.json
+          if-no-files-found: warn
+
+  browser:
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL for the real dashboard workflow
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "0.13.7"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - name: Build the actual service, worker and dashboard
+        run: |
+          rustup toolchain install --profile minimal
+          cargo build --locked --workspace
+          uv sync --locked --python 3.12
+          npm --prefix dashboard ci
+          npm --prefix dashboard run build
+      - name: Install pinned native Chromium and browser CLI
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-save --package-lock=false playwright@1.57.0
+          "$RUNNER_TEMP/browser-tools/node_modules/.bin/playwright" install --with-deps chromium
+          npm install -g agent-browser@0.34.0
+          browser_binary=$(node -e 'process.stdout.write(require(process.argv[1]).chromium.executablePath())' \
+            "$RUNNER_TEMP/browser-tools/node_modules/playwright")
+          echo "LOCAL_AI_CHROMIUM=$browser_binary" >> "$GITHUB_ENV"
+      - name: Record native browser runner identity
+        run: |
+          {
+            git rev-parse HEAD
+            uname -a
+            cat /etc/os-release
+            lscpu
+            free -b
+            node --version
+            agent-browser --version
+            "$LOCAL_AI_CHROMIUM" --version
+            sha256sum Cargo.lock uv.lock dashboard/package-lock.json target/debug/local-ai
+            uv run --locked python -c 'import platform,torch; assert torch.version.cuda is None and torch.version.hip is None; print(platform.platform(), torch.__version__, torch.__config__.show())'
+          } | tee "$RUNNER_TEMP/browser-environment.log"
+      - name: Verify the real dashboard and native database timestamps
+        run: |
+          uv run --locked python tests/e2e/verify_hosted_dashboard.py \
+            --source "$GITHUB_WORKSPACE" --binary target/debug/local-ai \
+            --python .venv/bin/python --postgres-bin "$(pg_config --bindir)" \
+            --browser "$LOCAL_AI_CHROMIUM" --output "$RUNNER_TEMP/dashboard-browser" \
+            2>&1 | tee "$RUNNER_TEMP/browser-workflow.log"
+      - name: Retain browser assertions, screenshots and environment
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-remediation-${{ matrix.runner }}
+          path: |
+            ${{ runner.temp }}/browser-environment.log
+            ${{ runner.temp }}/browser-workflow.log
+            ${{ runner.temp }}/dashboard-browser/**
           if-no-files-found: warn
 
   rust-dependencies:

@@ -1,0 +1,93 @@
+{
+  "utc": "2026-12-04T09:30:24.796116+00:00",
+  "base_revision": "0775e9f3dc0b984016db840dbc731b0a0f047cdd",
+  "base_archive_revision": "6dcb3a0b74ca27a1877140e5d001f94bdf8ae72d",
+  "checks": [
+    {
+      "name": "unchanged_runtime_worker_dashboard_installer_locks",
+      "files": 54,
+      "result": "PASS"
+    },
+    {
+      "name": "native_matrices_permissions_bash_failures_debian_dependency",
+      "result": "PASS"
+    },
+    {
+      "command": [
+        "go",
+        "run",
+        "github.com/rhysd/actionlint/cmd/actionlint@v1.7.7",
+        ".github/workflows/ci.yml",
+        ".github/workflows/install.yml"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "shellcheck",
+        "scripts/install.sh",
+        "scripts/local-ai-launch.sh",
+        "scripts/package.sh",
+        "scripts/test-install.sh",
+        "scripts/test-package.sh"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "ruff",
+        "check",
+        "tests/e2e"
+      ],
+      "exit_code": 0,
+      "stdout": "All checks passed!\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "ruff",
+        "format",
+        "--check",
+        "tests/e2e"
+      ],
+      "exit_code": 0,
+      "stdout": "13 files already formatted\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "name": "sixcpu_summary_byte_equality",
+      "result": "PASS"
+    },
+    {
+      "name": "genuine_logged_upstream_failure",
+      "exit_code": 23,
+      "result": "PASS"
+    }
+  ],
+  "source_sha256": {
+    ".github/workflows/ci.yml": "22a67d7d936116247c8126bfec647fc641141e999c542efe6d09bf33f9b511fa",
+    ".github/workflows/install.yml": "40b5789766c24dd2e8c9015bd50bd5a7a41d2b4455576fbb1782851c0e1d2ee8"
+  },
+  "hosted_ci": "unverified; workflow authorization pending",
+  "native_arm64": "unverified; no native execution"
+}

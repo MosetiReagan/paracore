@@ -31,3 +31,28 @@ Point the test at an empty, disposable PostgreSQL database. It exercises the rea
 DATABASE_URL="postgresql:///local_ai_test?host=/var/run/postgresql&user=$USER" \
   uv run --locked python tests/e2e/verify_api.py --binary target/debug/local-ai --verify-tls
 ```
+
+## Hosted dashboard checks
+
+The CI browser matrix is configured to run the real dashboard workflows and all
+eight native PostgreSQL timestamp cases on x86-64 and ARM64. Each suite creates
+its own local PostgreSQL cluster, authenticated Rust service, CPU worker, Chromium
+profile and agent-browser session. The runner removes temporary credentials and generated
+datasets/models and retains assertions, screenshots, logs and source hashes.
+
+Build the Rust binary and dashboard, install the locked worker, PostgreSQL tools,
+agent-browser `0.34.0` and Playwright `1.57.0` Chromium with its system dependencies.
+Run as an unprivileged user, supplying the native Chromium executable:
+
+```bash
+uv run --locked python tests/e2e/verify_hosted_dashboard.py \
+  --source "$PWD" --binary target/debug/local-ai --python .venv/bin/python \
+  --postgres-bin "$(pg_config --bindir)" --browser /path/to/chromium \
+  --output /tmp/local-ai-browser-evidence
+```
+
+Use an empty output directory for each execution. Chromium runs headless by
+default; pass `--headed` on a configured desktop to watch the same checks.
+Sandboxing remains enabled unless `--browser-no-sandbox` is explicitly supplied.
+Local execution and valid CI definitions do not establish native ARM or hosted
+success; the release report records the actual executed scope.
