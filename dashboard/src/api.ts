@@ -229,7 +229,7 @@ export function errorMessage(error: unknown) {
     return 'The server rejected this access token.';
   }
   if (error instanceof TypeError) {
-    return 'Could not reach the Local AI API.';
+    return 'Could not reach the Paracore API.';
   }
   return error instanceof Error ? error.message : 'The request failed.';
 }

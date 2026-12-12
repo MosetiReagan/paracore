@@ -14,12 +14,29 @@ from pathlib import Path
 
 import torch
 from torch import Tensor, distributed, nn
+from torch.nn.parallel import DistributedDataParallel
 
 from .config import integer
 
 _RANK_FIELDS = {"rank", "world_size", "master_addr", "master_port", "timeout_seconds", "interface"}
 _DNS_LABEL = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\Z")
 _INTERFACE = re.compile(r"[a-zA-Z0-9_.:-]{1,15}\Z")
+
+
+def _sum_bucket(
+    state: dict[str, bool], bucket: distributed.GradBucket
+) -> torch.futures.Future[Tensor]:
+    if state["warming_up"]:
+        # The preparation pass has zero rows on every rank. Its zero gradients
+        # only teach DDP the graph's bucket order; no network transfer is needed.
+        future = torch.futures.Future()
+        future.set_result(bucket.buffer())
+        return future
+    # DDP's default reducer averages ranks. Our loss is a sum, normalized by
+    # the global number of non-padding targets after the accumulation window.
+    # Keep that objective while letting DDP overlap ready buckets with backward.
+    work = distributed.all_reduce(bucket.buffer(), op=distributed.ReduceOp.SUM, async_op=True)
+    return work.get_future().then(lambda future: future.value()[0])
 
 
 def _tcp_endpoint(value: object, port: int) -> str:
@@ -67,10 +84,21 @@ class GlooRank:
         if any(not torch.equal(peer, local) for peer in peers):
             raise ValueError(error)
 
-    def broadcast_model(self, model: nn.Module) -> None:
-        with torch.no_grad():
-            for parameter in model.parameters():
-                distributed.broadcast(parameter, src=0)
+    def wrap_model(self, model: nn.Module) -> DistributedDataParallel:
+        # Construct before restoring a checkpoint and preserve each rank's RNG
+        # for fresh runs as well. DDP also broadcasts the initial model state.
+        with torch.random.fork_rng(devices=[]):
+            parallel = DistributedDataParallel(model, gradient_as_bucket_view=True)
+            state = {"warming_up": True}
+            parallel.register_comm_hook(state, _sum_bucket)
+            # DDP normally rebuilds its initial single bucket after the first
+            # backward. Establish a stable order before both fresh and resumed
+            # training, so regrouping gradients cannot change Gloo rounding on
+            # the first restored update. Zero rows avoid real model computation.
+            parallel(torch.empty((0, 1), dtype=torch.int64)).sum().backward()
+            model.zero_grad(set_to_none=True)
+            state["warming_up"] = False
+        return parallel
 
     def broadcast_step(self, step: int) -> int:
         value = torch.tensor([step], dtype=torch.int64)
@@ -81,15 +109,9 @@ class GlooRank:
         start = self.rank * batch_size
         return tokens[start : start + batch_size]
 
-    def reduce(self, model: nn.Module, loss_sum: float, target_count: int) -> tuple[float, int]:
+    def reduce(self, loss_sum: float, target_count: int) -> tuple[float, int]:
         totals = torch.tensor([loss_sum, target_count], dtype=torch.float64)
         distributed.all_reduce(totals, op=distributed.ReduceOp.SUM)
-        for parameter in model.parameters():
-            if not parameter.requires_grad:
-                continue
-            if parameter.grad is None:
-                parameter.grad = torch.zeros_like(parameter)
-            distributed.all_reduce(parameter.grad, op=distributed.ReduceOp.SUM)
         return float(totals[0].item()), int(totals[1].item())
 
     def rng_states(self) -> tuple[Tensor, ...]:

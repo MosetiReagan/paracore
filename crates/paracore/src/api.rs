@@ -50,9 +50,9 @@ pub struct ServeArgs {
     pub bind: SocketAddr,
     #[arg(long)]
     pub workspace: PathBuf,
-    #[arg(long, env = "LOCAL_AI_TOKEN_FILE")]
+    #[arg(long, env = "PARACORE_TOKEN_FILE")]
     pub token_file: PathBuf,
-    #[arg(long, env = "LOCAL_AI_PYTHON", default_value = "python3")]
+    #[arg(long, env = "PARACORE_PYTHON", default_value = "python3")]
     pub python: PathBuf,
     #[arg(long, default_value_t = 1)]
     pub max_jobs: usize,
@@ -82,7 +82,7 @@ pub struct ServeArgs {
     pub worker_memory_limit_bytes: Option<u64>,
     #[arg(long, default_value_t = 256 * 1024 * 1024)]
     pub max_upload_bytes: usize,
-    #[arg(long, env = "LOCAL_AI_DASHBOARD")]
+    #[arg(long, env = "PARACORE_DASHBOARD")]
     pub dashboard: Option<PathBuf>,
     #[arg(long, requires_all = ["tls_cert", "tls_key"])]
     pub allow_remote: bool,
@@ -416,7 +416,7 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         .custom_flags(libc::O_NOFOLLOW)
         .open(workspace.join(".local-ai.lock"))?;
     lock.try_lock()
-        .context("Another Local AI service owns this workspace")?;
+        .context("Another Paracore service owns this workspace")?;
     let workspace_path = workspace.to_str().context("Workspace path must be UTF-8")?;
     let project_root = workspace.join("projects");
     ensure_private_directory(&workspace)?;
@@ -445,7 +445,7 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
                 .bind(LOCK_KEY)
                 .fetch_one(&mut *owner)
                 .await?;
-            ensure!(acquired, "A Local AI service already owns this database");
+            ensure!(acquired, "A Paracore service already owns this database");
             sqlx::migrations().run(&mut *owner).await?;
             sqlx::query("INSERT INTO instance_workspace (path) VALUES ($1) ON CONFLICT DO NOTHING")
                 .bind(workspace_path)

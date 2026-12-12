@@ -16,3 +16,17 @@ Statuses describe the acceptance evidence in [TASKS.md](TASKS.md). Tests with na
 | M9 Installation | VERIFIED | Source installation, upgrade, rollback and data-preserving uninstall exercised on native x86-64 and ARM64 runners across Ubuntu 22.04/24.04 and Debian 12/13 container userspaces |
 | M10 Distributed | VERIFIED | Authenticated SSH across two x86-64 VMs, worker loss, bit-exact recovery and measured two-rank scaling |
 | M11 Certification | SEE REPORT | The revised six-core performance gate is complete. Corrected source `7b5df37` passed CI and the installation matrix, including native x86-64 and ARM64 runner jobs. Focused stock-kernel profile probes passed on Ubuntu 22.04/24.04 and Debian 12/13; native Ubuntu 22.04 cgroup v1 CPU/memory observation passed. Full application suites on those kernels and worker admission/recovery under v1 remain unverified. See the [release candidate report](remediation/RELEASE_CANDIDATE_REPORT.md) |
+| M12 Product identity | VERIFIED | Paracore brand, CLI/package/archive names and dashboard identity updated; legacy commands/configuration and persisted install/workspace data remain supported. Clean-snapshot package and installer checks passed on Linux x86-64 |
+
+
+## CPU DDP acceleration and AWS access (2026-12-05)
+
+- Native CPU DDP/Gloo buckets with asynchronous SUM, accumulation-aware synchronization, safe empty-rank behavior and unchanged checkpoint artifacts are implemented. Same-engine three-rank multi-bucket recovery and loading existing manual-reducer checkpoints were exercised. Mixed reducer versions reject before initialization.
+- Final Linux x86-64 worker suite: 113 passed, eight llama.cpp-runtime skips. Actual Rust coordinator training equivalence, rank-loss/exact recovery and disagreement checks pass. Full maintained Python lint/format and Rust formatting pass.
+- [Controlled local measurements](docs/benchmarking/ddp-cpu-2026-12-05.md) show 1.838x / 1.231x update-throughput gains and 15.07% / 11.41% shorter worker wall times for the control / 9.64M-parameter workload versus the former reducer at the same two-rank CPU allocation. This is loopback/tmpfs evidence, not EC2 or 1B scaling evidence.
+- [AWS MCP setup](docs/deployment/aws-mcp.md) identifies the official managed service, verified client configuration examples and IAM boundaries. Authentication and bounded provisioning remain operator setup; no AWS resources were created.
+- Open work remains real multi-host/EC2 cost and throughput measurement, the new DDP path on native ARM64, and 1B-size memory/runtime pilots. Model/state sharding and pipeline parallelism remain separate features.
+
+## GitHub publication checks (2026-12-12)
+
+The current Paracore rename, CPU DDP changes and retained benchmark documentation passed fresh Linux x86-64 Rust, Python, dashboard, CLI, distributed recovery, PostgreSQL/API/TLS and source-package checks, with independent QA and source/security review. Publication review also corrected a long-benchmark output-pipe stall and a procfs disappearance race in the lifecycle test. Eight llama.cpp cases remain skipped locally; fresh hosted/native ARM64, full installer-matrix and headed-browser results remain separate evidence. See [publication validation and scope](TASKS.md#github-publication-2026-12-12).

@@ -1,6 +1,6 @@
-# Local AI
+# Paracore
 
-Local AI is a production-scoped, single-operator platform for preparing data, training and fine-tuning language models, evaluating checkpoints, exporting GGUF, and serving inference on Linux CPUs. Rust handles the CLI, resource admission, job lifecycle and authenticated API. Isolated Python workers run the locked CPU-only PyTorch operations. PostgreSQL stores management state; datasets, model files and checkpoints stay in the operator's project workspace.
+Paracore is a production-scoped, single-operator platform for preparing data, training and fine-tuning language models, evaluating checkpoints, exporting GGUF, and serving inference on Linux CPUs. Rust handles the CLI, resource admission, job lifecycle and authenticated API. Isolated Python workers run the locked CPU-only PyTorch operations. PostgreSQL stores management state; datasets, model files and checkpoints stay in the operator's project workspace.
 
 ## Release scope
 
@@ -8,7 +8,7 @@ This release is intended for a dedicated operator account on Linux x86-64 or ARM
 
 The tested performance scope is six constrained CPU cores, with normal and contended runs. Focused hardware-profile checks also ran on the stock kernels for all four listed distributions. Full application suites were not run on each of those stock kernels. Cgroup v1 CPU and memory observation was smoke-tested on Ubuntu 22.04; full worker admission, lifecycle and recovery under v1 were not tested. Use the default cgroup v2 configuration for production deployments. These coverage limits define the release boundary; they are not claims of broader certification.
 
-Local AI is designed for one trusted operator, not as a multitenant sandbox. Workers share the service account's UID. GPU execution is not supported; workloads use CPU tensors. Training examples and lower evaluation loss do not establish language quality.
+Paracore is designed for one trusted operator, not as a multitenant sandbox. Workers share the service account's UID. GPU execution is not supported; workloads use CPU tensors. Training examples and lower evaluation loss do not establish language quality.
 
 ## Install
 
@@ -24,18 +24,18 @@ The installer uses Rust 1.100.1, uv 0.13.7 and Python 3.12. Install [Rustup](htt
 Verify the archive checksum using a copy obtained from a trusted release channel, then verify the extracted source manifest before installing:
 
 ```bash
-archive='local-ai-<full-commit-hash>.tar.gz' # Replace the placeholder with the exact archive filename.
+archive='paracore-<full-commit-hash>.tar.gz' # Replace the placeholder with the exact archive filename.
 sha256sum --check "$archive.sha256"
 tar -xzf "$archive"
 cd "${archive%.tar.gz}"
 sha256sum --check --strict SOURCE_MANIFEST.sha256
 ./scripts/install.sh
 export PATH="$HOME/.local/bin:$PATH"
-local-ai hardware
-local-ai-manage doctor
+paracore hardware
+paracore-manage doctor
 ```
 
-The installer builds the runtime, CPU worker and dashboard on the target machine. It can also install the CLI and worker without Node.js using `./scripts/install.sh install --without-dashboard`. The default installation paths are `$HOME/.local/share/local-ai` and `$HOME/.local/bin`; see the deployment guide to override them.
+The installer builds the runtime, CPU worker and dashboard on the target machine. It can also install the CLI and worker without Node.js using `./scripts/install.sh install --without-dashboard`. It installs `paracore` and `paracore-manage`, with `local-ai` and `local-ai-manage` retained as command aliases. The managed release root remains `$HOME/.local/share/local-ai` so upgrades reuse existing installations; see the deployment guide to override it.
 
 ## Run a local CPU workflow
 
@@ -47,19 +47,19 @@ for n in $(seq 1 30); do
     printf 'Document %s. Train a domain language model with repeatable CPU workloads.\n' "$n"
 done > workspace/corpus.txt
 
-local-ai run prepare_dataset --workspace workspace --spec - <<'JSON'
+paracore run prepare_dataset --workspace workspace --spec - <<'JSON'
 {"sources":["corpus.txt"],"output":"datasets/demo","vocab_size":300,"block_size":16,"validation_fraction":0.2}
 JSON
 
-local-ai run train --workspace workspace --spec - <<'JSON'
+paracore run train --workspace workspace --spec - <<'JSON'
 {"dataset":"datasets/demo","output":"runs/demo","steps":10,"batch_size":2,"checkpoint_every":2}
 JSON
 
-local-ai run evaluate --workspace workspace --spec - <<'JSON'
+paracore run evaluate --workspace workspace --spec - <<'JSON'
 {"dataset":"datasets/demo","model":"runs/demo/model"}
 JSON
 
-local-ai run infer --workspace workspace --spec - <<'JSON'
+paracore run infer --workspace workspace --spec - <<'JSON'
 {"model":"runs/demo/model","prompt":"Document","max_new_tokens":8}
 JSON
 ```
@@ -74,13 +74,13 @@ For a local PostgreSQL service using peer authentication, provision a role and d
 
 ```bash
 sudo -u postgres createuser -- "$USER"
-sudo -u postgres createdb --owner="$USER" local_ai
+sudo -u postgres createdb --owner="$USER" paracore
 ```
 
 Then start the API as the database-owning service account:
 
 ```bash
-export DATABASE_URL="postgresql:///local_ai?host=/var/run/postgresql&user=$USER"
+export DATABASE_URL="postgresql:///paracore?host=/var/run/postgresql&user=$USER"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/local-ai"
 workspace="${XDG_DATA_HOME:-$HOME/.local/share}/local-ai-projects"
 mkdir -p -- "$workspace"
@@ -90,7 +90,7 @@ mkdir -p -- "$workspace"
     set -o noclobber
     openssl rand -hex 32 > "$config_dir/api-token"
 )
-local-ai serve --workspace "$workspace" --token-file "$config_dir/api-token"
+paracore serve --workspace "$workspace" --token-file "$config_dir/api-token"
 ```
 
 Run the foreground service under your process manager for restart and log handling. The dashboard is available at `http://127.0.0.1:8020/`; enter the token created above. `GET /healthz` reports service/database health without exposing connection details.
@@ -101,9 +101,9 @@ Run the foreground service under your process manager for restart and log handli
 - Treat local origin-less GGUF clients as trusted. Run distributed Gloo jobs only across a trusted private network; Gloo does not provide its own authentication or encryption.
 - Back up PostgreSQL and project files together. A software rollback does not reverse database schema migrations; restoring an older schema requires the matching database backup.
 - Keep disk space and audit/database retention under operator control. File unlinking does not erase copies in snapshots, copy-on-write layers or backups.
-- Monitor `local-ai-manage doctor`, API health, service logs, free disk and PostgreSQL. Before an upgrade, stop or account for running jobs and take coordinated backups.
+- Monitor `paracore-manage doctor`, API health, service logs, free disk and PostgreSQL. Before an upgrade, stop or account for running jobs and take coordinated backups.
 
-Upgrade by verifying and installing a newer source archive with the same install paths, then restart the API. Use `local-ai-manage rollback` to select the previous installed build. Stop jobs and the service before `local-ai-manage uninstall`; project data, configuration and database state are preserved. Full procedures are in [the deployment guide](docs/deployment/README.md).
+Upgrade by verifying and installing a newer source archive with the same install paths, then restart the API. Use `paracore-manage rollback` to select the previous installed build. Stop jobs and the service before `paracore-manage uninstall`; project data, configuration and database state are preserved. Full procedures are in [the deployment guide](docs/deployment/README.md).
 
 ## Development and verification
 
@@ -116,4 +116,4 @@ Read [architecture](ARCHITECTURE.md), [API contract](docs/architecture/http-api.
 
 The package test checks reproducible archives, exact source inventory, permissions, checksums, tamper detection and rejection of unsafe inputs. `scripts/test-install.sh` exercises installed CPU workflows, checkpoint recovery, failed upgrade, rollback and data-preserving uninstall; it requires build prerequisites and network access for locked dependencies.
 
-Local AI is available under the [Apache License 2.0](LICENSE).
+Paracore is available under the [Apache License 2.0](LICENSE).

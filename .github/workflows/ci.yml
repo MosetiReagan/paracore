@@ -60,19 +60,19 @@ jobs:
         run: cargo build --locked --workspace
       - name: Compare runtime hardware detection with Linux procfs and sysfs
         run: |
-          python3 audit/evidence/rust/check_hardware.py target/debug/local-ai \
+          python3 audit/evidence/rust/check_hardware.py target/debug/paracore \
             | tee "$RUNNER_TEMP/runtime-hardware.log"
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           version: "0.13.7"
       - name: Verify the CPU workflow through the installed worker interface
-        run: uv run --locked --python 3.12 python tests/e2e/verify_cli.py --binary target/debug/local-ai
+        run: uv run --locked --python 3.12 python tests/e2e/verify_cli.py --binary target/debug/paracore
       - name: Verify the HTTP service with PostgreSQL
         env:
           DATABASE_URL: postgresql://local_ai:local_ai_test@127.0.0.1:5432/local_ai_test
-        run: uv run --locked --python 3.12 python tests/e2e/verify_api.py --binary target/debug/local-ai --verify-tls
+        run: uv run --locked --python 3.12 python tests/e2e/verify_api.py --binary target/debug/paracore --verify-tls
       - name: Verify coordinated CPU training and rank recovery
-        run: uv run --locked --python 3.12 python tests/e2e/verify_distributed.py --binary target/debug/local-ai
+        run: uv run --locked --python 3.12 python tests/e2e/verify_distributed.py --binary target/debug/paracore
       - name: Install native PostgreSQL tools for independent fault tests
         run: |
           sudo apt-get update
@@ -81,7 +81,7 @@ jobs:
         shell: bash
         run: |
           uv run --locked --python 3.12 python tests/e2e/verify_remediation.py \
-            --binary target/debug/local-ai --python .venv/bin/python \
+            --binary target/debug/paracore --python .venv/bin/python \
             --postgres-bin "$(pg_config --bindir)" 2>&1 | tee "$RUNNER_TEMP/runtime-remediation.log"
       - name: Build the audited runtime for schema rollback verification
         run: |
@@ -92,25 +92,26 @@ jobs:
           tar -xf "$RUNNER_TEMP/audited-source.tar" -C "$release_baseline_source"
           cargo build --locked --workspace --manifest-path "$release_baseline_source/Cargo.toml" \
             --target-dir "$RUNNER_TEMP/audited-target"
+          # This fixed baseline revision predates the Paracore package rename.
           echo "LOCAL_AI_BASELINE_BINARY=$RUNNER_TEMP/audited-target/debug/local-ai" >> "$GITHUB_ENV"
       - name: Verify runtime fault recovery and schema backup restore
         shell: bash
         run: |
           uv run --locked --python 3.12 python tests/e2e/verify_runtime_hardening.py \
-            --binary target/debug/local-ai --python .venv/bin/python \
+            --binary target/debug/paracore --python .venv/bin/python \
             --postgres-bin "$(pg_config --bindir)" --baseline-binary "$LOCAL_AI_BASELINE_BINARY" \
             2>&1 | tee "$RUNNER_TEMP/runtime-hardening.log"
       - name: Verify database outage with buffered numerical-worker progress
         shell: bash
         run: |
           uv run --locked --python 3.12 python tests/e2e/verify_runtime_backlog.py \
-            --binary target/debug/local-ai --python .venv/bin/python \
+            --binary target/debug/paracore --python .venv/bin/python \
             --postgres-bin "$(pg_config --bindir)" 2>&1 | tee "$RUNNER_TEMP/runtime-backlog.log"
       - name: Verify bounded database stalls and shutdown
         shell: bash
         run: |
           uv run --locked --python 3.12 python tests/e2e/verify_database_deadlines.py \
-            --binary target/debug/local-ai --python .venv/bin/python \
+            --binary target/debug/paracore --python .venv/bin/python \
             --postgres-bin "$(pg_config --bindir)" 2>&1 | tee "$RUNNER_TEMP/runtime-deadlines.log"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -180,12 +181,12 @@ jobs:
         shell: bash
         run: |
           uv run --locked python tests/e2e/verify_ml_remediation.py \
-            --binary target/debug/local-ai --llama-server "$LOCAL_AI_LLAMA_SERVER" \
+            --binary target/debug/paracore --llama-server "$LOCAL_AI_LLAMA_SERVER" \
             2>&1 | tee "$RUNNER_TEMP/ml-remediation.log"
       - name: Measure native CPU preparation, training, evaluation and inference
         run: |
           uv run --locked python tests/e2e/benchmark_cli.py \
-            --binary target/debug/local-ai --revision "$GITHUB_SHA" --threads 2 \
+            --binary target/debug/paracore --revision "$GITHUB_SHA" --threads 2 \
             --repeats 3 --with-evaluation --with-inference \
             > "$RUNNER_TEMP/native-cpu-benchmark.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -237,14 +238,14 @@ jobs:
             "$RUNNER_TEMP/browser-tools/node_modules/playwright")
           # Ubuntu restricts unprivileged user namespaces. Grant them to the
           # pinned Chromium executable in a root-owned location so it can sandbox renderers.
-          browser_dir=/opt/local-ai-ci-chromium
+          browser_dir=/opt/paracore-ci-chromium
           sudo install -d -m 0755 "$browser_dir"
           sudo cp -R -- "$(dirname "$browser_binary")/." "$browser_dir"
           sudo chmod -R a+rX,go-w "$browser_dir"
           sudo apparmor_parser --replace --verbose <<'APPARMOR'
           abi <abi/4.0>,
           include <tunables/global>
-          profile local-ai-ci-chromium /opt/local-ai-ci-chromium/chrome flags=(unconfined) {
+          profile paracore-ci-chromium /opt/paracore-ci-chromium/chrome flags=(unconfined) {
             userns,
           }
           APPARMOR
@@ -262,14 +263,14 @@ jobs:
             "$LOCAL_AI_CHROMIUM" --version
             stat -c '%U:%G %a %n' "$LOCAL_AI_CHROMIUM"
             sysctl kernel.apparmor_restrict_unprivileged_userns
-            sudo grep -E '^local-ai-ci-chromium \(' /sys/kernel/security/apparmor/profiles
-            sha256sum Cargo.lock uv.lock dashboard/package-lock.json target/debug/local-ai "$LOCAL_AI_CHROMIUM"
+            sudo grep -E '^paracore-ci-chromium \(' /sys/kernel/security/apparmor/profiles
+            sha256sum Cargo.lock uv.lock dashboard/package-lock.json target/debug/paracore "$LOCAL_AI_CHROMIUM"
             uv run --locked python -c 'import platform,torch; assert torch.version.cuda is None and torch.version.hip is None; print(platform.platform(), torch.__version__, torch.__config__.show())'
           } | tee "$RUNNER_TEMP/browser-environment.log"
       - name: Verify the real dashboard and native database timestamps
         run: |
           uv run --locked python tests/e2e/verify_hosted_dashboard.py \
-            --source "$GITHUB_WORKSPACE" --binary target/debug/local-ai \
+            --source "$GITHUB_WORKSPACE" --binary target/debug/paracore \
             --python .venv/bin/python --postgres-bin "$(pg_config --bindir)" \
             --browser "$LOCAL_AI_CHROMIUM" --output "$RUNNER_TEMP/dashboard-browser" \
             2>&1 | tee "$RUNNER_TEMP/browser-workflow.log"

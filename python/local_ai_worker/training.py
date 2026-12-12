@@ -6,6 +6,7 @@ import math
 import shutil
 import time
 from collections.abc import Callable, Iterator
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -38,6 +39,8 @@ from .paths import (
 from .resources import peak_rss_bytes, rss_bytes
 
 if TYPE_CHECKING:
+    from torch.nn.parallel import DistributedDataParallel
+
     from .distributed import GlooRank
 
 
@@ -164,32 +167,42 @@ def _update(
     state: TrainingState,
     pad: int,
     collective: GlooRank | None = None,
+    parallel: DistributedDataParallel | None = None,
 ) -> None:
     started = time.monotonic()
     cpu_started = time.process_time()
     loss_sum, target_count = 0.0, 0
     optimizer.zero_grad(set_to_none=True)
-    for _ in range(config.grad_accum):
+    for microbatch in range(config.grad_accum):
         batch = next(batches)
         state.examples += len(batch)
         if collective is not None:
             batch = collective.batch(batch, config.batch_size)
         labels = batch[:, 1:].reshape(-1)
         non_padding = int(labels.ne(pad).sum().item())
-        if not non_padding:
+        if not non_padding and parallel is None:
             continue
-        logits = model(batch[:, :-1])
-        loss = F.cross_entropy(
-            logits.reshape(-1, model.config.vocab_size),
-            labels,
-            ignore_index=pad,
-            reduction="sum",
+        # Forward must also run inside no_sync. Even an empty/all-padding rank
+        # participates in backward so that the final microbatch reduces every
+        # bucket on every rank. Its summed cross entropy and gradients are zero.
+        accumulation = (
+            parallel.no_sync()
+            if parallel is not None and microbatch < config.grad_accum - 1
+            else nullcontext()
         )
-        loss.backward()
+        with accumulation:
+            logits = (parallel if parallel is not None else model)(batch[:, :-1])
+            loss = F.cross_entropy(
+                logits.reshape(-1, model.config.vocab_size),
+                labels,
+                ignore_index=pad,
+                reduction="sum",
+            )
+            loss.backward()
         loss_sum += float(loss.detach())
         target_count += non_padding
     if collective is not None:
-        loss_sum, target_count = collective.reduce(model, loss_sum, target_count)
+        loss_sum, target_count = collective.reduce(loss_sum, target_count)
     if not target_count or not math.isfinite(loss_sum):
         raise ValueError("training update has no non-padding targets or has non-finite loss")
     for parameter in model.parameters():
@@ -317,8 +330,11 @@ def _train(
     if collective is not None:
         run_metadata["world_size"] = world_size
         # A resume/fresh disagreement would change the collective ordering.
-        collective.validate_run(run_metadata | {"resume": resume})
-        collective.broadcast_model(model)
+        # Reducer identity is handshake-only: reject incompatible collectives
+        # without changing existing run metadata or checkpoint fingerprints.
+        collective.validate_run(
+            run_metadata | {"resume": resume, "gradient_sync": "ddp-gloo-sum-v1"}
+        )
         if not collective.leader:
             torch.manual_seed((config.seed + collective.rank) % (2**63))
             return execute()
@@ -351,6 +367,7 @@ def _run_training(
     leader = collective is None or collective.leader
     world_size = collective.world_size if collective is not None else 1
     state = TrainingState()
+    parallel = collective.wrap_model(model) if collective is not None else None
     if leader or resume:
         run_fingerprint = sha256_file(file_path(output, "run.json"))
         directory = workspace_path(output, "checkpoints")
@@ -417,7 +434,15 @@ def _run_training(
     )
     for _ in range(state.step, config.steps):
         _update(
-            model, optimizer, scheduler, batches, config, state, dataset.pad_token_id, collective
+            model,
+            optimizer,
+            scheduler,
+            batches,
+            config,
+            state,
+            dataset.pad_token_id,
+            collective,
+            parallel,
         )
         metrics = _metrics(state, config.steps)
         if state.step % config.checkpoint_every == 0 or state.step == config.steps:
@@ -436,8 +461,9 @@ def _run_training(
                 )
                 metrics["checkpoint"] = relative(current)
                 metrics["checkpoint_seconds"] = time.monotonic() - started
-        if leader:
-            progress(metrics)
+        # Every rank has its own supervisor deadlines. A follower must report
+        # completed updates even though only rank 0 publishes artifacts.
+        progress(metrics)
     result = _metrics(state, config.steps)
     if leader:
         if current is None:

@@ -204,7 +204,7 @@ def main():
     parser.add_argument("--python", default=Path(sys.executable), type=Path)
     args = parser.parse_args()
     torch.set_num_threads(1)
-    with tempfile.TemporaryDirectory(prefix="local-ai-gloo-") as directory:
+    with tempfile.TemporaryDirectory(prefix="paracore-gloo-") as directory:
         base = Path(directory)
         leader = Cli(args.binary.absolute(), args.python.absolute(), base / "leader")
         peer = Cli(args.binary.absolute(), args.python.absolute(), base / "peer")

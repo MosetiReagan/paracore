@@ -1,4 +1,4 @@
-"""Measure a reproducible generated corpus and CPU training workload through local-ai."""
+"""Measure a reproducible generated corpus and CPU training workload through paracore."""
 
 import argparse
 import hashlib
@@ -284,7 +284,7 @@ def main():
     args = parser.parse_args()
     if args.repeats < 1 or args.timeout < 1:
         parser.error("--repeats and --timeout must be positive")
-    with tempfile.TemporaryDirectory(prefix="local-ai-benchmark-") as directory:
+    with tempfile.TemporaryDirectory(prefix="paracore-benchmark-") as directory:
         cli = Cli(args.binary.absolute(), args.python.absolute(), Path(directory))
         print(json.dumps(benchmark(cli, args), indent=2, allow_nan=False))
 

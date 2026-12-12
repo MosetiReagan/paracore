@@ -320,7 +320,7 @@ def main():
     args = parser.parse_args()
     if not os.environ.get("DATABASE_URL"):
         parser.error("DATABASE_URL must point to an empty, disposable PostgreSQL database")
-    with tempfile.TemporaryDirectory(prefix="local-ai-api-") as directory:
+    with tempfile.TemporaryDirectory(prefix="paracore-api-") as directory:
         service = Service(args.binary.absolute(), args.python.absolute(), Path(directory))
         try:
             service.start()

@@ -21,7 +21,34 @@ The gradient collective sums gradients of the token-loss sum and the number of
 non-padding target tokens. All ranks divide by that global count before clipping
 and updating their local model with the same optimizer step.
 
-Rank 0 publishes progress, checkpoints, and the final model or adapter. A distributed
+The agreement digest also includes the gradient-reducer identity. Mixed manual
+and DDP peers therefore reject one another before entering incompatible
+collectives. This handshake-only identity is excluded from stored run metadata
+and checkpoint fingerprints so existing checkpoint artifacts remain loadable.
+
+CPU gradient synchronization uses native PyTorch `DistributedDataParallel` (DDP)
+over Gloo. DDP groups gradients into buckets and can overlap asynchronous bucket
+all-reduces with the remaining backward computation. A SUM communication hook
+preserves the token-weighted objective; DDP's default rank averaging would not
+match the worker's existing global-token normalization. The first `grad_accum - 1`
+forward/backward microbatches run inside `no_sync()` and the final microbatch
+synchronizes the accumulated gradients. Empty or all-padding local batches still
+participate in distributed backward so peers cannot be left waiting for a bucket.
+
+The optimizer, checkpoint writer and final artifact publisher retain the original
+decoder, not the DDP wrapper. Checkpoint tensor names and optimizer state keep
+their existing format. Model parameters, gradients and optimizer state are still
+replicated on every rank: distributed execution does not pool host RAM.
+
+Before fresh training or checkpoint restoration, DDP runs a deterministic
+zero-row forward/backward pass to establish its bucket order. Its provably zero
+gradient futures complete locally without network reduction. The pass preserves
+the rank's CPU RNG and model weights and clears gradients before restoration.
+This avoids fresh-versus-rebuilt bucket rounding differences on a resumed update.
+
+Every rank reports progress after each completed optimizer update so its worker
+supervisor can enforce startup and idle deadlines while training continues.
+Rank 0 publishes checkpoints and the final model or adapter. A distributed
 checkpoint contains the common training state plus every rank's CPU RNG state. Ranks
 resume the same checkpoint and data cursor with the same rank count and settings.
 Each nonzero rank needs read access to rank 0's run metadata and committed checkpoints
@@ -36,12 +63,14 @@ participating hosts. `interface` selects the peer traffic interface. TCPStore ca
 listen on multiple interfaces. Restrict the rendezvous port with the host firewall.
 Treat the hosts and rank processes as one trust boundary.
 
-Worker tests on Linux x86-64 with PyTorch CPU 2.15.0 ran two ranks over loopback
-with separate input workspaces, matched equivalent single-process global batch
-training within numerical tolerance, and found exact final tensors after killing
-one rank and restarting both from a shared checkpoint. They also exercised rank
-configuration disagreement. Run `uv run pytest -q tests/test_distributed.py`
-to reproduce the worker checks. Rank 0 reports its own process RSS and CPU time.
+Worker tests on Linux x86-64 with PyTorch CPU 2.15.0 run over loopback with
+separate input workspaces, compare equivalent single-process global-batch
+training, and verify rank-loss recovery. Three-rank forced-multiple-bucket
+regressions compare restored model, optimizer and per-rank RNG tensors exactly.
+Other checks cover bucket communication frequency, direct normalized gradients,
+empty/padding-only ranks, LoRA and configuration disagreement. Run
+`uv run --locked pytest -q tests/test_distributed.py tests/test_ddp.py` to reproduce
+these checks. Rank 0 reports its own process RSS and CPU time.
 `tokens_per_second` is global token count divided by rank 0's update wall time.
 
 Each rank destroys its Gloo process group before returning a successful worker

@@ -2,16 +2,18 @@
 set -euo pipefail
 
 fail() {
-    printf '%s\n' "local-ai install: $*" >&2
+    printf '%s\n' "paracore install: $*" >&2
     exit 1
 }
 
 usage() {
     cat <<'USAGE'
 Usage: scripts/install.sh [install [--without-dashboard] | doctor | rollback | uninstall]
-       local-ai-manage [doctor | rollback | uninstall]
+       paracore-manage [doctor | rollback | uninstall]
+       local-ai-manage [doctor | rollback | uninstall] (legacy alias)
 
-Set LOCAL_AI_INSTALL_ROOT and LOCAL_AI_BIN_DIR to override the installed paths.
+Set PARACORE_INSTALL_ROOT and PARACORE_BIN_DIR to override the installed paths.
+The legacy LOCAL_AI_INSTALL_ROOT and LOCAL_AI_BIN_DIR names are also accepted.
 Install or upgrade from a clean source checkout or an extracted release archive.
 USAGE
 }
@@ -26,6 +28,7 @@ if [[ ${script_path##*/} == manage ]]; then
     action=${1:-doctor}
     [[ $action != install ]] || fail "use scripts/install.sh from a source checkout or release archive"
 else
+    # Keep the established install root so upgrades reuse managed releases.
     root_default="${XDG_DATA_HOME:-$HOME/.local/share}/local-ai"
     bin_default="$HOME/.local/bin"
     action=${1:-install}
@@ -55,8 +58,8 @@ case "$(uname -s)/$(uname -m)" in
     *) fail "Linux x86-64 or ARM64 is required" ;;
 esac
 
-root=$(realpath -m -- "${LOCAL_AI_INSTALL_ROOT:-$root_default}")
-bin_dir=$(realpath -m -- "${LOCAL_AI_BIN_DIR:-$bin_default}")
+root=$(realpath -m -- "${PARACORE_INSTALL_ROOT:-${LOCAL_AI_INSTALL_ROOT:-$root_default}}")
+bin_dir=$(realpath -m -- "${PARACORE_BIN_DIR:-${LOCAL_AI_BIN_DIR:-$bin_default}}")
 marker="$root/.local-ai-layout"
 launcher="$root/active/current/launch"
 manager="$root/active/current/manage"
@@ -200,7 +203,9 @@ doctor() {
         validate_layout
         printf 'Active build: %s\n' "$(<"$current/.complete")"
         validate_worker "$current"
-        "$current/bin/local-ai" hardware
+        local runtime="$current/bin/paracore"
+        [[ -x $runtime ]] || runtime="$current/bin/local-ai"
+        "$runtime" hardware
         return
     fi
     local dependency path missing=0
@@ -266,6 +271,8 @@ install_release() {
     lock_layout
     trusted_directory "$bin_dir" || fail "launcher directory is writable by another user"
     clean_incomplete_builds
+    check_bin_link "$bin_dir/paracore" "$launcher"
+    check_bin_link "$bin_dir/paracore-manage" "$manager"
     check_bin_link "$bin_dir/local-ai" "$launcher"
     check_bin_link "$bin_dir/local-ai-manage" "$manager"
     stage=$(mktemp -d -- "$root/.build.XXXXXX")
@@ -277,9 +284,11 @@ install_release() {
     current=$(release_path current 2>/dev/null) || current=
     build_key="$revision dashboard=$dashboard"
     if [[ -n $current && $(<"$current/.complete") == "$build_key" ]]; then
+        ensure_bin_link "$bin_dir/paracore" "$launcher"
+        ensure_bin_link "$bin_dir/paracore-manage" "$manager"
         ensure_bin_link "$bin_dir/local-ai" "$launcher"
         ensure_bin_link "$bin_dir/local-ai-manage" "$manager"
-        printf 'Local AI is already installed at %s\n' "$bin_dir/local-ai"
+        printf 'Paracore is already installed at %s\n' "$bin_dir/paracore"
         return
     fi
 
@@ -289,11 +298,11 @@ install_release() {
         cd -- "$build_source"
         unset RUSTUP_TOOLCHAIN
         rustup toolchain install --profile minimal --component rustfmt --component clippy
-        cargo build --release --locked --package local-ai --target-dir "$target_dir"
+        cargo build --release --locked --package paracore --target-dir "$target_dir"
         UV_PROJECT_ENVIRONMENT="$pending_release/venv" uv sync --locked --no-dev --no-editable --python 3.12
     )
-    install -D -m 0755 -- "$target_dir/release/local-ai" "$pending_release/bin/local-ai"
-    install -m 0755 -- "$build_source/scripts/local-ai-launch.sh" "$pending_release/launch"
+    install -D -m 0755 -- "$target_dir/release/paracore" "$pending_release/bin/paracore"
+    install -m 0755 -- "$build_source/scripts/paracore-launch.sh" "$pending_release/launch"
     install -m 0755 -- "$build_source/scripts/install.sh" "$pending_release/manage"
 
     if [[ $dashboard == yes ]]; then
@@ -307,13 +316,15 @@ install_release() {
     fi
 
     validate_worker "$pending_release"
-    "$pending_release/bin/local-ai" hardware >/dev/null
+    "$pending_release/bin/paracore" hardware >/dev/null
     printf '%s\n' "$build_key" > "$pending_release/.complete"
+    ensure_bin_link "$bin_dir/paracore" "$launcher"
+    ensure_bin_link "$bin_dir/paracore-manage" "$manager"
     ensure_bin_link "$bin_dir/local-ai" "$launcher"
     ensure_bin_link "$bin_dir/local-ai-manage" "$manager"
     activate "$pending_release" "$current"
     pending_release=
-    printf 'Installed %s at %s\n' "$revision" "$bin_dir/local-ai"
+    printf 'Installed %s at %s\n' "$revision" "$bin_dir/paracore"
 }
 
 rollback() {
@@ -322,6 +333,17 @@ rollback() {
     current=$(release_path current) || fail "no active release"
     previous=$(release_path previous) || fail "no previous release"
     activate "$previous" "$current"
+    if [[ ! -x $previous/bin/paracore ]]; then
+        local path
+        for path in "$bin_dir/paracore" "$bin_dir/paracore-manage"; do
+            if [[ -L $path ]]; then
+                case "$(readlink -- "$path")" in
+                    "$launcher"|"$manager") rm -- "$path" ;;
+                esac
+            fi
+        done
+        printf 'Previous build uses the legacy local-ai command names.\n'
+    fi
     printf 'Activated previous build %s\n' "$(<"$previous/.complete")"
 }
 
@@ -332,7 +354,8 @@ uninstall() {
     fi
     clean_incomplete_builds
     local path
-    for path in "$bin_dir/local-ai" "$bin_dir/local-ai-manage"; do
+    for path in "$bin_dir/paracore" "$bin_dir/paracore-manage" \
+        "$bin_dir/local-ai" "$bin_dir/local-ai-manage"; do
         if [[ -L $path ]]; then
             case "$(readlink -- "$path")" in
                 "$launcher"|"$manager") rm -- "$path" ;;
@@ -355,7 +378,7 @@ uninstall() {
             fi
         fi
     done
-    printf 'Removed Local AI executables and managed releases. Project and database storage kept.\n'
+    printf 'Removed Paracore executables and managed releases. Project and database storage kept.\n'
 }
 
 case $action in

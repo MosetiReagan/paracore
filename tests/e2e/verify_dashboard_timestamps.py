@@ -150,7 +150,7 @@ def main() -> None:
     try:
         browser.command("--headed", "open", args.url)
         browser.command("set", "viewport", "1440", "1000")
-        browser.text("Connect to Local AI")
+        browser.text("Connect to Paracore")
         browser.js(
             "(() => { const input=document.querySelector('input[name=token]');"
             "Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"

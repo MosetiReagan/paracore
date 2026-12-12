@@ -5,7 +5,7 @@ The independent CLI suite creates a temporary workspace and calls the compiled R
 ```bash
 uv sync --locked
 cargo build --locked
-uv run --locked python tests/e2e/verify_cli.py --binary target/debug/local-ai
+uv run --locked python tests/e2e/verify_cli.py --binary target/debug/paracore
 ```
 
 Use `--through` to end the suite at a prerequisite stage. The tests generate their own corpus and discard generated artifacts after the run. Pass `--llama-completion /path/to/llama-completion` to also load the exported GGUF in llama.cpp and perform CPU text generation.
@@ -17,7 +17,7 @@ Build the release binary, then run the benchmark on each target host. Each comma
 ```bash
 cargo build --locked --release
 uv run --locked python tests/e2e/benchmark_cli.py \
-  --binary target/release/local-ai --revision "$(git rev-parse HEAD)" \
+  --binary target/release/paracore --revision "$(git rev-parse HEAD)" \
   --threads 1 4 --repeats 3 --with-evaluation
 ```
 
@@ -29,7 +29,7 @@ Point the test at an empty, disposable PostgreSQL database. It exercises the rea
 
 ```bash
 DATABASE_URL="postgresql:///local_ai_test?host=/var/run/postgresql&user=$USER" \
-  uv run --locked python tests/e2e/verify_api.py --binary target/debug/local-ai --verify-tls
+  uv run --locked python tests/e2e/verify_api.py --binary target/debug/paracore --verify-tls
 ```
 
 ## Hosted dashboard checks
@@ -46,9 +46,9 @@ Run as an unprivileged user, supplying the native Chromium executable:
 
 ```bash
 uv run --locked python tests/e2e/verify_hosted_dashboard.py \
-  --source "$PWD" --binary target/debug/local-ai --python .venv/bin/python \
+  --source "$PWD" --binary target/debug/paracore --python .venv/bin/python \
   --postgres-bin "$(pg_config --bindir)" --browser /path/to/chromium \
-  --output /tmp/local-ai-browser-evidence
+  --output /tmp/paracore-browser-evidence
 ```
 
 Use an empty output directory for each execution. Chromium runs headless by

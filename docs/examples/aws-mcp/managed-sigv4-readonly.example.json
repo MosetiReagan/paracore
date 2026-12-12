@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "aws-mcp-readonly": {
+      "command": "uvx",
+      "args": [
+        "mcp-proxy-for-aws-cli@latest",
+        "https://aws-mcp.us-east-1.api.aws/mcp",
+        "--profile",
+        "paracore-training-readonly",
+        "--region",
+        "us-east-1",
+        "--metadata",
+        "AWS_REGION=us-east-1",
+        "--read-only"
+      ],
+      "env": {
+        "AWS_MCP_PROXY_PROFILES": "paracore-training-readonly"
+      }
+    }
+  }
+}

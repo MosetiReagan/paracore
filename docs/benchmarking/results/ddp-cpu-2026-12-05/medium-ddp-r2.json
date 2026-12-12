@@ -1,0 +1,116 @@
+{
+  "measured_at": "2026-12-05T05:46:55.432600+00:00",
+  "label": "medium-ddp-r2",
+  "source": {
+    "root": "/home/boxd/local_ai",
+    "git_revision": "1ce7dd37ed7cee549ca7a91e3e291433a068c2b3",
+    "worker_dirty": true,
+    "worker_tree_sha256": "182bb70472f851cc82f9411b996f8d97af6617acb5d7509c3283d15f7176abb5",
+    "worker_files_sha256": {
+      "python/local_ai_worker/__init__.py": "5f3a485673a4e413ca6c106850582ea4a66844a2536b0297491120bab223a63b",
+      "python/local_ai_worker/__main__.py": "9241b8c709deffd908fce200f42df5d1d8e961638b85e415e8b004e17b44e5f2",
+      "python/local_ai_worker/adapters.py": "57ce6ebf0fdd3b2c87a20ffb45829c573ab05bbf22f134ea99dc4d30b9e98cea",
+      "python/local_ai_worker/batches.py": "22d88e34e865249482ecf4bb7483f3c3282cfd4c586cf518d473992888cc6e95",
+      "python/local_ai_worker/checkpoints.py": "bcb2b4d4df9503d08f60c62a8d31cf5942effe685c2406b7a5921c0187ef0847",
+      "python/local_ai_worker/config.py": "67a15eb74a3df0972a1f40b51fea325779176d129baa41c93a121358fd6ddac3",
+      "python/local_ai_worker/data.py": "19a6a91b837bf552c3e28e62af66de5879344d5344ed4c1e4fde1309c4ad805f",
+      "python/local_ai_worker/distributed.py": "4646f485a7b11b005c3905db3634dc24f0347e7602623753333c00138c4371b7",
+      "python/local_ai_worker/gguf_export.py": "b613dae77f9fb25e70b2a8fa3e9df7b3d13d978e1db5298ec858b9b33785474c",
+      "python/local_ai_worker/gguf_runtime.py": "728a380f0f3ce5582e6955ea075514d47e1cdde4f6fe4d3bf700b25559148b3e",
+      "python/local_ai_worker/model.py": "eaabcda8dc3118690ff4e4497ef5b2f1b62dd384d20dc48cd3e1b61896d04427",
+      "python/local_ai_worker/operations.py": "e3f37d0f06ca03e2aaea1af4cc1092b6ad18ec6339831c16a30d64b5c600c08e",
+      "python/local_ai_worker/paths.py": "59fabb82cc83cbbc72b24ccb080c4bc32481545cfcd50f44cca4d2ca40eab9e3",
+      "python/local_ai_worker/resources.py": "c8ac5fe47b724d686d48e3c8e1c6a083914ff2b966c9619aa5049bb84b80328d",
+      "python/local_ai_worker/training.py": "0b5549c46c06f03b44306877867e48f9604cc4b81a683397c85a03aab7e01f51"
+    }
+  },
+  "platform": "Linux-6.18.0+-x86_64-with-glibc2.39",
+  "python_version": "3.12.3",
+  "cpu_affinity": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "load_average_at_start": [
+    2.20947265625,
+    1.2509765625,
+    0.72607421875
+  ],
+  "load_average_at_finish": [
+    2.55029296875,
+    1.3701171875,
+    0.77392578125
+  ],
+  "workload": {
+    "dataset": "data",
+    "steps": 12,
+    "batch_size": 8,
+    "grad_accum": 2,
+    "seed": 2026,
+    "checkpoint_every": 12,
+    "activation_checkpointing": false,
+    "config": {
+      "d_model": 256,
+      "n_heads": 4,
+      "n_layers": 12,
+      "d_ff": 1024
+    }
+  },
+  "dataset": {
+    "documents_requested": 1024,
+    "manifest_id": "ded268774901013af6a0e7b6755a9908aaeb2b14959d29fcdc2d15c2da7aa8c5",
+    "vocab_size": 256,
+    "block_size": 128
+  },
+  "logical_cpus": 4,
+  "threads_per_rank": 2,
+  "repetitions": 1,
+  "median_tokens_per_second": {
+    "two_ranks": 3099.46763085128
+  },
+  "torch_version": "2.15.0+cpu",
+  "trainable_parameters": 9641472,
+  "runs": {
+    "two_ranks": [
+      {
+        "wall_seconds": 12.185121923001134,
+        "training_seconds": 7.903292732007685,
+        "step": 12,
+        "examples": 192,
+        "tokens": 24496,
+        "loss": 3.5409000515937805,
+        "trainable_parameters": 9641472,
+        "torch_version": "2.15.0+cpu",
+        "model_config": {
+          "block_size": 128,
+          "d_ff": 1024,
+          "d_model": 256,
+          "dropout": 0.0,
+          "n_heads": 4,
+          "n_layers": 12,
+          "vocab_size": 256
+        },
+        "tokens_per_second": 3099.46763085128,
+        "steps_per_second": 1.518354489313168,
+        "rank_peak_rss_bytes": [
+          715513856,
+          716771328
+        ],
+        "rank_average_rss_bytes": [
+          703872314.9686772,
+          706492648.7261248
+        ],
+        "checkpoint_seconds": 0.15836432799551403,
+        "rank_average_cpu_percent": [
+          188.5244575929433,
+          182.47373527104827
+        ],
+        "rank_cpu_seconds": [
+          14.899639754999999,
+          14.410385806
+        ]
+      }
+    ]
+  }
+}

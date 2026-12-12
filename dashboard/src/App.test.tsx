@@ -266,7 +266,7 @@ describe('Workbench API integration', () => {
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
     await user.click(screen.getByRole('button', { name: 'Disconnect API session' }));
-    expect(screen.getByRole('heading', { name: 'Connect to Local AI' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Connect to Paracore' })).toBeTruthy();
   });
 
   it('creates a project, uploads a source as bytes, and prepares a dataset in that project', async () => {

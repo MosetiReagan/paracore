@@ -11,7 +11,7 @@ Prepare data with a vocabulary size of at least 260 to retain all 256 byte symbo
 The supported default CPU workflow uses the installed preflight launcher:
 
 ```bash
-local-ai run --workspace "$project" --spec export.json export_model
+paracore run --workspace "$project" --spec export.json export_model
 python -m local_ai_worker.gguf_runtime \
   --model "$project/exports/trained/model.gguf" \
   --server /path/to/llama-server --port 8081 --threads 1

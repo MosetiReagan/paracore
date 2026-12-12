@@ -1,0 +1,586 @@
+{
+  "date_utc": "2026-12-08",
+  "status": "benchmark complete; extended run and final teardown pending",
+  "measurement_scope": "two physical EC2 hosts",
+  "environment": {
+    "region": "eu-north-1",
+    "availability_zone": "eu-north-1a",
+    "instance_type": "m7i-flex.large",
+    "nodes": 2,
+    "vcpus_per_node": 2,
+    "ram_gib_per_node": 8,
+    "threads_per_rank": 2,
+    "os": "Ubuntu 24.04.5 LTS",
+    "processor": "Intel Xeon Platinum 8488C",
+    "torch": "2.15.0+cpu",
+    "python": "3.12.3"
+  },
+  "source": {
+    "git_base": "1ce7dd37ed7cee549ca7a91e3e291433a068c2b3",
+    "working_tree_snapshot": true,
+    "deployed_bundle_sha256": "ec3d7e49a0931cf3ec602bd1669404ffcf4530efae1a6b028a1ef809ed49d179",
+    "binary_sha256": "9c9fdd7ffd101e9b484d4e1895293ca02002799e791992f5341fc00d2ff055db",
+    "worker_files_sha256": {
+      "pyproject.toml": "12e06670754c56d898a2439c092aa1ca679d8ea10cb53a5e746de9ceaac7bde7",
+      "uv.lock": "d525431910d2523a14c11f0069ab728138064aedc0c17d8011d21c7a19a0733d",
+      "README.md": "e5c911aa783711f2c4511fd65786aee9c5928e18a751a844830627afcd62d3f6",
+      "python/local_ai_worker/__init__.py": "5f3a485673a4e413ca6c106850582ea4a66844a2536b0297491120bab223a63b",
+      "python/local_ai_worker/__main__.py": "9241b8c709deffd908fce200f42df5d1d8e961638b85e415e8b004e17b44e5f2",
+      "python/local_ai_worker/adapters.py": "57ce6ebf0fdd3b2c87a20ffb45829c573ab05bbf22f134ea99dc4d30b9e98cea",
+      "python/local_ai_worker/batches.py": "22d88e34e865249482ecf4bb7483f3c3282cfd4c586cf518d473992888cc6e95",
+      "python/local_ai_worker/checkpoints.py": "bcb2b4d4df9503d08f60c62a8d31cf5942effe685c2406b7a5921c0187ef0847",
+      "python/local_ai_worker/config.py": "67a15eb74a3df0972a1f40b51fea325779176d129baa41c93a121358fd6ddac3",
+      "python/local_ai_worker/data.py": "19a6a91b837bf552c3e28e62af66de5879344d5344ed4c1e4fde1309c4ad805f",
+      "python/local_ai_worker/distributed.py": "4646f485a7b11b005c3905db3634dc24f0347e7602623753333c00138c4371b7",
+      "python/local_ai_worker/gguf_export.py": "b613dae77f9fb25e70b2a8fa3e9df7b3d13d978e1db5298ec858b9b33785474c",
+      "python/local_ai_worker/gguf_runtime.py": "728a380f0f3ce5582e6955ea075514d47e1cdde4f6fe4d3bf700b25559148b3e",
+      "python/local_ai_worker/model.py": "eaabcda8dc3118690ff4e4497ef5b2f1b62dd384d20dc48cd3e1b61896d04427",
+      "python/local_ai_worker/operations.py": "e3f37d0f06ca03e2aaea1af4cc1092b6ad18ec6339831c16a30d64b5c600c08e",
+      "python/local_ai_worker/paths.py": "59fabb82cc83cbbc72b24ccb080c4bc32481545cfcd50f44cca4d2ca40eab9e3",
+      "python/local_ai_worker/resources.py": "c8ac5fe47b724d686d48e3c8e1c6a083914ff2b966c9619aa5049bb84b80328d",
+      "python/local_ai_worker/training.py": "e30ef580fe6acdba4ee911f6d7b08d75766380cbc2f3564f0542dbc2b8371635"
+    },
+    "benchmark_harness_sha256": "2e77085e35a12b4f634ceb9ed774e4dd436f241b5cea3c0fbd9d5fa07f549a67"
+  },
+  "dataset": {
+    "manifest_id": "06a01b723a516277f6f473a46e977eddd586591d62625e2a246bcdbe5419b25a",
+    "vocab_size": 4096,
+    "block_size": 128,
+    "splits": {
+      "train": {
+        "documents": 19542,
+        "rows": 21818,
+        "target_tokens": 2792677
+      },
+      "validation": {
+        "documents": 2171,
+        "rows": 2521,
+        "target_tokens": 322619
+      }
+    },
+    "source": "Salesforce/wikitext, wikitext-2-raw-v1 train parquet",
+    "split": "Deterministic internal 90/10 split of the raw training corpus, seed 2026; not the canonical WikiText validation/test split.",
+    "download_sha256": "e83889baabc497075506f91975be5fac0d45c5290b6b20582c8cd1e853d0c9f7",
+    "prepared_archive_sha256": "44fb0c5eb566a88dbe603c8ff74c6ba50f1c8adfad2203f5d72417699b0ff26e"
+  },
+  "model_config": {
+    "vocab_size": 4096,
+    "block_size": 128,
+    "d_model": 512,
+    "n_heads": 8,
+    "n_layers": 12,
+    "d_ff": 2048,
+    "dropout": 0
+  },
+  "trainable_parameters": 42089472,
+  "comparison": {
+    "medians": {
+      "single": {
+        "wall_seconds": 256.50780382300036,
+        "tokens_per_second": 426.8821466271126
+      },
+      "two-hosts": {
+        "wall_seconds": 150.02134020799986,
+        "tokens_per_second": 760.6586948851785
+      }
+    },
+    "fixed_budget": {
+      "step": 51,
+      "tokens": 104448,
+      "examples": 816
+    },
+    "wall_speedup": 1.709808774320776,
+    "update_speedup": 1.7818939041965236,
+    "total_vcpu_ratio": 2
+  },
+  "pairs": [
+    {
+      "pair": 1,
+      "order": [
+        "single",
+        "two-hosts"
+      ],
+      "runs": {
+        "single": {
+          "phase": "pair-1-single",
+          "ranks": 1,
+          "steps": 51,
+          "wall_seconds": 257.73776061200033,
+          "metrics": {
+            "average_rss_bytes": 1693542614.790651,
+            "checkpoint": "runs/20261208T161736Z-09e1dc92/pair-1-single/checkpoints/step-00000051",
+            "cpu_seconds": 489.08629651400014,
+            "examples": 816,
+            "loss": 6.946197509765625,
+            "model": "runs/20261208T161736Z-09e1dc92/pair-1-single/model",
+            "peak_rss_bytes": 1749790720,
+            "rss_byte_seconds": 416407730855.47845,
+            "seconds": 245.87968865900257,
+            "step": 51,
+            "steps": 51,
+            "steps_per_second": 0.2074185154461017,
+            "tokens": 104448,
+            "tokens_per_second": 424.7931196336163,
+            "trainable_parameters": 42089472
+          },
+          "rank_peak_rss_bytes": [
+            1749790720
+          ]
+        },
+        "two-hosts": {
+          "phase": "pair-1-two-hosts",
+          "ranks": 2,
+          "steps": 51,
+          "wall_seconds": 150.77296541099986,
+          "metrics": {
+            "average_rss_bytes": 1603991823.270315,
+            "checkpoint": "runs/20261208T161736Z-09e1dc92/pair-1-two-hosts/checkpoints/step-00000051",
+            "cpu_seconds": 273.5812772350001,
+            "examples": 816,
+            "loss": 6.9461973905563354,
+            "model": "runs/20261208T161736Z-09e1dc92/pair-1-two-hosts/model",
+            "peak_rss_bytes": 1642442752,
+            "rank": 0,
+            "rss_byte_seconds": 221382835015.60645,
+            "seconds": 138.01992741100003,
+            "step": 51,
+            "steps": 51,
+            "steps_per_second": 0.36951185931384106,
+            "tokens": 104448,
+            "tokens_per_second": 756.7602878747465,
+            "trainable_parameters": 42089472,
+            "world_size": 2
+          },
+          "rank_peak_rss_bytes": [
+            1642442752,
+            1639567360
+          ]
+        }
+      },
+      "wall_speedup": 1.7094428030212152,
+      "update_speedup": 1.7814796259587529,
+      "training_loss_delta": -1.1920928955078125e-07
+    },
+    {
+      "pair": 2,
+      "order": [
+        "two-hosts",
+        "single"
+      ],
+      "runs": {
+        "two-hosts": {
+          "phase": "pair-2-two-hosts",
+          "ranks": 2,
+          "steps": 51,
+          "wall_seconds": 150.02134020799986,
+          "metrics": {
+            "average_rss_bytes": 1600859195.0450768,
+            "checkpoint": "runs/20261208T161736Z-09e1dc92/pair-2-two-hosts/checkpoints/step-00000051",
+            "cpu_seconds": 272.77071112800013,
+            "examples": 816,
+            "loss": 6.9461973905563354,
+            "model": "runs/20261208T161736Z-09e1dc92/pair-2-two-hosts/model",
+            "peak_rss_bytes": 1644695552,
+            "rank": 0,
+            "rss_byte_seconds": 219818089674.64447,
+            "seconds": 137.31256962199905,
+            "step": 51,
+            "steps": 51,
+            "steps_per_second": 0.3714153783619036,
+            "tokens": 104448,
+            "tokens_per_second": 760.6586948851785,
+            "trainable_parameters": 42089472,
+            "world_size": 2
+          },
+          "rank_peak_rss_bytes": [
+            1644695552,
+            1634775040
+          ]
+        },
+        "single": {
+          "phase": "pair-2-single",
+          "ranks": 1,
+          "steps": 51,
+          "wall_seconds": 256.50780382300036,
+          "metrics": {
+            "average_rss_bytes": 1697098696.6519165,
+            "checkpoint": "runs/20261208T161736Z-09e1dc92/pair-2-single/checkpoints/step-00000051",
+            "cpu_seconds": 487.2013403899999,
+            "examples": 816,
+            "loss": 6.946197509765625,
+            "model": "runs/20261208T161736Z-09e1dc92/pair-2-single/model",
+            "peak_rss_bytes": 1751830528,
+            "rss_byte_seconds": 415240051776.4852,
+            "seconds": 244.67643077900084,
+            "step": 51,
+            "steps": 51,
+            "steps_per_second": 0.20843854815776983,
+            "tokens": 104448,
+            "tokens_per_second": 426.8821466271126,
+            "trainable_parameters": 42089472
+          },
+          "rank_peak_rss_bytes": [
+            1751830528
+          ]
+        }
+      },
+      "wall_speedup": 1.709808774320776,
+      "update_speedup": 1.7818939041965236,
+      "training_loss_delta": -1.1920928955078125e-07
+    },
+    {
+      "pair": 3,
+      "order": [
+        "single",
+        "two-hosts"
+      ],
+      "runs": {
+        "single": {
+          "phase": "pair-3-single",
+          "ranks": 1,
+          "steps": 51,
+          "wall_seconds": 253.61012941800027,
+          "metrics": {
+            "average_rss_bytes": 1697462401.0203283,
+            "checkpoint": "runs/20261208T161736Z-09e1dc92/pair-3-single/checkpoints/step-00000051",
+            "cpu_seconds": 480.926726514,
+            "examples": 816,
+            "loss": 6.946197509765625,
+            "model": "runs/20261208T161736Z-09e1dc92/pair-3-single/model",
+            "peak_rss_bytes": 1758228480,
+            "rss_byte_seconds": 410129375736.0539,
+            "seconds": 241.61323130899927,
+            "step": 51,
+            "steps": 51,
+            "steps_per_second": 0.211081155298056,
+            "tokens": 104448,
+            "tokens_per_second": 432.29420605041867,
+            "trainable_parameters": 42089472
+          },
+          "rank_peak_rss_bytes": [
+            1758228480
+          ]
+        },
+        "two-hosts": {
+          "phase": "pair-3-two-hosts",
+          "ranks": 2,
+          "steps": 51,
+          "wall_seconds": 149.53560821699966,
+          "metrics": {
+            "average_rss_bytes": 1604240730.2535503,
+            "checkpoint": "runs/20261208T161736Z-09e1dc92/pair-3-two-hosts/checkpoints/step-00000051",
+            "cpu_seconds": 270.63031332099996,
+            "examples": 816,
+            "loss": 6.9461973905563354,
+            "model": "runs/20261208T161736Z-09e1dc92/pair-3-two-hosts/model",
+            "peak_rss_bytes": 1649860608,
+            "rank": 0,
+            "rss_byte_seconds": 219199529896.71008,
+            "seconds": 136.63755430400124,
+            "step": 51,
+            "steps": 51,
+            "steps_per_second": 0.3732502404612093,
+            "tokens": 104448,
+            "tokens_per_second": 764.4164924645565,
+            "trainable_parameters": 42089472,
+            "world_size": 2
+          },
+          "rank_peak_rss_bytes": [
+            1649860608,
+            1637277696
+          ]
+        }
+      },
+      "wall_speedup": 1.695984872378839,
+      "update_speedup": 1.7682783663665442,
+      "training_loss_delta": -1.1920928955078125e-07
+    }
+  ],
+  "evaluation": {
+    "initial": {
+      "batches": 64,
+      "elapsed_seconds": 47.40237488799994,
+      "loss": 8.44369187951088,
+      "peak_rss_bytes": 695689216,
+      "perplexity": 4645.6746342681545,
+      "provenance": {
+        "configuration": {
+          "batch_size": 8,
+          "block_size": 128,
+          "dtype": "float32",
+          "max_batches": 64,
+          "metric": "token-weighted-causal-cross-entropy-v1",
+          "pad_token_id": 0,
+          "split": "validation"
+        },
+        "configuration_id": "6f2e55565c02a52949bd535f2d6295a30973238590daabe3d69e7b2ff8d9b04a",
+        "dataset": {
+          "files": {
+            "provenance.parquet": {
+              "bytes": 1601340,
+              "sha256": "54d3044316fffdeeb650c94cfe352944ac05af3ed1ed72b24ff85c203ba3e942"
+            },
+            "tokenizer.json": {
+              "bytes": 263388,
+              "sha256": "a4bbd82ff7f334df54b2b8cce9ecbcafedf74cd62cba1e484a2be9533c63f56e"
+            },
+            "train.parquet": {
+              "bytes": 4113343,
+              "sha256": "bdda0c0117a12c69e9e0dd812fa36007c206503e2c80a93b722893c39de0a027"
+            },
+            "validation.parquet": {
+              "bytes": 517088,
+              "sha256": "18650c0be1a61f58e3564ce0c5e25bb9d8b92cb4e887d880ad8cc348b46ddc7a"
+            }
+          },
+          "id": "06a01b723a516277f6f473a46e977eddd586591d62625e2a246bcdbe5419b25a",
+          "manifest_sha256": "0601a5a245dced6c2d48a6d5314efe4b2a0784548165cccc3dde4de68f3553b5",
+          "path": "data"
+        },
+        "environment": {
+          "interop_threads": 1,
+          "machine": "x86_64",
+          "python_version": "3.12.3",
+          "threads": 2,
+          "torch_version": "2.15.0+cpu"
+        },
+        "model": {
+          "config": {
+            "block_size": 128,
+            "d_ff": 2048,
+            "d_model": 512,
+            "dropout": 0,
+            "n_heads": 8,
+            "n_layers": 12,
+            "vocab_size": 4096
+          },
+          "files": {
+            "config.json": "eff84eb0315443cc4f09c4ab93bdd5ccd382ff17f0790cfae79d77327deb89d9",
+            "model.safetensors": "139e258b00eea02578ee343679ee6b6dad3fc3f345a5fa5feb94fa21ff303d32"
+          },
+          "format": "safetensors",
+          "id": "ef934c17faf7dbc0b86dd1494d80a0655a56bef266a3d64104bce7e8c773f187",
+          "path": "models/20261208T161736Z-09e1dc92-initial"
+        },
+        "tokenizer_sha256": "a4bbd82ff7f334df54b2b8cce9ecbcafedf74cd62cba1e484a2be9533c63f56e",
+        "version": 1
+      },
+      "tokens": 65536,
+      "tokens_per_second": 1382.5467638455946
+    },
+    "single": {
+      "batches": 64,
+      "elapsed_seconds": 47.305539769000006,
+      "loss": 6.95907137542963,
+      "peak_rss_bytes": 695660544,
+      "perplexity": 1052.6555813893806,
+      "provenance": {
+        "configuration": {
+          "batch_size": 8,
+          "block_size": 128,
+          "dtype": "float32",
+          "max_batches": 64,
+          "metric": "token-weighted-causal-cross-entropy-v1",
+          "pad_token_id": 0,
+          "split": "validation"
+        },
+        "configuration_id": "6f2e55565c02a52949bd535f2d6295a30973238590daabe3d69e7b2ff8d9b04a",
+        "dataset": {
+          "files": {
+            "provenance.parquet": {
+              "bytes": 1601340,
+              "sha256": "54d3044316fffdeeb650c94cfe352944ac05af3ed1ed72b24ff85c203ba3e942"
+            },
+            "tokenizer.json": {
+              "bytes": 263388,
+              "sha256": "a4bbd82ff7f334df54b2b8cce9ecbcafedf74cd62cba1e484a2be9533c63f56e"
+            },
+            "train.parquet": {
+              "bytes": 4113343,
+              "sha256": "bdda0c0117a12c69e9e0dd812fa36007c206503e2c80a93b722893c39de0a027"
+            },
+            "validation.parquet": {
+              "bytes": 517088,
+              "sha256": "18650c0be1a61f58e3564ce0c5e25bb9d8b92cb4e887d880ad8cc348b46ddc7a"
+            }
+          },
+          "id": "06a01b723a516277f6f473a46e977eddd586591d62625e2a246bcdbe5419b25a",
+          "manifest_sha256": "0601a5a245dced6c2d48a6d5314efe4b2a0784548165cccc3dde4de68f3553b5",
+          "path": "data"
+        },
+        "environment": {
+          "interop_threads": 1,
+          "machine": "x86_64",
+          "python_version": "3.12.3",
+          "threads": 2,
+          "torch_version": "2.15.0+cpu"
+        },
+        "model": {
+          "config": {
+            "block_size": 128,
+            "d_ff": 2048,
+            "d_model": 512,
+            "dropout": 0,
+            "n_heads": 8,
+            "n_layers": 12,
+            "vocab_size": 4096
+          },
+          "files": {
+            "config.json": "eff84eb0315443cc4f09c4ab93bdd5ccd382ff17f0790cfae79d77327deb89d9",
+            "model.safetensors": "1877c2fffe31563cdf3aeecee694ab2957d037cc90fda61d8656cc73a99c3b5f",
+            "tokenizer.json": "a4bbd82ff7f334df54b2b8cce9ecbcafedf74cd62cba1e484a2be9533c63f56e"
+          },
+          "format": "safetensors",
+          "id": "c02a15a640ac251599f7e44a59235aea3a29219ddc30a5abb2b01323fc589d5e",
+          "path": "runs/20261208T161736Z-09e1dc92/pair-1-single/model"
+        },
+        "tokenizer_sha256": "a4bbd82ff7f334df54b2b8cce9ecbcafedf74cd62cba1e484a2be9533c63f56e",
+        "version": 1
+      },
+      "tokens": 65536,
+      "tokens_per_second": 1385.3768569182816
+    },
+    "two-hosts": {
+      "batches": 64,
+      "elapsed_seconds": 47.24078475599981,
+      "loss": 6.959071412682533,
+      "peak_rss_bytes": 695726080,
+      "perplexity": 1052.6556206038576,
+      "provenance": {
+        "configuration": {
+          "batch_size": 8,
+          "block_size": 128,
+          "dtype": "float32",
+          "max_batches": 64,
+          "metric": "token-weighted-causal-cross-entropy-v1",
+          "pad_token_id": 0,
+          "split": "validation"
+        },
+        "configuration_id": "6f2e55565c02a52949bd535f2d6295a30973238590daabe3d69e7b2ff8d9b04a",
+        "dataset": {
+          "files": {
+            "provenance.parquet": {
+              "bytes": 1601340,
+              "sha256": "54d3044316fffdeeb650c94cfe352944ac05af3ed1ed72b24ff85c203ba3e942"
+            },
+            "tokenizer.json": {
+              "bytes": 263388,
+              "sha256": "a4bbd82ff7f334df54b2b8cce9ecbcafedf74cd62cba1e484a2be9533c63f56e"
+            },
+            "train.parquet": {
+              "bytes": 4113343,
+              "sha256": "bdda0c0117a12c69e9e0dd812fa36007c206503e2c80a93b722893c39de0a027"
+            },
+            "validation.parquet": {
+              "bytes": 517088,
+              "sha256": "18650c0be1a61f58e3564ce0c5e25bb9d8b92cb4e887d880ad8cc348b46ddc7a"
+            }
+          },
+          "id": "06a01b723a516277f6f473a46e977eddd586591d62625e2a246bcdbe5419b25a",
+          "manifest_sha256": "0601a5a245dced6c2d48a6d5314efe4b2a0784548165cccc3dde4de68f3553b5",
+          "path": "data"
+        },
+        "environment": {
+          "interop_threads": 1,
+          "machine": "x86_64",
+          "python_version": "3.12.3",
+          "threads": 2,
+          "torch_version": "2.15.0+cpu"
+        },
+        "model": {
+          "config": {
+            "block_size": 128,
+            "d_ff": 2048,
+            "d_model": 512,
+            "dropout": 0,
+            "n_heads": 8,
+            "n_layers": 12,
+            "vocab_size": 4096
+          },
+          "files": {
+            "config.json": "eff84eb0315443cc4f09c4ab93bdd5ccd382ff17f0790cfae79d77327deb89d9",
+            "model.safetensors": "f874e67d44842639cf623c904dd14f9936942517cee21ee8882a93b0aa75e5cd",
+            "tokenizer.json": "a4bbd82ff7f334df54b2b8cce9ecbcafedf74cd62cba1e484a2be9533c63f56e"
+          },
+          "format": "safetensors",
+          "id": "93e87009d9e5d6f3788264a1212c56e4263b1eb54f21b941667775cc72ed0afb",
+          "path": "runs/20261208T161736Z-09e1dc92/pair-1-two-hosts/model"
+        },
+        "tokenizer_sha256": "a4bbd82ff7f334df54b2b8cce9ecbcafedf74cd62cba1e484a2be9533c63f56e",
+        "version": 1
+      },
+      "tokens": 65536,
+      "tokens_per_second": 1387.2758536611018
+    }
+  },
+  "evaluation_loss_delta": 3.725290298461914e-08,
+  "validation": {
+    "python_full_suite": {
+      "command": "uv run --locked pytest -q",
+      "result": "passed",
+      "passed": 114,
+      "skipped": 8,
+      "skip_reason": "LOCAL_AI_LLAMA_SERVER unavailable",
+      "seconds": 74.83
+    },
+    "python_targeted_suite": {
+      "command": "uv run --locked pytest -q tests/test_ddp.py tests/test_distributed.py tests/test_training.py",
+      "executor": "pilot_plan",
+      "result": "passed",
+      "passed": 21,
+      "seconds": 65.85
+    },
+    "ruff_check": {
+      "command": "uv run --locked ruff check .",
+      "result": "passed"
+    },
+    "ruff_format": {
+      "command": "uv run --locked ruff format --check .",
+      "result": "passed",
+      "files": 84
+    },
+    "diff_check": {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    "rust_supervised_distributed_cli": {
+      "command": "uv run --locked python tests/e2e/verify_distributed.py --binary target/debug/paracore --python .venv/bin/python",
+      "result": "passed",
+      "checks": [
+        "equivalent global token-weighted update",
+        "genuine SIGKILL worker loss and bit-exact checkpoint recovery",
+        "incompatible rank artifact rejection"
+      ]
+    },
+    "pilot_harness_independent_qa_report": "/tmp/paracore-pilot-independent-qa-9lw37pp9/qa-report.json",
+    "source_v2_training_sha256": "e30ef580fe6acdba4ee911f6d7b08d75766380cbc2f3564f0542dbc2b8371635",
+    "source_v2_archive_sha256": "ec3d7e49a0931cf3ec602bd1669404ffcf4530efae1a6b028a1ef809ed49d179",
+    "independent_follower_progress": {
+      "command": "uv run --locked pytest -q tests/test_ddp.py::test_follower_reports_completed_update_before_training_can_finish tests/test_distributed.py::test_distributed_updates_match_global_token_weighting",
+      "executor": "pilot_qa",
+      "passed": 2,
+      "seconds": 9.45
+    },
+    "independent_past_startup_deadline": {
+      "executor": "pilot_qa",
+      "result": "passed",
+      "wall_seconds": 139.281,
+      "updates": 17,
+      "method": "Real local CPU DDP with artificial 8-second waits before each update, unchanged Rust supervision defaults; verifies liveness, not throughput.",
+      "report": "/tmp/paracore-pilot-independent-qa-9lw37pp9/past-startup-deadline-x5v1k6xl/report.json"
+    }
+  },
+  "cost_estimate": {
+    "two_hours_ec2_ebs_ipv4_usd": 0.440933,
+    "node_usd_per_hour": 0.10175,
+    "gp3_usd_per_gib_month": 0.0836,
+    "ipv4_usd_per_hour": 0.005,
+    "billing_basis": "List prices; excludes tax, credits and transfer. Actual billing not queried."
+  },
+  "limitations": [
+    "Three repeated fresh models per configuration; do not add their token counts as one training budget.",
+    "Two ranks replicate full model and Adam state; RAM is not pooled.",
+    "This measures a 42M-parameter model on two same-AZ x86-64 hosts; larger-model, ten-node, native-ARM and WAN scaling were not exercised.",
+    "M7i-flex performance is measured for this window; sustained performance outside this window is not established."
+  ]
+}

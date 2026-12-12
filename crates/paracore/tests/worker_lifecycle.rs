@@ -306,12 +306,12 @@ exec sleep 60
     )?;
     let spec = fixture.workspace.path().join("spec.json");
     fs::write(&spec, "{}")?;
-    let mut cli = tokio::process::Command::new(env!("CARGO_BIN_EXE_local-ai"))
+    let mut cli = tokio::process::Command::new(env!("CARGO_BIN_EXE_paracore"))
         .args(["run", "train", "--workspace"])
         .arg(fixture.workspace.path())
         .arg("--spec")
         .arg(spec)
-        .env("LOCAL_AI_PYTHON", &fixture.config.python)
+        .env("PARACORE_PYTHON", &fixture.config.python)
         .env("LOCAL_AI_API_TOKEN", "fixture-value")
         .env("DATABASE_URL", "fixture-value")
         .env("PYTHONPATH", "/tmp")
@@ -333,7 +333,13 @@ exec sleep 60
                 {
                     break Ok(());
                 }
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => break Ok(()),
+                // procfs can return ESRCH if the task disappears after opening stat.
+                Err(error)
+                    if error.kind() == std::io::ErrorKind::NotFound
+                        || error.raw_os_error() == Some(libc::ESRCH) =>
+                {
+                    break Ok(());
+                }
                 Err(error) => break Err(error),
                 _ => tokio::time::sleep(Duration::from_millis(10)).await,
             }
@@ -374,7 +380,7 @@ exec sleep 60
         "memory_limit_bytes": null,
         "spec": {}
     });
-    let mut remote = tokio::process::Command::new(env!("CARGO_BIN_EXE_local-ai"))
+    let mut remote = tokio::process::Command::new(env!("CARGO_BIN_EXE_paracore"))
         .arg("distributed-worker")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

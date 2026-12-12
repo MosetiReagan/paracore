@@ -11,7 +11,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 git clone --quiet --local --no-hardlinks -- "$source" "$scratch/source"
 revision=$(git -C "$source" rev-parse HEAD)
 git -C "$scratch/source" checkout --quiet --detach "$revision"
-package="local-ai-$revision"
+package="paracore-$revision"
 repo="$scratch/source"
 
 # Ignored operator files must never enter an archive.
@@ -48,7 +48,7 @@ extracted="$scratch/extracted/$package"
 [[ $(stat -c '%a' -- "$extracted/RELEASE") == 644 ]]
 [[ $(stat -c '%a' -- "$extracted/scripts/install.sh") == 755 ]]
 for required in Cargo.toml Cargo.lock rust-toolchain.toml pyproject.toml uv.lock \
-    README.md LICENSE crates/local-ai/src/main.rs python/local_ai_worker/__main__.py \
+    README.md LICENSE crates/paracore/src/main.rs python/local_ai_worker/__main__.py \
     dashboard/package-lock.json scripts/test-install.sh; do
     [[ -f $extracted/$required ]]
 done

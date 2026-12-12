@@ -138,7 +138,7 @@ def main() -> None:
     parser.add_argument("--token-file", required=True, type=Path)
     parser.add_argument("--corpus", required=True, type=Path)
     parser.add_argument("--evidence", required=True, type=Path)
-    parser.add_argument("--session", default="local-ai-remediation-frontend")
+    parser.add_argument("--session", default="paracore-remediation-frontend")
     parser.add_argument(
         "--existing-workflows-only",
         action="store_true",
@@ -149,7 +149,7 @@ def main() -> None:
     browser = Browser(args.session)
     browser.command("--headed", "open", args.url)
     browser.command("set", "viewport", "1440", "1000")
-    browser.text("Connect to Local AI")
+    browser.text("Connect to Paracore")
     for valid, token in (
         (False, "invalid-remediation-test"),
         (True, args.token_file.read_text().strip()),

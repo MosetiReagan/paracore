@@ -53,7 +53,7 @@ def main():
         ),
         flush=True,
     )
-    with tempfile.TemporaryDirectory(prefix="local-ai-ml-remediation-") as directory:
+    with tempfile.TemporaryDirectory(prefix="paracore-ml-remediation-") as directory:
         cli = Cli(args.binary.absolute(), Path(sys.executable), Path(directory))
         (cli.workspace / "source.txt").write_text(
             "\n".join(

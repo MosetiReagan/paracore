@@ -6,6 +6,7 @@ use local_ai::{
 };
 use serde_json::json;
 use std::{
+    ffi::OsString,
     fs::File,
     io::{self, Read},
     path::{Path, PathBuf},
@@ -40,7 +41,7 @@ enum Command {
         /// JSON specification file. Use "-" to read the specification from stdin.
         #[arg(long)]
         spec: PathBuf,
-        #[arg(long, env = "LOCAL_AI_PYTHON", default_value = "python3")]
+        #[arg(long, env = "PARACORE_PYTHON", default_value = "python3")]
         python: PathBuf,
         #[arg(long, default_value_t = 1)]
         threads: usize,
@@ -59,9 +60,65 @@ enum DistributedCommand {
     },
 }
 
-#[tokio::main]
-async fn main() -> Result<()> {
-    match Cli::parse().command {
+fn main() -> Result<()> {
+    let cli = parse_cli_with_legacy_environment()?;
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(run(cli))
+}
+
+fn parse_cli_with_legacy_environment() -> Result<Cli> {
+    let mut args = std::env::args_os().collect::<Vec<_>>();
+    match args.get(1).and_then(|value| value.to_str()) {
+        Some("run") => {
+            append_legacy_option(&mut args, "--python", "PARACORE_PYTHON", "LOCAL_AI_PYTHON")
+        }
+        Some("serve") => {
+            append_legacy_option(&mut args, "--python", "PARACORE_PYTHON", "LOCAL_AI_PYTHON");
+            append_legacy_option(
+                &mut args,
+                "--token-file",
+                "PARACORE_TOKEN_FILE",
+                "LOCAL_AI_TOKEN_FILE",
+            );
+            append_legacy_option(
+                &mut args,
+                "--dashboard",
+                "PARACORE_DASHBOARD",
+                "LOCAL_AI_DASHBOARD",
+            );
+        }
+        _ => {}
+    }
+    match Cli::try_parse_from(args) {
+        Ok(cli) => Ok(cli),
+        Err(error) => {
+            let exit_code = error.exit_code();
+            error.print()?;
+            std::process::exit(exit_code);
+        }
+    }
+}
+
+fn append_legacy_option(args: &mut Vec<OsString>, option: &str, current: &str, legacy: &str) {
+    let explicitly_set = args.iter().any(|argument| {
+        argument == option
+            || argument
+                .to_string_lossy()
+                .starts_with(&format!("{option}="))
+    });
+    if std::env::var_os(current).is_none()
+        && !explicitly_set
+        && let Some(value) = std::env::var_os(legacy)
+    {
+        args.push(OsString::from(option));
+        args.push(value);
+    }
+}
+
+async fn run(cli: Cli) -> Result<()> {
+    match cli.command {
         Command::Serve(args) => api::serve(*args).await?,
         Command::Hardware => {
             println!("{}", serde_json::to_string_pretty(&hardware::profile()?)?);

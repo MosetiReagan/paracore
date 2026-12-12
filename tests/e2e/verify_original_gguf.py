@@ -42,7 +42,7 @@ def main():
         ),
         flush=True,
     )
-    with tempfile.TemporaryDirectory(prefix="local-ai-exact-original-gguf-") as directory:
+    with tempfile.TemporaryDirectory(prefix="paracore-exact-original-gguf-") as directory:
         cli = Cli(args.binary.absolute(), Path(sys.executable), Path(directory))
         shutil.copytree(weights.parent, cli.workspace / "model")
         result = cli.run("export_model", {"model": "model", "output": "export", "format": "gguf"})

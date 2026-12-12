@@ -585,7 +585,7 @@ def main():
     parser.add_argument("--llama-completion", type=Path)
     args = parser.parse_args()
     torch.set_num_threads(1)
-    with tempfile.TemporaryDirectory(prefix="local-ai-cli-") as directory:
+    with tempfile.TemporaryDirectory(prefix="paracore-cli-") as directory:
         cli = Cli(args.binary.absolute(), args.python.absolute(), Path(directory))
         stages = SUITES[: SUITES.index(args.through) + 1]
         verify_runtime(cli)

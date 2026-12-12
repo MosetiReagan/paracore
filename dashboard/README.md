@@ -1,6 +1,6 @@
-# Local AI Workbench
+# Paracore Workbench
 
-The dashboard is a React and TypeScript client for the Local AI Rust API. It uses real projects, artifacts and jobs kept by the server. Its production assets require no Node.js runtime or external asset requests.
+The dashboard is a React and TypeScript client for the Paracore Rust API. It uses real projects, artifacts and jobs kept by the server. Its production assets require no Node.js runtime or external asset requests.
 
 ## Build and verify
 
@@ -15,7 +15,7 @@ npm run build --prefix dashboard
 
 Configure the Rust server with `--dashboard dashboard/dist` and open its HTTP address. Sign in with the bearer token from the server's configured token file. The browser keeps the token in memory for the active page session.
 
-For development, start the Rust server on loopback, then run `npm run dev --prefix dashboard`. Vite proxies `/api` to `http://127.0.0.1:8020` by default. Set `LOCAL_AI_DEV_API` to use a different server address.
+For development, start the Rust server on loopback, then run `npm run dev --prefix dashboard`. Vite proxies `/api` to `http://127.0.0.1:8020` by default. Set `PARACORE_DEV_API` to use a different server address; the former `LOCAL_AI_DEV_API` setting remains supported.
 
 ## Workflow
 

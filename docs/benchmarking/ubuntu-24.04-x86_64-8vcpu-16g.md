@@ -26,7 +26,7 @@ uv sync --locked
 mkdir -p .benchmark-scratch
 env TMPDIR="$PWD/.benchmark-scratch" systemd-run --user --scope --quiet \
   -p MemoryMax=16G -p CPUQuota=800% .venv/bin/python tests/e2e/benchmark_cli.py \
-  --binary target/release/local-ai --revision "$(git rev-parse HEAD)" \
+  --binary target/release/paracore --revision "$(git rev-parse HEAD)" \
   --threads 4 8 --repeats 3 --with-evaluation
 ```
 

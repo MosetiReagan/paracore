@@ -171,7 +171,7 @@ def write_gguf(model: Decoder, tokenizer_path: Path, output_file: Path) -> None:
     """Write an F32 GGUF file in the caller's private artifact staging directory."""
     writer = _GGUFWriter(output_file, arch="gpt2")
     config = model.config
-    writer.add_name("Local AI Transformer")
+    writer.add_name("Paracore Transformer")
     writer.add_uint32("local_ai.export.version", 1)
     writer.add_file_type(gguf.LlamaFileType.ALL_F32)
     writer.add_vocab_size(config.vocab_size)

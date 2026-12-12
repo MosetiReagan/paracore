@@ -31,7 +31,7 @@ type View = typeof sections[number]['view'];
 function Brand() {
   return <div className="brand">
     <div className="brand-icon"><Cpu size={21} strokeWidth={1.6} /></div>
-    <div><strong>Local AI</strong><span>Workbench</span></div>
+    <div><strong>Paracore</strong><span>Workbench</span></div>
   </div>;
 }
 
@@ -39,7 +39,7 @@ function Login({ onConnect }: { onConnect: (api: Api, projects: Project[]) => vo
   return <main className="auth">
     <div className="auth-card">
       <Brand />
-      <h1>Connect to Local AI</h1>
+      <h1>Connect to Paracore</h1>
       <p>Enter the API access token configured on this host.</p>
       <RequestForm label="Connect to API" submit={async (data) => {
         const token = String(data.get('token') ?? '').trim();
@@ -317,7 +317,7 @@ function Workbench({ api, initial, signOut }: { api: Api; initial: Project[]; si
         </button>)}
       </nav>
       <div className="sidebar-footer">
-        <span className={`connection ${projects.error ? 'disconnected' : ''}`}><i />{projects.error ? 'API connection error' : 'Local AI API'}</span>
+        <span className={`connection ${projects.error ? 'disconnected' : ''}`}><i />{projects.error ? 'API connection error' : 'Paracore API'}</span>
         <button className="icon-button" type="button" onClick={signOut} aria-label="Disconnect API session" title="Disconnect"><LogOut size={17} /></button>
       </div>
     </aside>

@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: 'local-ai-license-notices',
+      name: 'paracore-license-notices',
       generateBundle() {
         const packages = ['react', 'react-dom', 'scheduler', 'lucide-react', 'vite', '@fontsource-variable/inter', '@fontsource/ibm-plex-mono'];
         const source = packages.map((name) => {
@@ -20,7 +20,7 @@ export default defineConfig({
   ],
   server: {
     proxy: {
-      '/api': process.env.LOCAL_AI_DEV_API ?? 'http://127.0.0.1:8020',
+      '/api': process.env.PARACORE_DEV_API ?? process.env.LOCAL_AI_DEV_API ?? 'http://127.0.0.1:8020',
     },
   },
   test: { environment: 'jsdom', clearMocks: true },

@@ -1,6 +1,6 @@
 # HTTP API v1
 
-Start `local-ai serve` with an owner-only token file, a workspace and a PostgreSQL connection in `DATABASE_URL`. The default listener is `127.0.0.1:8020`. Non-loopback binding requires `--allow-remote --tls-cert PATH --tls-key PATH`. Supply `Authorization: Bearer TOKEN` on every `/api/v1` request. `GET /healthz` is public. The API has one operator security domain.
+Start `paracore serve` with an owner-only token file, a workspace and a PostgreSQL connection in `DATABASE_URL`. The default listener is `127.0.0.1:8020`. Non-loopback binding requires `--allow-remote --tls-cert PATH --tls-key PATH`. Supply `Authorization: Bearer TOKEN` on every `/api/v1` request. `GET /healthz` is public. The API has one operator security domain.
 
 | Method | Path under `/api/v1` | Behavior |
 | --- | --- | --- |

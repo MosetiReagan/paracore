@@ -1,0 +1,120 @@
+{
+  "verification": {
+    "verified_reports": 12,
+    "harness_sha256": "438eb6231ee621e5f421b0e0c7bad4282cf7fb72e28c2c9c19c63ab2ec49c014",
+    "manifest_sha256": "c2e99c3bcc9149bf6140bb15884d7028484f833a17236103c18fe9f5ad1cb74c",
+    "source_roots": {
+      "legacy": "/home/boxd/paracore-ddp-baseline",
+      "ddp": "/home/boxd/local_ai"
+    },
+    "source_tree_sha256": {
+      "legacy": "ea4c8e009a24c22db862d7c46829721bea81aae7d87c5949648917918270728a",
+      "ddp": "182bb70472f851cc82f9411b996f8d97af6617acb5d7509c3283d15f7176abb5"
+    },
+    "changed_worker_files": [
+      "python/local_ai_worker/distributed.py",
+      "python/local_ai_worker/training.py"
+    ],
+    "manifest_filesystem": "tmpfs",
+    "current_tempdir": "/tmp",
+    "current_tempdir_filesystem": "tmpfs"
+  },
+  "summaries": {
+    "control": {
+      "legacy": {
+        "update_tokens_per_second": 26785.5307931788,
+        "update_seconds": 2.2878023390003364,
+        "worker_wall_seconds": 5.81704412799445,
+        "full_harness_seconds": 6.265739137001219,
+        "max_rank_rss_mib": 368.83203125,
+        "update_rate_range": [
+          20375.239209755906,
+          29683.3193231152
+        ],
+        "tokens": 61280,
+        "examples": 958,
+        "final_loss": 4.402143120765686,
+        "parameters": 103936,
+        "dataset_id": "13a41700dbcd3f4c19239bd2a5673a9e4a9eea00da2bce56898f328ca8ab4fd7"
+      },
+      "ddp": {
+        "update_tokens_per_second": 49231.68496558272,
+        "update_seconds": 1.2447268470059498,
+        "worker_wall_seconds": 4.940289899001073,
+        "full_harness_seconds": 5.304763615000411,
+        "max_rank_rss_mib": 368.98828125,
+        "update_rate_range": [
+          40818.34849855212,
+          57629.20485727817
+        ],
+        "tokens": 61280,
+        "examples": 958,
+        "final_loss": 4.402143120765686,
+        "parameters": 103936,
+        "dataset_id": "13a41700dbcd3f4c19239bd2a5673a9e4a9eea00da2bce56898f328ca8ab4fd7"
+      },
+      "update_speedup": 1.8379954963640313,
+      "worker_wall_speedup": 1.1774701984939502,
+      "worker_wall_time_reduction_percent": 15.072160528643897,
+      "full_harness_speedup": 1.181153316480198,
+      "paired_update_ratios": [
+        1.9414676717910304,
+        2.0033310077168474,
+        1.8379954963640313
+      ],
+      "paired_wall_ratios": [
+        1.0848223335621516,
+        1.3638408839863752,
+        1.2721732690600014
+      ]
+    },
+    "medium": {
+      "legacy": {
+        "update_tokens_per_second": 2505.5012265355663,
+        "update_seconds": 9.776886054001807,
+        "worker_wall_seconds": 13.753898010007106,
+        "full_harness_seconds": 14.145868892999715,
+        "max_rank_rss_mib": 651.015625,
+        "update_rate_range": [
+          2138.816464874279,
+          2736.362960860326
+        ],
+        "tokens": 24496,
+        "examples": 192,
+        "final_loss": 3.5409000515937805,
+        "parameters": 9641472,
+        "dataset_id": "ded268774901013af6a0e7b6755a9908aaeb2b14959d29fcdc2d15c2da7aa8c5"
+      },
+      "ddp": {
+        "update_tokens_per_second": 3083.4386525101163,
+        "update_seconds": 7.944377288018586,
+        "worker_wall_seconds": 12.185121923001134,
+        "full_harness_seconds": 12.542078509999556,
+        "max_rank_rss_mib": 683.56640625,
+        "update_rate_range": [
+          2926.3615659362586,
+          3099.46763085128
+        ],
+        "tokens": 24496,
+        "examples": 192,
+        "final_loss": 3.5409000515937805,
+        "parameters": 9641472,
+        "dataset_id": "ded268774901013af6a0e7b6755a9908aaeb2b14959d29fcdc2d15c2da7aa8c5"
+      },
+      "update_speedup": 1.2306673889653936,
+      "worker_wall_speedup": 1.1287452105050082,
+      "worker_wall_time_reduction_percent": 11.406047113804075,
+      "full_harness_speedup": 1.1278727749727837,
+      "paired_update_ratios": [
+        1.4416564970156813,
+        1.1326960915582602,
+        1.1679745094288494
+      ],
+      "paired_wall_ratios": [
+        1.3422990551304717,
+        1.0182739678276047,
+        1.0733033022743987
+      ]
+    }
+  }
+}

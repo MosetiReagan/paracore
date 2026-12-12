@@ -1,9 +1,13 @@
 [package]
-name = "local-ai"
+name = "paracore"
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
-description = "CPU-first language model development runtime"
+description = "Paracore CPU-first language model development runtime"
+
+[lib]
+# Keep the existing Rust library crate name for downstream source compatibility.
+name = "local_ai"
 
 [dependencies]
 anyhow = "1"

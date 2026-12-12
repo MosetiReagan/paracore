@@ -18,7 +18,7 @@ if [[ -n $(git -C "$root" status --porcelain) ]]; then
 fi
 revision=$(git -C "$root" rev-parse HEAD)
 timestamp=$(git -C "$root" show -s --format=%ct "$revision")
-package="local-ai-$revision"
+package="paracore-$revision"
 
 # A source release never needs links, submodules, credentials or managed data.
 # Refuse accidental tracked inputs before extracting anything. Audit/remediation

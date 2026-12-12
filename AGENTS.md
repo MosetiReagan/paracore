@@ -1,4 +1,4 @@
-# Local AI engineering
+# Paracore engineering
 
 Read ARCHITECTURE.md, ROADMAP.md, TASKS.md and the relevant subsystem contract before editing. Rust owns lifecycle, resource admission, job persistence and the public interfaces. Python runs only versioned, allowlisted ML operations. The dashboard only uses the Rust API.
 

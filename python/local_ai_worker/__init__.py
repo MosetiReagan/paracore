@@ -1,1 +1,1 @@
-"""CPU numerical workers for Local AI."""
+"""CPU numerical workers for Paracore."""

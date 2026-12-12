@@ -92,7 +92,10 @@ def test_distributed_updates_match_global_token_weighting(tmp_path):
     }
     with _ranks([tmp_path, follower], spec) as workers:
         main, other = (_receive(worker) for worker in workers)
-    assert len(other) == 1 and other[-1]["data"]["rank"] == 1
+    assert [event["data"]["step"] for event in other[:-1]] == [1, 2, 3]
+    assert all(event["type"] == "progress" for event in other[:-1])
+    assert all("checkpoint" not in event["data"] for event in other[:-1])
+    assert other[-1]["data"]["rank"] == 1
     assert not (follower / "distributed").exists()
     assert main[-1]["data"]["rank"] == 0
     assert main[-1]["data"]["world_size"] == 2

@@ -1,0 +1,14 @@
+{
+  "checked_on": "2026-12-05",
+  "scope": "Final integrated CPU DDP source, before the controlled performance measurements.",
+  "command": "uv run --locked pytest -q && uv run --locked python tests/e2e/verify_distributed.py --binary target/debug/paracore",
+  "exit_code": 0,
+  "captured_final_output": "...........ss..sssss.s.....................                        [100%]\n113 passed, 8 skipped in 77.16s (0:01:17)\n{\"loopback_comparison\": {\"steps\": 12, \"tokens\": 1536, \"single_cli_wall_seconds\": 3.3568834199977573, \"two_rank_cli_wall_seconds\": 3.418940447998466, \"wall_speedup\": 0.9818490468188651, \"wall_scaling_efficiency\": 0.49092452340943254, \"single_update_tokens_per_second\": 15245.43270931254, \"two_rank_update_tokens_per_second\": 8603.342314277983, \"update_scaling_efficiency\": 0.28216130293968983}}\nPASS distributed gradient updates match an equivalent global batch\nPASS coordinator stops on worker loss and resumes bit-exactly\nPASS ranks reject incompatible artifact fingerprints\n",
+  "note": "Earlier progress-only pytest dots were returned in a preceding tool read; this preserves the final test summary and all coordinator check results.",
+  "source_sha256": {
+    "python/local_ai_worker/distributed.py": "4646f485a7b11b005c3905db3634dc24f0347e7602623753333c00138c4371b7",
+    "python/local_ai_worker/training.py": "0b5549c46c06f03b44306877867e48f9604cc4b81a683397c85a03aab7e01f51",
+    "tests/test_ddp.py": "ec402d41d98ddbcd22d9acc72e3450beef7d80c475e3958fd42cc74a59a3c405",
+    "tests/e2e/benchmark_distributed.py": "438eb6231ee621e5f421b0e0c7bad4282cf7fb72e28c2c9c19c63ab2ec49c014"
+  }
+}

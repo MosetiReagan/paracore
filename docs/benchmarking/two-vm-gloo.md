@@ -46,4 +46,4 @@ Run two ranks with this training spec and one thread each.
 }
 ```
 
-Run a single CPU worker with `local-ai run --workspace DIR --spec SPEC.json --threads 1 train`, changing `batch_size` to 32 and choosing a fresh output directory. Record wall time around both commands. Compare the single result's `seconds`, `tokens_per_second`, and `steps_per_second` with the corresponding values in `ranks[0]` for the distributed result.
+Run a single CPU worker with `paracore run --workspace DIR --spec SPEC.json --threads 1 train`, changing `batch_size` to 32 and choosing a fresh output directory. Record wall time around both commands. Compare the single result's `seconds`, `tokens_per_second`, and `steps_per_second` with the corresponding values in `ranks[0]` for the distributed result.

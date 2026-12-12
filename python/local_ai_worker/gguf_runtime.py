@@ -1,4 +1,4 @@
-"""Preflight a Local AI GGUF artifact and launch its supported CPU server.
+"""Preflight a Paracore GGUF artifact and launch its supported CPU server.
 
 llama.cpp's graph builder asserts before its automatic flash-attention fallback
 for unaligned GPT-2 Q rows. Keep that decision outside the process being launched.
@@ -94,7 +94,7 @@ def server_command(
     width = integer(manifest, "d_model", 4, 32768)
     heads = integer(manifest, "n_heads", 1, 1024)
     if manifest.get("architecture") != "gpt2":
-        raise ValueError("the CPU GGUF launcher supports Local AI GPT-2 exports")
+        raise ValueError("the CPU GGUF launcher supports Paracore GPT-2 exports")
     if manifest.get("files") != {model_file.name: sha256_file(model_file)}:
         raise ValueError("GGUF artifact integrity check failed")
     reader = gguf.GGUFReader(model_file)
@@ -165,7 +165,7 @@ def main() -> int:
         )
     except (ValueError, OSError, TypeError) as error:
         parser.error(str(error))
-    print("Local AI CPU GGUF policy: " + json.dumps(policy, sort_keys=True), file=sys.stderr)
+    print("Paracore CPU GGUF policy: " + json.dumps(policy, sort_keys=True), file=sys.stderr)
     # Replace the launcher: Rust/systemd/user termination reaches the actual
     # server PID, without an extra supervisor or shell interpolation boundary.
     os.execv(command[0], command)

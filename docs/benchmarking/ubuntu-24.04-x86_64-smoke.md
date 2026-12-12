@@ -17,7 +17,7 @@ Build the Rust release binary and sync the pinned Python environment from the re
 
 ```bash
 /path/to/measured/.venv/bin/python tests/e2e/benchmark_cli.py \
-  --binary /path/to/measured/target/release/local-ai \
+  --binary /path/to/measured/target/release/paracore \
   --revision d2bf71c --threads 1 4 --documents 128 --width 32 --layers 1 \
   --context 16 --batch 2 --steps 6 --checkpoint-every 2 --with-evaluation
 ```

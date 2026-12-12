@@ -203,7 +203,8 @@ impl Config {
             spec["interface"] = json!(interface);
         }
         let python = worker.python.clone().unwrap_or_else(|| {
-            std::env::var_os("LOCAL_AI_PYTHON")
+            std::env::var_os("PARACORE_PYTHON")
+                .or_else(|| std::env::var_os("LOCAL_AI_PYTHON"))
                 .map_or_else(|| PathBuf::from("python3"), PathBuf::from)
         });
         Lease {
@@ -349,7 +350,7 @@ impl Transport {
         let program = executable
             .as_ref()
             .map(|path| format!("'{}'", path.to_string_lossy().replace('\'', "'\\''")))
-            .unwrap_or_else(|| "local-ai".to_owned());
+            .unwrap_or_else(|| "paracore".to_owned());
         let mut command = Command::new("ssh");
         command
             .args([

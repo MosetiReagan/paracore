@@ -3,9 +3,9 @@ requires = ["hatchling==1.29.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "local-ai-worker"
+name = "paracore-worker"
 version = "0.1.0"
-description = "CPU numerical worker for the Local AI platform"
+description = "CPU numerical worker for the Paracore platform"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
