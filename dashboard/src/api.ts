@@ -51,6 +51,49 @@ export interface Hardware {
   load_average?: number[] | null;
 }
 
+export interface PipelineWorker {
+  rank: number;
+  host: string;
+  transport: 'local' | 'ssh';
+  threads: number;
+  effective_threads: number;
+  memory_total_bytes: number;
+  memory_available_bytes: number;
+  estimated_bytes: number;
+  start: number;
+  end: number;
+  parameters: number;
+  rss_bytes: number | null;
+  cpu_percent: number | null;
+}
+
+export interface PipelineSnapshot {
+  version: 1;
+  updated_at: number;
+  state: 'planned' | 'running' | 'completed' | 'failed';
+  step: number;
+  steps: number;
+  loss: number | null;
+  workers: PipelineWorker[];
+}
+
+// Reject incomplete snapshots before they replace the last readable sample.
+function validSnapshot(snapshot: PipelineSnapshot) {
+  return snapshot.version === 1 && ['planned', 'running', 'completed', 'failed'].includes(snapshot.state)
+    && Number.isFinite(snapshot.updated_at) && Number.isFinite(new Date(snapshot.updated_at * 1000).getTime())
+    && Number.isInteger(snapshot.step) && Number.isInteger(snapshot.steps)
+    && (snapshot.loss === null || Number.isFinite(snapshot.loss))
+    && Array.isArray(snapshot.workers) && snapshot.workers.length > 0
+    && snapshot.workers.every((worker) => worker && typeof worker.host === 'string'
+      && (worker.transport === 'ssh' || worker.transport === 'local')
+      && [worker.rank, worker.start, worker.end, worker.parameters, worker.threads, worker.effective_threads,
+        worker.memory_total_bytes, worker.memory_available_bytes, worker.estimated_bytes]
+        .every((value) => Number.isInteger(value) && value >= 0)
+      && worker.start < worker.end
+      && (worker.cpu_percent === null || Number.isFinite(worker.cpu_percent))
+      && (worker.rss_bytes === null || Number.isFinite(worker.rss_bytes)));
+}
+
 export interface Settings {
   max_jobs: number;
   max_threads_per_job: number;
@@ -153,6 +196,11 @@ export class Api {
   projects = (signal?: AbortSignal) => this.send<Project[]>('/projects', {}, signal);
   createProject = (name: string) => this.post<Project>('/projects', { name });
   hardware = (signal?: AbortSignal) => this.send<Hardware>('/hardware', {}, signal);
+  pipeline = async (signal?: AbortSignal) => {
+    const snapshot = await this.send<PipelineSnapshot | null>('/pipeline', { cache: 'no-store' }, signal);
+    if (snapshot !== null && !validSnapshot(snapshot)) throw new Error('Invalid pipeline snapshot.');
+    return snapshot;
+  };
   settings = (signal?: AbortSignal) => this.send<Settings>('/settings', {}, signal);
   artifacts = (project: string, signal?: AbortSignal) =>
     this.send<Artifact[]>(`/projects/${encode(project)}/artifacts`, {}, signal);

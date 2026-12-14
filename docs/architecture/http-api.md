@@ -5,6 +5,7 @@ Start `paracore serve` with an owner-only token file, a workspace and a PostgreS
 | Method | Path under `/api/v1` | Behavior |
 | --- | --- | --- |
 | GET | `/hardware`, `/settings` | Live Linux resources and configured admission limits |
+| GET | `/pipeline` | Latest CLI pipeline snapshot, or JSON `null` if unconfigured or missing |
 | GET, POST | `/projects` | List projects or create with `{"name":"Example"}` |
 | PUT | `/projects/{id}/sources/{filename}` | Upload a raw TXT, CSV, JSONL or Parquet stream into `sources/` |
 | GET | `/projects/{id}/artifacts` | List files and directories up to eight levels and 5,000 entries |
@@ -20,6 +21,14 @@ Start `paracore serve` with an owner-only token file, a workspace and a PostgreS
 Job writes return the accepted resource so callers can poll its UUID. States are `queued`, `running`, `succeeded`, `failed`, `canceled` and `interrupted`. A project runs at most one worker at a time. The global scheduler admits workers within configured job and CPU thread budgets. Optional per-worker virtual memory enforcement uses Linux `RLIMIT_AS`.
 
 The registry and audit log live in PostgreSQL. The scheduler takes a PostgreSQL advisory lock and a Linux file lock on the workspace. Use one database per managed workspace. The workspace binding records its absolute path. Keep that path stable when restoring a backup, or migrate the binding deliberately with the service stopped. Back up the database and project directory together.
+
+## Pipeline monitoring
+
+Set `serve --pipeline-status-file PATH` or `PARACORE_PIPELINE_STATUS_FILE` to the same absolute path as the inventory's `status_file`. Place the file in a private directory outside the served dashboard. The authenticated, read-only `GET /api/v1/pipeline` endpoint reads this path on each request, returns `Cache-Control: no-store` and accepts no path input. A malformed or unreadable file, symbolic link, nonregular file or snapshot larger than 64 KiB returns 503 without disclosing file contents.
+
+Version 1 reports `updated_at` in Unix seconds, `state` (`planned`, `running`, `completed` or `failed`), `step`, `steps`, nullable `loss` and 2–64 `workers`. Each worker includes its zero-based rank, transport, assigned threads, parameter count, zero-based layer range with an exclusive end, estimated bytes and nullable RSS and CPU usage. CPU usage of 100% represents one logical CPU. Count effective threads and total and available RAM once per `host` alias such as `host-1`. These capacities reflect planning time. Use the timestamp to identify stale runs. CLI pipelines run independently of the PostgreSQL job scheduler.
+
+## Recovery and deadlines
 
 After an unexpected service exit, the scheduler checks interrupted training for the published run metadata and requeues recoverable jobs. The worker verifies checkpoint digests and selects the newest valid checkpoint. Automatic recovery is bounded to the first three attempts. After a deliberate service stop, resume an interrupted job in the API or dashboard. An in-flight successful publication wins over a late cancellation.
 

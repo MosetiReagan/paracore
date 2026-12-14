@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
 use local_ai::{
-    api, distributed, hardware,
+    api, distributed, hardware, pipeline,
     worker::{self, CancellationToken, Operation, Request, WorkerConfig},
 };
 use serde_json::json;
@@ -30,6 +30,11 @@ enum Command {
         #[command(subcommand)]
         command: DistributedCommand,
     },
+    /// Partition a CPU model across local and SSH workers.
+    Pipeline {
+        #[command(subcommand)]
+        command: PipelineCommand,
+    },
     #[command(hide = true)]
     DistributedWorker,
     /// Execute one CPU worker operation in a local workspace.
@@ -45,9 +50,26 @@ enum Command {
         python: PathBuf,
         #[arg(long, default_value_t = 1)]
         threads: usize,
+        /// Tune local training within the requested thread and memory limits.
+        #[arg(long)]
+        optimize_cpu: bool,
         /// Maximum worker virtual memory in bytes.
         #[arg(long)]
         memory_limit_bytes: Option<u64>,
+    },
+}
+
+#[derive(Subcommand)]
+enum PipelineCommand {
+    /// Discover capacity and check placement without creating a training run.
+    Plan {
+        #[arg(long)]
+        config: PathBuf,
+    },
+    /// Train a partitioned model and publish a standard inference artifact.
+    Run {
+        #[arg(long)]
+        config: PathBuf,
     },
 }
 
@@ -139,6 +161,17 @@ async fn run(cli: Cli) -> Result<()> {
             signal_task.abort();
             println!("{}", serde_json::to_string(&result?)?);
         }
+        Command::Pipeline { command } => {
+            let (config, train) = match command {
+                PipelineCommand::Plan { config } => (config, false),
+                PipelineCommand::Run { config } => (config, true),
+            };
+            let cancellation = CancellationToken::new();
+            let signal_task = listen_for_signals(cancellation.clone())?;
+            let result = pipeline::run(&config, train, cancellation).await;
+            signal_task.abort();
+            println!("{}", serde_json::to_string(&result?)?);
+        }
         Command::DistributedWorker => {
             let cancellation = CancellationToken::new();
             let signal_task = listen_for_signals(cancellation.clone())?;
@@ -152,9 +185,22 @@ async fn run(cli: Cli) -> Result<()> {
             spec,
             python,
             threads,
+            optimize_cpu,
             memory_limit_bytes,
         } => {
-            let spec = read_specification(&spec)?;
+            let mut spec = read_specification(&spec)?;
+            if optimize_cpu {
+                ensure!(
+                    operation == Operation::Train,
+                    "--optimize-cpu requires train"
+                );
+                let object = spec.as_object_mut().context("expected a training object")?;
+                ensure!(
+                    object.get("optimize_cpu").is_none_or(|v| v == true),
+                    "--optimize-cpu conflicts with optimize_cpu in the specification"
+                );
+                object.insert("optimize_cpu".into(), json!(true));
+            }
             let cancellation = CancellationToken::new();
             let signal_task = listen_for_signals(cancellation.clone())?;
             let output = worker::run(

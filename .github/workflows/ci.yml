@@ -67,12 +67,18 @@ jobs:
           version: "0.13.7"
       - name: Verify the CPU workflow through the installed worker interface
         run: uv run --locked --python 3.12 python tests/e2e/verify_cli.py --binary target/debug/paracore
+      - name: Verify pretrained INT4 adapter training and two local Gloo ranks
+        run: uv run --locked --python 3.12 python tests/e2e/verify_qlora.py --binary target/debug/paracore --distributed
       - name: Verify the HTTP service with PostgreSQL
         env:
           DATABASE_URL: postgresql://local_ai:local_ai_test@127.0.0.1:5432/local_ai_test
         run: uv run --locked --python 3.12 python tests/e2e/verify_api.py --binary target/debug/paracore --verify-tls
       - name: Verify coordinated CPU training and rank recovery
         run: uv run --locked --python 3.12 python tests/e2e/verify_distributed.py --binary target/debug/paracore
+      - name: Verify pipeline placement, dataset admission and checkpoint recovery
+        run: uv run --locked --python 3.12 python tests/e2e/verify_pipeline.py --binary target/debug/paracore
+      - name: Verify CPU optimization and checkpoint replay
+        run: uv run --locked --python 3.12 python tests/e2e/verify_cpu_optimization.py --binary target/debug/paracore
       - name: Install native PostgreSQL tools for independent fault tests
         run: |
           sudo apt-get update

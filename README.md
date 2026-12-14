@@ -66,6 +66,10 @@ JSON
 
 For checkpoint continuation, resubmit the training specification with `"resume": true` and the same run output path.
 
+For [4-bit CPU fine-tuning of pretrained Qwen models](docs/implementation/ml.md#pretrained-qwen-models), use the checkpoint tokenizer when preparing data and select QLoRA for training. Dense Qwen3.5 checkpoints support text-only training, evaluation and direct inference.
+
+For local training, [optional CPU tuning](docs/implementation/ml.md#optional-cpu-tuning) can adjust the batch size and recomputation within the worker budget. To train a new model across workers, see [partitioned training](docs/deployment/distributed.md#partitioned-training).
+
 ## Serve the API and dashboard
 
 The API requires PostgreSQL and a private bearer-token file. The deployment guide has complete setup instructions. The default listener is `127.0.0.1:8020`; keep it on loopback when accessing it locally. Non-loopback access requires `--allow-remote`, TLS certificate/key files and a bearer token. Put any public endpoint behind an authenticated TLS proxy and restrict network access.

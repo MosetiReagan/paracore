@@ -88,7 +88,18 @@ class GlooRank:
         # Construct before restoring a checkpoint and preserve each rank's RNG
         # for fresh runs as well. DDP also broadcasts the initial model state.
         with torch.random.fork_rng(devices=[]):
-            parallel = DistributedDataParallel(model, gradient_as_bucket_view=True)
+            from .qwen import QwenDecoder
+
+            # All ranks verified identical frozen files and quantization. Only
+            # adapter parameters need synchronization, never the packed buffers.
+            if isinstance(model, QwenDecoder):
+                for parameter in model.parameters():
+                    distributed.broadcast(parameter.detach(), src=0)
+                parallel = DistributedDataParallel(
+                    model, gradient_as_bucket_view=True, init_sync=False, forward_sync_buffers=False
+                )
+            else:
+                parallel = DistributedDataParallel(model, gradient_as_bucket_view=True)
             state = {"warming_up": True}
             parallel.register_comm_hook(state, _sum_bucket)
             # DDP normally rebuilds its initial single bucket after the first

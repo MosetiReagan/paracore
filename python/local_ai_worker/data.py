@@ -41,6 +41,8 @@ _LEGACY_ARTIFACTS = ("tokenizer.json", "train.parquet", "validation.parquet")
 _ARTIFACTS = (*_LEGACY_ARTIFACTS, "provenance.parquet")
 _SPECIAL = ("<pad>", "<bos>", "<eos>", "<unk>")
 _SPECIAL_KEYS = ("pad_token_id", "bos_token_id", "eos_token_id", "unk_token_id")
+_PRETRAINED_PAD = -100
+_PRETRAINED_VOCAB_LIMIT = 1_048_576
 _MAX_RECORD_BYTES = 1 << 20
 _MAX_SAMPLE_BYTES = 8 << 20
 _MAX_ROW_GROUP_BYTES = 256 << 20
@@ -60,6 +62,10 @@ _PREPROCESSING_ALGORITHMS = {
     "packing": "bos-eos-stride-block-size-v1",
     "truncation": "reject",
 }
+_PRETRAINED_ALGORITHMS = {
+    **_PREPROCESSING_ALGORITHMS,
+    "packing": "eos-only-stride-block-size-v1",
+}
 
 
 @dataclass(frozen=True)
@@ -73,6 +79,7 @@ class Preparation:
     text_column: str
     min_chars: int
     tokenizer: str | None
+    pretrained: str | None
     tokenizer_sha256: str | None
     spool_retention_seconds: int
     max_spool_bytes: int
@@ -108,10 +115,16 @@ class Preparation:
         tokenizer = spec.get("tokenizer")
         if tokenizer is not None and (not isinstance(tokenizer, str) or not tokenizer):
             raise ValueError("tokenizer must be a project-relative tokenizer filename")
+        pretrained = spec.get("pretrained")
+        if "pretrained" in spec:
+            if not isinstance(pretrained, str) or not pretrained:
+                raise ValueError("pretrained must be a project-relative model directory")
+            if "tokenizer" in spec:
+                raise ValueError("pretrained and tokenizer are mutually exclusive")
         tokenizer_sha256 = spec.get("tokenizer_sha256")
         if tokenizer_sha256 is not None:
             _checksum(tokenizer_sha256, "tokenizer_sha256")
-            if tokenizer is None:
+            if tokenizer is None and pretrained is None:
                 raise ValueError("tokenizer_sha256 requires an external tokenizer")
         return cls(
             tuple(sources),
@@ -123,6 +136,7 @@ class Preparation:
             text_column,
             _integer(spec.get("min_chars", 1), "min_chars", 1, _MAX_RECORD_BYTES),
             tokenizer,
+            pretrained,
             tokenizer_sha256,
             _integer(spec.get("spool_retention_seconds", 0), "spool_retention_seconds", 0, 604800),
             _integer(
@@ -746,7 +760,7 @@ def _sample(database: sqlite3.Connection) -> list[str]:
     return texts
 
 
-def _read_tokenizer(path: Path) -> tuple[Tokenizer, bytes]:
+def _read_tokenizer(path: Path, *, pretrained: bool = False) -> tuple[Tokenizer, bytes]:
     with path.open("rb") as stream:
         encoded = stream.read(_MAX_TOKENIZER_BYTES + 1)
     if len(encoded) > _MAX_TOKENIZER_BYTES:
@@ -769,10 +783,21 @@ def _read_tokenizer(path: Path) -> tuple[Tokenizer, bytes]:
     if configuration.get("model", {}).get("dropout") not in (None, 0, 0.0):
         raise ValueError("incompatible tokenizer: stochastic BPE dropout prevents reproducibility")
     vocab_size = tokenizer.get_vocab_size()
-    if not len(_SPECIAL) < vocab_size <= 100_000:
+    if pretrained:
+        _integer(vocab_size, "tokenizer vocabulary size", 2, _PRETRAINED_VOCAB_LIMIT)
+    elif not len(_SPECIAL) < vocab_size <= 100_000:
         raise ValueError("tokenizer vocabulary must have between 5 and 100000 tokens")
     if set(tokenizer.get_vocab().values()) != set(range(vocab_size)):
         raise ValueError("tokenizer vocabulary must have contiguous IDs")
+    tokenizer.encode_special_tokens = True
+    if pretrained:
+        if not isinstance(tokenizer.model, models.BPE):
+            raise ValueError("pretrained Qwen requires a BPE tokenizer")
+        # Tokenizers can assign new IDs when deserializing inconsistent added tokens.
+        for token in configuration.get("added_tokens", []):
+            if tokenizer.token_to_id(token["content"]) != token["id"]:
+                raise ValueError("pretrained tokenizer added-token ID mismatch")
+        return tokenizer, encoded
     reserved = {tokenizer.token_to_id(token) for token in _SPECIAL}
     if len(reserved) != len(_SPECIAL) or None in reserved:
         raise ValueError("tokenizer must define distinct <pad>, <bos>, <eos>, and <unk> tokens")
@@ -782,20 +807,103 @@ def _read_tokenizer(path: Path) -> tuple[Tokenizer, bytes]:
         tokenizer.token_to_id("<unk>"),
     ):
         raise ValueError("incompatible tokenizer: model unknown token differs from reserved <unk>")
-    tokenizer.encode_special_tokens = True
     return tokenizer, encoded
 
 
-def _tokenizer_identity(tokenizer: Tokenizer, encoded: bytes) -> dict:
+def _check_pretrained(metadata: dict, size: int) -> None:
+    if not isinstance(metadata, dict) or metadata.keys() != {
+        "model_type",
+        "vocab_size",
+        "bos_token_id",
+        "eos_token_id",
+        "config_sha256",
+        "tokenizer_sha256",
+    }:
+        raise ValueError("invalid pretrained tokenizer metadata")
+    if metadata["model_type"] not in ("qwen2", "qwen3", "qwen3_5", "qwen3_5_text"):
+        raise ValueError("pretrained tokenizer requires a Qwen2, Qwen3 or Qwen3.5 model")
+    _integer(metadata["vocab_size"], "pretrained vocab_size", size, _PRETRAINED_VOCAB_LIMIT)
+    _integer(metadata["eos_token_id"], "eos_token_id", 0, size - 1)
+    if metadata["bos_token_id"] is not None:
+        _integer(metadata["bos_token_id"], "bos_token_id", 0, size - 1)
+    _checksum(metadata["config_sha256"], "pretrained config")
+    _checksum(metadata["tokenizer_sha256"], "pretrained tokenizer")
+
+
+def _special_ids(tokenizer: Tokenizer, pretrained: dict | None) -> dict:
+    if pretrained is None:
+        return {
+            key: tokenizer.token_to_id(token)
+            for key, token in zip(_SPECIAL_KEYS, _SPECIAL, strict=True)
+        }
+    _check_pretrained(pretrained, tokenizer.get_vocab_size())
+    special = tokenizer.get_added_tokens_decoder()
+    bos, eos = pretrained["bos_token_id"], pretrained["eos_token_id"]
+    for boundary in (bos, eos):
+        if boundary is not None and (boundary not in special or not special[boundary].special):
+            raise ValueError("pretrained BOS/EOS must identify special tokenizer tokens")
+    unk = tokenizer.model.unk_token
+    unknown = tokenizer.token_to_id(unk) if unk is not None else None
+    if unk is not None and unknown in (None, bos, eos):
+        raise ValueError("pretrained tokenizer unknown token is missing or conflicts with BOS/EOS")
+    # Never mask real Qwen IDs, including when the model aliases PAD to EOS.
+    return {
+        "pad_token_id": _PRETRAINED_PAD,
+        "bos_token_id": bos,
+        "eos_token_id": eos,
+        "unk_token_id": unknown,
+    }
+
+
+def _pretrained_files(directory: Path) -> tuple[Tokenizer, bytes, dict]:
+    if not stat.S_ISDIR(directory.lstat().st_mode):
+        raise ValueError("pretrained model must be a directory")
+    config_path = file_path(directory, "config.json")
+    if config_path.stat().st_size > 1 << 20:
+        raise ValueError("pretrained configuration exceeds 1 MiB")
+    config_sha256 = sha256_file(config_path)
+    config = read_json(config_path)
+    if not isinstance(config, dict):
+        raise TypeError("invalid pretrained model configuration")
+    if sha256_file(config_path) != config_sha256:
+        raise ValueError("pretrained model configuration changed while reading")
+    # Qwen3.5 wraps the text decoder in a multimodal config. Bind the dataset
+    # to the complete file while reading token IDs only from the text decoder.
+    model_type = config.get("model_type")
+    if model_type == "qwen3_5":
+        config = config.get("text_config")
+        if not isinstance(config, dict) or config.get("model_type") != "qwen3_5_text":
+            raise ValueError("Qwen3.5 requires a qwen3_5_text text_config")
+    tokenizer, encoded = _read_tokenizer(file_path(directory, "tokenizer.json"), pretrained=True)
+    metadata = {
+        "model_type": model_type,
+        "vocab_size": config.get("vocab_size"),
+        "bos_token_id": config.get("bos_token_id"),
+        "eos_token_id": config.get("eos_token_id"),
+        "config_sha256": config_sha256,
+        "tokenizer_sha256": hashlib.sha256(encoded).hexdigest(),
+    }
+    special = _special_ids(tokenizer, metadata)
+    if config.get("unk_token_id") is not None and (
+        type(config["unk_token_id"]) is not int or config["unk_token_id"] != special["unk_token_id"]
+    ):
+        raise ValueError("pretrained tokenizer and model unknown token differ")
+    return tokenizer, encoded, metadata
+
+
+def read_pretrained_tokenizer(directory: Path) -> tuple[Tokenizer, dict]:
+    """Read a workspace-validated local Qwen directory without loading executable code."""
+    tokenizer, _, metadata = _pretrained_files(directory)
+    return tokenizer, metadata
+
+
+def _tokenizer_identity(tokenizer: Tokenizer, encoded: bytes, pretrained: dict | None) -> dict:
     return {
         "sha256": hashlib.sha256(encoded).hexdigest(),
         "configuration_sha256": _canonical_hash(json.loads(encoded)),
         "vocabulary_sha256": _canonical_hash(tokenizer.get_vocab()),
         "vocab_size": tokenizer.get_vocab_size(),
-        "special_tokens": {
-            key: tokenizer.token_to_id(token)
-            for key, token in zip(_SPECIAL_KEYS, _SPECIAL, strict=True)
-        },
+        "special_tokens": _special_ids(tokenizer, pretrained),
         "encoding": {
             "add_special_tokens": False,
             "encode_special_tokens": True,
@@ -902,6 +1010,9 @@ def _write_split(
     block_size: int,
     provenance: pq.ParquetWriter,
     validation: bool,
+    special: dict,
+    *,
+    add_bos: bool,
 ) -> tuple[dict, dict]:
     width = block_size + 1
     schema = _schema(width)
@@ -909,7 +1020,7 @@ def _write_split(
     buffer: list[int] = []
     rows: list[list[int]] = []
     row_count = token_count = documents = 0
-    pad, bos, eos, unk = (tokenizer.token_to_id(token) for token in _SPECIAL)
+    pad, bos, eos, unk = (special[key] for key in _SPECIAL_KEYS)
     reserved = {pad, bos, eos}
     provenance_rows = []
     content_tokens = unknown_tokens = 0
@@ -925,11 +1036,12 @@ def _write_split(
             tokens = _full_encoding(tokenizer, value)
             if not reserved.isdisjoint(tokens):
                 raise ValueError("tokenizer yielded a reserved boundary or padding token for text")
-            buffer.append(bos)
+            if add_bos:
+                buffer.append(bos)
             buffer.extend(tokens)
             buffer.append(eos)
             documents += 1
-            token_count += len(tokens) + 2
+            token_count += len(tokens) + 1 + int(add_bos)
             unknown = tokens.count(unk)
             content_tokens += len(tokens)
             unknown_tokens += unknown
@@ -987,13 +1099,21 @@ def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
     options = Preparation.from_spec(spec)
     output = workspace_path(workspace, options.output, must_exist=False)
     supplied = None
-    if options.tokenizer is not None:
+    pretrained = None
+    source_tokenizer = options.tokenizer
+    if options.pretrained is not None:
+        directory = workspace_path(workspace, options.pretrained)
+        tokenizer, encoded, pretrained = _pretrained_files(directory)
+        supplied = tokenizer, encoded
+        source_tokenizer = f"{options.pretrained}/tokenizer.json"
+    elif options.tokenizer is not None:
         supplied = _read_tokenizer(file_path(workspace, options.tokenizer))
-        if (
-            options.tokenizer_sha256 is not None
-            and hashlib.sha256(supplied[1]).hexdigest() != options.tokenizer_sha256
-        ):
-            raise ValueError("incompatible tokenizer identity: tokenizer_sha256 does not match")
+    if (
+        supplied is not None
+        and options.tokenizer_sha256 is not None
+        and hashlib.sha256(supplied[1]).hexdigest() != options.tokenizer_sha256
+    ):
+        raise ValueError("incompatible tokenizer identity: tokenizer_sha256 does not match")
     cleanup_report = cleanup_spools(workspace, progress, max_bytes=options.max_spool_bytes)
     if cleanup_report["over_limit"]:
         raise ValueError("active or retained raw-text spools exhaust max_spool_bytes")
@@ -1036,11 +1156,11 @@ def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
             if supplied is None:
                 tokenizer = _train_tokenizer(database, options.vocab_size)
                 tokenizer.save(str(target_tokenizer))
+                tokenizer, encoded = _read_tokenizer(target_tokenizer)
             else:
                 tokenizer, encoded = supplied
                 target_tokenizer.write_bytes(encoded)
-            tokenizer, encoded = _read_tokenizer(target_tokenizer)
-            identity = _tokenizer_identity(tokenizer, encoded)
+            identity = _tokenizer_identity(tokenizer, encoded, pretrained)
             splits = {}
             tokenization = {}
             with pq.ParquetWriter(
@@ -1058,6 +1178,8 @@ def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
                             options.block_size,
                             provenance,
                             split == "validation",
+                            identity["special_tokens"],
+                            add_bos=pretrained is None,
                         )
                     progress(
                         {"phase": "pack", "split": split, **splits[split], **tokenization[split]}
@@ -1066,15 +1188,12 @@ def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
         manifest = {
             "version": 1,
             "block_size": options.block_size,
-            "vocab_size": tokenizer.get_vocab_size(),
-            **{
-                key: tokenizer.token_to_id(token)
-                for key, token in zip(_SPECIAL_KEYS, _SPECIAL, strict=True)
-            },
+            "vocab_size": pretrained["vocab_size"] if pretrained else tokenizer.get_vocab_size(),
+            **identity["special_tokens"],
             "text_column": options.text_column,
             "min_chars": options.min_chars,
-            "requested_vocab_size": options.vocab_size if options.tokenizer is None else None,
-            "source_tokenizer": options.tokenizer,
+            "requested_vocab_size": options.vocab_size if supplied is None else None,
+            "source_tokenizer": source_tokenizer,
             "validation_fraction": options.validation_fraction,
             "seed": options.seed,
             "sources": sources,
@@ -1083,7 +1202,7 @@ def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
             "tokenizer_identity": identity,
             "preprocessing": {
                 "version": 1,
-                **_PREPROCESSING_ALGORITHMS,
+                **(_PRETRAINED_ALGORITHMS if pretrained else _PREPROCESSING_ALGORITHMS),
                 "tokenizers_version": tokenizers_library.__version__,
                 "pyarrow_version": pa.__version__,
                 "spool_retention_seconds": options.spool_retention_seconds,
@@ -1098,6 +1217,8 @@ def prepare(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> di
                 for name in _ARTIFACTS
             },
         }
+        if pretrained:
+            manifest["pretrained"] = pretrained
         manifest["id"] = _canonical_hash(manifest)
         write_json(stage / "manifest.json", manifest)
     return {"dataset": options.output, "manifest": manifest}
@@ -1130,10 +1251,17 @@ def _verify_manifest(data: object) -> dict:
     if data.get("id") != expected_id:
         raise ValueError("dataset manifest fingerprint mismatch")
     block_size = _integer(data.get("block_size"), "block_size", 1, 4096)
-    vocab_size = _integer(data.get("vocab_size"), "vocab_size", len(_SPECIAL) + 1, 100_000)
-    ids = [_integer(data.get(key), key, 0, vocab_size - 1) for key in _SPECIAL_KEYS]
-    if len(set(ids)) != len(ids):
-        raise ValueError("dataset tokenizer special IDs must be distinct")
+    pretrained = "pretrained" in data
+    if pretrained:
+        if "preprocessing" not in data or data["source_tokenizer"] is None:
+            raise ValueError("missing pretrained tokenizer provenance")
+        vocab_size = _integer(data["vocab_size"], "vocab_size", 2, _PRETRAINED_VOCAB_LIMIT)
+        _integer(data["pad_token_id"], "pad_token_id", _PRETRAINED_PAD, _PRETRAINED_PAD)
+    else:
+        vocab_size = _integer(data["vocab_size"], "vocab_size", len(_SPECIAL) + 1, 100_000)
+        ids = [_integer(data.get(key), key, 0, vocab_size - 1) for key in _SPECIAL_KEYS]
+        if len(set(ids)) != len(ids):
+            raise ValueError("dataset tokenizer special IDs must be distinct")
     _integer(data["seed"], "seed", 0, (1 << 64) - 1)
     _integer(data["min_chars"], "min_chars", 1, _MAX_RECORD_BYTES)
     if not isinstance(data["text_column"], str) or not 1 <= len(data["text_column"]) <= 256:
@@ -1210,7 +1338,8 @@ def _verify_manifest(data: object) -> dict:
             or preprocessing["version"] != 1
         ):
             raise ValueError("unsupported preprocessing configuration")
-        if any(preprocessing[name] != value for name, value in _PREPROCESSING_ALGORITHMS.items()):
+        algorithms = _PRETRAINED_ALGORITHMS if pretrained else _PREPROCESSING_ALGORITHMS
+        if any(preprocessing[name] != value for name, value in algorithms.items()):
             raise ValueError("unsupported preprocessing algorithm or truncation policy")
         for name in ("tokenizers_version", "pyarrow_version"):
             value = preprocessing[name]
@@ -1234,13 +1363,27 @@ def _verify_manifest(data: object) -> dict:
             raise ValueError("missing dataset tokenizer identity")
         for name in ("sha256", "configuration_sha256", "vocabulary_sha256"):
             _checksum(identity.get(name), f"tokenizer {name}")
-        if _integer(identity["vocab_size"], "tokenizer vocab_size", 5, 100_000) != vocab_size:
+        if pretrained:
+            size = _integer(identity["vocab_size"], "tokenizer vocab_size", 2, vocab_size)
+            metadata = data["pretrained"]
+            _check_pretrained(metadata, size)
+            for name in ("vocab_size", "bos_token_id", "eos_token_id"):
+                if type(data[name]) is not type(metadata[name]) or data[name] != metadata[name]:
+                    raise ValueError("inconsistent pretrained tokenizer metadata")
+            if metadata["tokenizer_sha256"] != identity["sha256"]:
+                raise ValueError("inconsistent pretrained tokenizer digest")
+            if data["unk_token_id"] is not None:
+                unk = _integer(data["unk_token_id"], "unk_token_id", 0, size - 1)
+                if unk in (data["bos_token_id"], data["eos_token_id"]):
+                    raise ValueError("pretrained unknown token conflicts with BOS/EOS")
+        elif _integer(identity["vocab_size"], "tokenizer vocab_size", 5, 100_000) != vocab_size:
             raise ValueError("inconsistent tokenizer vocabulary identity")
         special = identity["special_tokens"]
         if not isinstance(special, dict) or special.keys() != set(_SPECIAL_KEYS):
             raise ValueError("invalid tokenizer special-token identity")
         if any(
-            _integer(special[key], key, 0, vocab_size - 1) != data[key] for key in _SPECIAL_KEYS
+            type(special[key]) is not type(data[key]) or special[key] != data[key]
+            for key in _SPECIAL_KEYS
         ):
             raise ValueError("inconsistent tokenizer special-token identity")
         encoding = identity["encoding"]
@@ -1270,7 +1413,8 @@ def _verify_manifest(data: object) -> dict:
             _integer(stats["truncated_documents"], "truncated_documents", 0, 0)
             _integer(stats["discarded_tokens"], "discarded_tokens", 0, 0)
             docs = splits[split]["documents"]
-            if splits[split]["target_tokens"] != max(0, content + 2 * docs - 1):
+            boundaries = 1 if pretrained else 2
+            if splits[split]["target_tokens"] != max(0, content + boundaries * docs - 1):
                 raise ValueError("inconsistent full-document token counts")
     files = data.get("files")
     artifacts = _ARTIFACTS if "preprocessing" in data else _LEGACY_ARTIFACTS
@@ -1285,6 +1429,8 @@ def _verify_manifest(data: object) -> dict:
         ):
             raise ValueError(f"invalid artifact SHA-256: {name}")
         _integer(digest.get("bytes"), "artifact bytes", 1, (1 << 63) - 1)
+    if pretrained and files["tokenizer.json"]["sha256"] != data["pretrained"]["tokenizer_sha256"]:
+        raise ValueError("pretrained tokenizer file digest mismatch")
     return data
 
 
@@ -1363,6 +1509,10 @@ def _verify_split(
     provenance_index: sqlite3.Connection | None = None,
 ) -> None:
     width = manifest["block_size"] + 1
+    pretrained = "pretrained" in manifest
+    vocab_size = (
+        manifest["tokenizer_identity"]["vocab_size"] if pretrained else manifest["vocab_size"]
+    )
     parquet = _parquet_file(path)
     try:
         _check_row_groups(parquet)
@@ -1382,7 +1532,7 @@ def _verify_split(
             if array.null_count or tokens.null_count:
                 raise ValueError(f"null packed token: {path.name}")
             limits = pc.min_max(tokens).as_py()
-            if limits["min"] < 0 or limits["max"] >= manifest["vocab_size"]:
+            if limits["min"] < min(pad, 0) or limits["max"] >= vocab_size:
                 raise ValueError(f"packed token out of range: {path.name}")
             for packed in array.to_pylist():
                 if previous_last is not None and packed[0] != previous_last:
@@ -1402,7 +1552,9 @@ def _verify_split(
                     if token == pad:
                         if document is not None:
                             raise ValueError(f"padding inside document: {path.name}")
-                    elif token == bos:
+                    elif token < 0:
+                        raise ValueError(f"packed token out of range: {path.name}")
+                    elif token == bos and not pretrained:
                         if document is not None:
                             raise ValueError(f"nested document boundary: {path.name}")
                         document = {
@@ -1427,6 +1579,14 @@ def _verify_split(
                         documents += 1
                         document = None
                     else:
+                        if pretrained and token == bos:
+                            raise ValueError(f"unexpected BOS in pretrained document: {path.name}")
+                        if pretrained and document is None:
+                            document = {
+                                "content_tokens": 0,
+                                "unknown_tokens": 0,
+                                "digest": hashlib.sha256(),
+                            }
                         if document is None:
                             raise ValueError(f"token outside document boundary: {path.name}")
                         document["content_tokens"] += 1
@@ -1454,14 +1614,17 @@ def verify(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dic
         raise ValueError("verify_dataset accepts a dataset directory")
     dataset = workspace_path(workspace, spec["dataset"])
     manifest = load_manifest(dataset)
-    tokenizer, _ = _read_tokenizer(file_path(dataset, "tokenizer.json"))
-    if tokenizer.get_vocab_size() != manifest["vocab_size"] or any(
-        tokenizer.token_to_id(token) != manifest[key]
-        for key, token in zip(_SPECIAL_KEYS, _SPECIAL, strict=True)
+    pretrained = manifest.get("pretrained")
+    tokenizer, encoded = _read_tokenizer(
+        file_path(dataset, "tokenizer.json"), pretrained=pretrained is not None
+    )
+    special = _special_ids(tokenizer, pretrained)
+    if (pretrained is None and tokenizer.get_vocab_size() != manifest["vocab_size"]) or any(
+        special[key] != manifest[key] for key in _SPECIAL_KEYS
     ):
         raise ValueError("dataset tokenizer does not match its manifest")
     if "tokenizer_identity" in manifest and manifest["tokenizer_identity"] != _tokenizer_identity(
-        tokenizer, (dataset / "tokenizer.json").read_bytes()
+        tokenizer, encoded, pretrained
     ):
         raise ValueError("dataset tokenizer identity does not match its manifest")
     provenance = (

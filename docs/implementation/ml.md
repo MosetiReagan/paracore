@@ -79,3 +79,48 @@ The `merge_adapter` operation takes `model`, `adapter` and `output` and
 publishes a regular model artifact using the adapter's tokenizer. The worker
 verifies the base identity and adapter tensors before merging each delta as
 `B @ A * alpha / rank`.
+
+## Optional CPU tuning
+
+For local training, pass `--optimize-cpu` to `paracore run train` or set `"optimize_cpu": true` in the training specification. The admitted thread count is an upper bound. The worker counts physical cores within its affinity mask when Linux exposes the topology. It tries larger batches made of whole microbatches, keeping examples per update and preserving the cursor at short epoch boundaries. It favors eliminating activation recomputation when the memory estimate fits within 75% of available RAM. A missing estimate of available RAM keeps the requested batch and checkpoint settings. Normal memory admission and durable checkpoint intervals still apply.
+
+Progress and results include `cpu_plan`. The chosen settings and original request are recorded in `run.json`. Resume with the same opt-in, original request and thread limit. Recovery reuses the saved settings and checks memory again. Regrouping examples can change dropout and floating-point rounding. Use the original settings for comparisons that require the original training trajectory.
+
+## Pretrained Qwen models
+
+The CPU worker accepts local floating-point Hugging Face Safetensors for dense Qwen2, Qwen2.5, Qwen3 and the text decoder of Qwen3.5. Place the original `config.json` and `tokenizer.json` beside `model.safetensors` or the original `model.safetensors.index.json` and every indexed shard. Use regular files within the workspace. The loader never downloads model code or runs checkpoint scripts. The worker checks tensor names, dtypes and dimensions and binds the adapter to SHA-256 digests of the tokenizer, config, index and all weights. Obtain the files from a trusted revision and verify them independently before first use.
+
+For Qwen3.5 the loader accepts an original `qwen3_5` checkpoint containing `text_config` and a `model.language_model.` prefix, or a standalone `qwen3_5_text` causal LM with `model.` keys. Text-only positions share all three rotary coordinates. Full attention uses partial rotary embeddings, per-head output gates and query/key normalization. Linear attention uses a causal convolution and Gated DeltaNet with 64-token chunks. Only the text decoder participates. Original vision and multi-token prediction weights remain covered by file hashes. Inputs are plain text. Chat templates, image/video processing, mixture-of-experts models and prequantized weights are outside this workflow.
+
+### Run from a source checkout
+
+Start with a fresh `workspace` containing the model at `models/qwen`. The following smoke test prepares 24 short synthetic documents, trains on 64 target tokens and evaluates the saved adapter against the frozen base on the same held-out examples.
+
+```bash
+uv sync --locked --python 3.12
+cargo build --locked --workspace
+export PARACORE_PYTHON="$PWD/.venv/bin/python"
+for n in $(seq 1 24); do
+  printf 'Example %s. Paracore trains language models on CPUs. A checkpoint lets the worker resume training after an interruption.\n' "$n"
+done > workspace/corpus.txt
+
+target/debug/paracore run prepare_dataset --workspace workspace --threads 2 --spec - <<'JSON'
+{"sources":["corpus.txt"],"output":"datasets/trial","pretrained":"models/qwen","block_size":32,"validation_fraction":0.2}
+JSON
+
+target/debug/paracore run train --workspace workspace --threads 2 --spec - <<'JSON'
+{"model":"models/qwen","dataset":"datasets/trial","output":"runs/trial","mode":"qlora","steps":2,"batch_size":1,"lora_rank":4,"lora_alpha":8,"seed":42,"learning_rate":0.0001,"checkpoint_every":1,"activation_checkpointing":false}
+JSON
+
+target/debug/paracore run infer --workspace workspace --threads 2 --spec - <<'JSON'
+{"model":"models/qwen","adapter":"runs/trial/adapter","prompt":"The capital of France is","max_new_tokens":3}
+JSON
+
+target/debug/paracore run evaluate --workspace workspace --threads 2 --spec - <<'JSON'
+{"model":"models/qwen","adapter":"runs/trial/adapter","dataset":"datasets/trial","baseline":"models/qwen"}
+JSON
+```
+
+Matrices use symmetric INT4 groups of up to 64 values per row with FP32 scales and tiled FP32 computation. Vectors and depthwise convolution filters remain FP32. Full attention trains low-rank factors for `q_proj` and `v_proj`. Qwen3.5 linear layers train `in_proj_qkv` and `out_proj`. Only the adapter and training state are checkpointed. Keep the complete base directory for inference or resume. For recovery use the same request with `"resume":true`. To evaluate an unadapted model omit `adapter`. Native adapter merging, GGUF export and registered deployments do not accept these adapters.
+
+Each worker loads its own frozen base. Short contexts and a batch of one help limit RAM. Enable activation checkpointing for larger contexts if needed. The optional CLI `--memory-limit-bytes` and service `--worker-memory-limit-bytes` apply to virtual address space. Allow for Python, PyTorch, packed weights and a whole mapped shard (5,329,398,688 bytes for the largest tested Qwen3.5-4B shard). A limit equal to peak resident RAM can prevent loading. The [4B trial](../../TASKS.md#qwen35-text-only-qlora-2026-12-14) used a single worker with no explicit virtual address limit.

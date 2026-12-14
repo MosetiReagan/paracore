@@ -99,7 +99,17 @@ const datasetOptions = (items: Artifact[]) => directories(items, ['train.parquet
 function modelOptions(items: Artifact[], includeQuantized = false) {
   return directories(items, includeQuantized ? ['artifact.json', 'quantization.json'] : ['artifact.json']);
 }
-const adapterOptions = (items: Artifact[]) => directories(items, ['adapter.safetensors']);
+function pretrainedModelOptions(items: Artifact[]) {
+  const files = new Set(items.filter((item) => item.kind === 'file').map((item) => item.path));
+  return items.filter(({ kind, path }) => kind === 'directory'
+    && !files.has(path + '/artifact.json') && !files.has(path + '/quantization.json')
+    && files.has(path + '/config.json') && files.has(path + '/tokenizer.json')
+    && (files.has(path + '/model.safetensors') || files.has(path + '/model.safetensors.index.json')));
+}
+function inferenceOptions(items: Artifact[]) {
+  return [...modelOptions(items, true), ...pretrainedModelOptions(items)];
+}
+const qloraOptions = (items: Artifact[]) => directories(items, ['qlora.json']);
 
 function object(value: Job['result'] | undefined): JsonObject | undefined {
   if (value !== null && typeof value === 'object' && !Array.isArray(value)) return value;
@@ -110,6 +120,7 @@ export function Datasets(props: WorkflowProps) {
   const sources = inFolder(artifacts, 'sources').filter((item) => item.kind === 'file');
   const datasets = datasetOptions(artifacts);
   const tokenizers = artifacts.filter((item) => item.kind === 'file' && item.path.endsWith('/tokenizer.json'));
+  const [pretrained, setPretrained] = useState(false);
   return <div className="stack">
     <div className="cols">
       <Panel title="Upload source">
@@ -141,10 +152,11 @@ export function Datasets(props: WorkflowProps) {
       <OperationForm props={props} operation="prepare_dataset" describe={(data) => {
         const selected = data.getAll('sources').map(String);
         if (!selected.length) throw new Error('Select at least one uploaded source.');
+        if (pretrained && !has(data, 'pretrained')) throw new Error('Enter the pretrained model directory.');
         return {
           sources: selected,
           output: path(data, 'output'),
-          vocab_size: numeric(data, 'vocab_size'),
+          ...(pretrained ? { pretrained: path(data, 'pretrained') } : { vocab_size: numeric(data, 'vocab_size') }),
           block_size: numeric(data, 'block_size'),
           validation_fraction: numeric(data, 'validation_fraction'),
           seed: numeric(data, 'seed'),
@@ -162,9 +174,18 @@ export function Datasets(props: WorkflowProps) {
         </div>
         <Text name="output" label="Output path" initial="datasets/prepared" />
         <Text name="text_column" label="Text column" initial="text" />
-        <Numeric name="vocab_size" label="Vocabulary target" initial={512} min={16} max={100000} />
-        <Numeric name="block_size" label="Context tokens" initial={64} min={2} max={4096} />
-        <ArtifactField name="tokenizer" label="Reuse tokenizer (optional)" choices={tokenizers} optional />
+        <label className="check wide">
+          <input type="checkbox" checked={pretrained} onChange={(event) => setPretrained(event.target.checked)} />
+          Use a pretrained Qwen tokenizer for QLoRA
+        </label>
+        {pretrained ? <>
+          <p className="muted wide">Choose a dense Qwen2, Qwen2.5, Qwen3 or Qwen3.5 checkpoint directory containing config.json, tokenizer.json and Safetensors weights. Qwen3.5 supports text only.</p>
+          <ArtifactField name="pretrained" label="Pretrained model directory" choices={pretrainedModelOptions(artifacts)} />
+        </> : <>
+          <Numeric name="vocab_size" label="Vocabulary target" initial={512} min={16} max={100000} />
+          <ArtifactField name="tokenizer" label="Reuse tokenizer (optional)" choices={tokenizers} optional />
+        </>}
+        <Numeric key={pretrained ? 'qwen' : 'native'} name="block_size" label="Context tokens" initial={pretrained ? 32 : 64} min={2} max={4096} />
         <Numeric name="validation_fraction" label="Validation fraction" initial={0.1} step="any" min={0} max={0.9999999999} />
         <Numeric name="min_chars" label="Minimum characters" initial={1} />
         <Numeric name="seed" label="Random seed" initial={42} min={0} />
@@ -206,14 +227,15 @@ function datasetConfigs(jobs: Job[]) {
     if (job.operation !== 'prepare_dataset' && job.operation !== 'verify_dataset') continue;
     const dataset = job.spec.dataset ?? job.spec.output;
     const manifest = object(object(job.result)?.manifest);
-    if (typeof dataset === 'string' && manifest && !choices.has(dataset)) choices.set(dataset, manifest);
+    if (typeof dataset === 'string' && manifest && !manifest.pretrained && !choices.has(dataset)) choices.set(dataset, manifest);
   }
   return choices;
 }
 
 export function Models(props: WorkflowProps) {
-  const models = modelOptions(props.artifacts, true);
-  const adapters = adapterOptions(props.artifacts);
+  const models = inferenceOptions(props.artifacts);
+  const adapters = directories(props.artifacts, ['adapter.json']);
+  const qlora = qloraOptions(props.artifacts);
   const [preset, setPreset] = useState('');
   const presets = datasetConfigs(props.jobs);
   return <div className="stack">
@@ -245,13 +267,20 @@ export function Models(props: WorkflowProps) {
     </div>
     <Panel title="Model registry"><ArtifactList artifacts={models} empty="Created and trained models will appear here." /></Panel>
     <Panel title="LoRA adapters"><ArtifactList artifacts={adapters} empty="LoRA training output will appear here." /></Panel>
+    {qlora.length > 0 && <Panel title="QLoRA adapters">
+      <p className="muted">Choose the original Qwen model and its adapter together for evaluation or local inference. QLoRA adapters stay separate from the base model.</p>
+      <ArtifactList artifacts={qlora} empty="" />
+    </Panel>}
   </div>;
 }
 
 export function Training(props: WorkflowProps) {
   const [mode, setMode] = useState('scratch');
   const [scratchConfig, setScratchConfig] = useState(false);
-  const defaultOutput = mode === 'lora' ? 'runs/lora' : 'runs/training';
+  const qlora = mode === 'qlora';
+  const trainsAdapter = qlora || mode === 'lora';
+  const defaultOutput = trainsAdapter ? 'runs/' + mode : 'runs/training';
+  const baseModels = qlora ? pretrainedModelOptions(props.artifacts) : modelOptions(props.artifacts);
   return <Panel title="Training configuration">
     <OperationForm props={props} operation="train" initialThreads={2} describe={(data) => ({
       dataset: path(data, 'dataset'),
@@ -269,7 +298,7 @@ export function Training(props: WorkflowProps) {
       checkpoint_every: numeric(data, 'checkpoint_every'),
       keep_checkpoints: numeric(data, 'keep_checkpoints'),
       activation_checkpointing: data.has('activation_checkpointing'),
-      ...(mode === 'lora' ? { lora_rank: numeric(data, 'lora_rank'), lora_alpha: numeric(data, 'lora_alpha') } : {}),
+      ...(trainsAdapter ? { lora_rank: numeric(data, 'lora_rank'), lora_alpha: numeric(data, 'lora_alpha') } : {}),
     })}>
       <Field label="Training mode">
         <select name="mode" value={mode} onChange={(event) => setMode(event.target.value)}>
@@ -277,13 +306,14 @@ export function Training(props: WorkflowProps) {
           <option value="continued">Continued pretraining</option>
           <option value="full">Full fine-tuning</option>
           <option value="lora">LoRA fine-tuning</option>
+          <option value="qlora">QLoRA fine-tuning (4-bit pretrained model)</option>
         </select>
       </Field>
       <ArtifactField label="Training dataset" name="dataset" choices={datasetOptions(props.artifacts)} />
-      {mode !== 'scratch' && <ArtifactField label="Base model" name="model" choices={modelOptions(props.artifacts)} />}
+      {mode !== 'scratch' && <ArtifactField key={qlora ? 'qwen' : 'native'} label={qlora ? 'Pretrained model directory' : 'Base model'} name="model" choices={baseModels} />}
       <Text key={defaultOutput} name="output" label="Run output path" initial={defaultOutput} />
       <Numeric name="steps" label="Optimizer steps" initial={100} />
-      <Numeric name="batch_size" label="Microbatch size" initial={2} />
+      <Numeric key={qlora ? 'small' : 'standard'} name="batch_size" label="Microbatch size" initial={qlora ? 1 : 2} />
       <Numeric name="grad_accum" label="Accumulation steps" initial={1} />
       <Numeric name="learning_rate" label="Learning rate" initial={0.001} min={0.00000001} step="any" />
       <Numeric name="warmup_steps" label="Warmup steps" initial={0} min={0} />
@@ -291,11 +321,12 @@ export function Training(props: WorkflowProps) {
       <Numeric name="seed" label="Random seed" initial={42} min={0} />
       <Numeric name="checkpoint_every" label="Checkpoint interval" initial={10} />
       <Numeric name="keep_checkpoints" label="Checkpoints to keep" initial={3} />
-      {mode === 'lora' && <>
+      {trainsAdapter && <>
         <Numeric name="lora_rank" label="LoRA rank" initial={4} />
         <Numeric name="lora_alpha" label="LoRA alpha" initial={8} step="any" />
       </>}
-      <label className="check wide"><input type="checkbox" name="activation_checkpointing" />Use activation checkpointing</label>
+      <label className="check wide" key={qlora ? 'checkpoint' : 'default'}><input type="checkbox" name="activation_checkpointing" defaultChecked={qlora} />Use activation checkpointing</label>
+      {qlora && <p className="muted wide">Use the same Qwen directory you chose in Datasets. Paracore freezes the 4-bit weights and trains an adapter on this host. Keep both for evaluation and local inference.</p>}
       {mode === 'scratch' && <label className="check wide"><input type="checkbox" checked={scratchConfig} onChange={(event) => setScratchConfig(event.target.checked)} />Customize architecture</label>}
       {mode === 'scratch' && scratchConfig && <ModelConfig showVocab={false} />}
     </OperationForm>
@@ -309,6 +340,7 @@ function Reports({ jobs, operation, onOpenJob }: Pick<WorkflowProps, 'jobs' | 'o
       <button className="text-button" onClick={() => onOpenJob(job)}>{typeof job.spec.model === 'string' ? job.spec.model : operationNames[operation]}</button>
       <time dateTime={job.updated_at}>{date(job.updated_at)}</time>
     </header>
+    {typeof job.spec.adapter === 'string' && <p className="muted">QLoRA adapter <code>{job.spec.adapter}</code></p>}
     <ResultMetrics job={job} />
   </article>)}</div> : <Empty>{jobs.some((job) => job.operation === operation && isActive(job)) ? 'An operation is in progress.' : 'Completed results will appear here.'}</Empty>;
 }
@@ -333,22 +365,25 @@ function ResultMetrics({ job }: { job: Job }) {
 }
 
 export function Evaluation(props: WorkflowProps) {
+  const models = inferenceOptions(props.artifacts);
   return <div className="stack">
     <Panel title="Evaluate on the validation split">
       <OperationForm props={props} operation="evaluate" describe={(data) => ({
         model: path(data, 'model'), dataset: path(data, 'dataset'), batch_size: numeric(data, 'batch_size'),
+        ...(has(data, 'adapter') ? { adapter: path(data, 'adapter') } : {}),
         ...(has(data, 'max_batches') ? { max_batches: numeric(data, 'max_batches') } : {}),
         ...(has(data, 'baseline') ? {
           baseline: path(data, 'baseline'), max_loss_increase: numeric(data, 'max_loss_increase'),
         } : {}),
       })}>
-        <ArtifactField label="Model" name="model" choices={modelOptions(props.artifacts, true)} />
+        <ArtifactField label="Model" name="model" choices={models} />
+        <ArtifactField label="QLoRA adapter (optional)" name="adapter" choices={qloraOptions(props.artifacts)} optional />
         <ArtifactField label="Dataset" name="dataset" choices={datasetOptions(props.artifacts)} />
         <Numeric name="batch_size" label="Batch size" initial={2} />
         <Numeric name="max_batches" label="Maximum batches (optional)" optional />
-        <ArtifactField label="Baseline model (optional)" name="baseline" choices={modelOptions(props.artifacts, true)} optional />
+        <ArtifactField label="Baseline model (optional)" name="baseline" choices={models} optional />
         <Numeric name="max_loss_increase" label="Maximum loss increase" initial={0} min={0} step="any" />
-        <p className="muted wide">Choose a baseline to check for a regression. The limit is the allowed increase in mean validation loss; a lower loss is better.</p>
+        <p className="muted wide">Choose a baseline to check the allowed increase in mean validation loss. To measure the adapter’s effect, use the same Qwen directory for the model and baseline. Only the candidate uses the adapter.</p>
       </OperationForm>
     </Panel>
     <Panel title="Evaluation results"><Reports operation="evaluate" jobs={props.jobs} onOpenJob={props.onOpenJob} /></Panel>
@@ -469,11 +504,11 @@ export function Deployment(props: WorkflowProps) {
   const deployments = usePolling(load, 4500);
   const targets = deployments.value ?? [];
   const models = modelOptions(props.artifacts);
-  const inferenceModels = modelOptions(props.artifacts, true);
+  const inferenceModels = inferenceOptions(props.artifacts);
   const datasets = datasetOptions(props.artifacts);
   return <div className="stack">
     <Notice error>{deployments.error}</Notice>
-    <DeploymentTargets props={props} targets={targets} refresh={deployments.refresh} models={inferenceModels} datasets={datasets} />
+    <DeploymentTargets props={props} targets={targets} refresh={deployments.refresh} models={modelOptions(props.artifacts, true)} datasets={datasets} />
     <div className="cols">
       <Panel title="Export artifacts">
         <OperationForm props={props} operation="export_model" describe={(data) => ({
@@ -515,6 +550,7 @@ export function Deployment(props: WorkflowProps) {
               ...spec,
               model: path(data, 'model'),
               ...(has(data, 'dataset') ? { dataset: path(data, 'dataset') } : {}),
+              ...(has(data, 'adapter') ? { adapter: path(data, 'adapter') } : {}),
             },
           }));
         }}>
@@ -530,6 +566,7 @@ export function Deployment(props: WorkflowProps) {
             {!targetId && <>
               <ArtifactField label="Model" name="model" choices={inferenceModels} />
               <ArtifactField label="Tokenizer dataset (optional)" name="dataset" choices={datasets} optional />
+              <ArtifactField label="QLoRA adapter (optional)" name="adapter" choices={qloraOptions(props.artifacts)} optional />
             </>}
             <div className="wide"><Field label="Prompt"><textarea name="prompt" required rows={4} maxLength={16384} /></Field></div>
             <Numeric name="max_new_tokens" label="New tokens" initial={32} max={2048} />

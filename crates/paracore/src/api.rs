@@ -35,7 +35,7 @@ use uuid::Uuid;
 use self::db::{self as sqlx, FromRow, PgConnection, PgPool, PgPoolOptions, PgRow, Row};
 
 use crate::{
-    hardware,
+    hardware, pipeline_status,
     worker::{self, CancellationToken, Operation, WorkerConfig},
 };
 
@@ -84,6 +84,9 @@ pub struct ServeArgs {
     pub max_upload_bytes: usize,
     #[arg(long, env = "PARACORE_DASHBOARD")]
     pub dashboard: Option<PathBuf>,
+    /// Read the latest pipeline CLI snapshot from this file for the authenticated dashboard.
+    #[arg(long, env = "PARACORE_PIPELINE_STATUS_FILE")]
+    pub pipeline_status_file: Option<PathBuf>,
     #[arg(long, requires_all = ["tls_cert", "tls_key"])]
     pub allow_remote: bool,
     #[arg(long, requires = "tls_key")]
@@ -112,6 +115,7 @@ struct App {
     db: PgPool,
     workspace: PathBuf,
     token_digest: [u8; 32],
+    pipeline_status_file: Option<PathBuf>,
     settings: Settings,
     thread_budget: usize,
     worker: WorkerConfig,
@@ -468,6 +472,7 @@ pub async fn serve(args: ServeArgs) -> Result<()> {
         db,
         workspace: project_root,
         token_digest,
+        pipeline_status_file: args.pipeline_status_file,
         settings: Settings {
             max_jobs: args.max_jobs,
             max_queued_jobs: args.max_queued_jobs,
@@ -615,6 +620,7 @@ fn read_token_digest(path: &Path) -> Result<[u8; 32]> {
 fn router(app: Arc<App>, dashboard: Option<PathBuf>) -> Router {
     let api = Router::new()
         .route("/hardware", get(get_hardware))
+        .route("/pipeline", get(get_pipeline))
         .route("/settings", get(get_settings))
         .route("/queue", get(get_queue))
         .route("/projects", get(list_projects).post(create_project))
@@ -715,6 +721,25 @@ async fn get_hardware() -> HttpResult<Json<hardware::HardwareProfile>> {
         .map_err(ApiError::internal)?
         .map_err(ApiError::internal)?;
     Ok(Json(profile))
+}
+
+async fn get_pipeline(
+    State(app): State<Arc<App>>,
+) -> HttpResult<Json<Option<pipeline_status::Snapshot>>> {
+    let Some(path) = app.pipeline_status_file.clone() else {
+        return Ok(Json(None));
+    };
+    // Do not echo malformed file contents, paths or serde errors to clients or logs.
+    let snapshot = tokio::task::spawn_blocking(move || pipeline_status::read(&path))
+        .await
+        .map_err(ApiError::internal)?
+        .map_err(|_| {
+            ApiError::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Pipeline status unavailable",
+            )
+        })?;
+    Ok(Json(snapshot))
 }
 
 async fn get_settings(State(app): State<Arc<App>>) -> Json<Settings> {

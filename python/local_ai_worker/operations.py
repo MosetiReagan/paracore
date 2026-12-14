@@ -16,6 +16,7 @@ from safetensors.torch import load_file, save_file
 from tokenizers import Tokenizer
 from torch.nn import functional as F
 
+from . import qlora
 from .batches import PackedDataset, open_dataset
 from .config import fields, integer, number
 from .model import Decoder, ModelConfig, admit_model, load_model_with_manifest, save_model
@@ -108,22 +109,40 @@ def _score_model(
     configuration: dict,
     role: str,
     progress: Callable[[dict], None],
+    adapter_path: Path | None = None,
 ) -> dict:
     model_path = workspace_path(workspace, relative)
-    model, files = _open_model(model_path)
+    batch_size = configuration["batch_size"]
+    maximum = configuration["max_batches"]
+    pretrained = qlora.is_pretrained(model_path)
+    adapter = None
+    if pretrained:
+        config, base, _ = qlora.inspect_base(model_path, dataset, progress)
+        files = base["files"]
+        model, adapter = qlora.load_for_prediction(
+            model_path,
+            config,
+            base,
+            adapter_path,
+            progress,
+            batch=batch_size,
+            length=dataset.block_size,
+        )
+    else:
+        if adapter_path is not None or "pretrained" in dataset.manifest:
+            raise ValueError("pretrained datasets and QLoRA adapters require a Qwen base model")
+        model, files = _open_model(model_path)
+        admit_model(
+            model.config,
+            multiplier=1,
+            extra_bytes=batch_size * dataset.block_size * model.config.vocab_size * 12,
+        )
     if (
         model.config.vocab_size != dataset.vocab_size
         or model.config.block_size < dataset.block_size
     ):
         raise ValueError(f"{role} model vocabulary or context does not match dataset")
     tokenizer = _verified_tokenizer(model_path, files, dataset.path)
-    batch_size = configuration["batch_size"]
-    maximum = configuration["max_batches"]
-    admit_model(
-        model.config,
-        multiplier=1,
-        extra_bytes=batch_size * dataset.block_size * model.config.vocab_size * 12,
-    )
     start = time.perf_counter()
     loss_sum = 0.0
     batches = 0
@@ -132,7 +151,10 @@ def _score_model(
         targets = batch[:, 1:]
         used = int((targets != dataset.pad_token_id).sum())
         if used:
-            logits = model(batch[:, :-1])
+            inputs = batch[:, :-1]
+            if pretrained:
+                inputs = inputs.masked_fill(inputs == dataset.pad_token_id, 0)
+            logits = model(inputs)
             loss_sum += float(
                 F.cross_entropy(
                     logits.flatten(0, 1),
@@ -170,6 +192,11 @@ def _score_model(
         "config": asdict(model.config),
         "files": files,
     }
+    if pretrained:
+        model_version.update(format="qwen-int4", quantization=qlora.QUANTIZATION)
+        if adapter:
+            adapter.verify()
+            model_version["adapter_files"] = adapter.files
     provenance = {
         "version": 1,
         "model": {"path": relative, "id": _identity(model_version), **model_version},
@@ -204,7 +231,18 @@ def _score_model(
 
 @torch.inference_mode()
 def evaluate(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
-    fields(spec, {"model", "dataset", "batch_size", "max_batches", "baseline", "max_loss_increase"})
+    fields(
+        spec,
+        {
+            "model",
+            "adapter",
+            "dataset",
+            "batch_size",
+            "max_batches",
+            "baseline",
+            "max_loss_increase",
+        },
+    )
     batch_size = integer(spec, "batch_size", 1, 4096, 1)
     maximum = integer(spec, "max_batches", 1, 10_000_000) if "max_batches" in spec else None
     baseline = spec.get("baseline")
@@ -232,6 +270,7 @@ def evaluate(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> d
         configuration,
         "candidate",
         progress,
+        workspace_path(workspace, spec["adapter"]) if "adapter" in spec else None,
     )
     if baseline_path is not None:
         reference = _score_model(
@@ -296,6 +335,8 @@ def export(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dic
     dataset_path = None
     if "dataset" in spec:
         dataset = open_dataset(workspace, spec["dataset"])
+        if "pretrained" in dataset.manifest:
+            raise ValueError("pretrained datasets cannot supply a native export tokenizer")
         if dataset.vocab_size != model.config.vocab_size:
             raise ValueError("dataset vocabulary does not match model")
         dataset_path = dataset.path
@@ -327,7 +368,7 @@ def export(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dic
 
 @torch.inference_mode()
 def infer(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
-    fields(spec, {"model", "dataset", "prompt", "max_new_tokens", "seed", "temperature"})
+    fields(spec, {"model", "adapter", "dataset", "prompt", "max_new_tokens", "seed", "temperature"})
     maximum = integer(spec, "max_new_tokens", 1, 2048, 32)
     seed = integer(spec, "seed", 0, 2**63 - 1, 0)
     temperature = number(spec, "temperature", 0, 10, 0)
@@ -336,39 +377,60 @@ def infer(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
         raise ValueError("prompt must contain 1 to 16384 characters")
 
     path = workspace_path(workspace, spec.get("model"))
-    model, files = _open_model(path)
     dataset = open_dataset(workspace, spec["dataset"]) if "dataset" in spec else None
-    tokenizer_path = _verified_tokenizer(path, files, dataset.path if dataset is not None else None)
-    if tokenizer_path is None:
-        raise ValueError("inference requires a model tokenizer or a prepared dataset")
-    tokenizer = Tokenizer.from_file(str(tokenizer_path))
-    if tokenizer.truncation is not None or tokenizer.padding is not None:
-        raise ValueError("inference requires a tokenizer without embedded truncation or padding")
-    # Match preparation and GGUF parse_special=false: reserved-token strings
-    # in user text are literal content; the BOS below is inserted explicitly.
-    tokenizer.encode_special_tokens = True
-    if tokenizer.get_vocab_size() != model.config.vocab_size:
-        raise ValueError("tokenizer vocabulary does not match model")
-    ids = tokenizer.encode(prompt, add_special_tokens=False).ids
+    pretrained = qlora.is_pretrained(path)
+    if pretrained:
+        config, base, tokenizer = qlora.inspect_base(path, dataset, progress)
+        ids = tokenizer.encode(prompt, add_special_tokens=False).ids
+        context, eos = config.block_size, config.eos_token_id
+        blocked = [config.bos_token_id] if config.bos_token_id not in (None, eos) else []
+        model, _ = qlora.load_for_prediction(
+            path,
+            config,
+            base,
+            workspace_path(workspace, spec["adapter"]) if "adapter" in spec else None,
+            progress,
+            batch=1,
+            length=min(context, len(ids) + maximum - 1),
+            last_only=True,
+        )
+    else:
+        if "adapter" in spec or (dataset is not None and "pretrained" in dataset.manifest):
+            raise ValueError("pretrained datasets and QLoRA adapters require a Qwen base model")
+        model, files = _open_model(path)
+        tokenizer_path = _verified_tokenizer(
+            path, files, dataset.path if dataset is not None else None
+        )
+        if tokenizer_path is None:
+            raise ValueError("inference requires a model tokenizer or a prepared dataset")
+        tokenizer = Tokenizer.from_file(str(tokenizer_path))
+        if tokenizer.truncation is not None or tokenizer.padding is not None:
+            raise ValueError(
+                "inference requires a tokenizer without embedded truncation or padding"
+            )
+        tokenizer.encode_special_tokens = True
+        if tokenizer.get_vocab_size() != model.config.vocab_size:
+            raise ValueError("tokenizer vocabulary does not match model")
+        ids = tokenizer.encode(prompt, add_special_tokens=False).ids
+        bos_id = tokenizer.token_to_id("<bos>")
+        if ids and bos_id is not None:
+            ids.insert(0, bos_id)
+        eos = tokenizer.token_to_id("<eos>")
+        pad_id = tokenizer.token_to_id("<pad>")
+        blocked = [token for token in (bos_id, pad_id) if token is not None]
+        context = model.config.block_size
+        admit_model(model.config, multiplier=1, extra_bytes=context * model.config.vocab_size * 8)
     if not ids:
         raise ValueError("prompt produces no tokens")
     generated = []
-    bos_id = tokenizer.token_to_id("<bos>")
-    if bos_id is not None:
-        ids.insert(0, bos_id)
-    eos = tokenizer.token_to_id("<eos>")
-    pad_id = tokenizer.token_to_id("<pad>")
-    blocked = [token for token in (bos_id, pad_id) if token is not None]
+    vocabulary = tokenizer.get_vocab_size()
     generator = torch.Generator(device="cpu").manual_seed(seed)
-    context = model.config.block_size
-    admit_model(
-        model.config,
-        multiplier=1,
-        extra_bytes=context * model.config.vocab_size * 8,
-    )
     start = time.perf_counter()
     for _ in range(maximum):
-        logits = model(torch.tensor([ids[-context:]], dtype=torch.long))[0, -1]
+        tokens = torch.tensor([ids[-context:]], dtype=torch.long)
+        scores = model(tokens, last_only=True) if pretrained else model(tokens)
+        # Some pretrained checkpoints reserve output rows without tokenizer IDs.
+        logits = scores[0, -1, :vocabulary]
         if not bool(torch.isfinite(logits).all()):
             raise ValueError("model produced non-finite logits")
         if blocked:
@@ -380,6 +442,8 @@ def infer(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict
         else:
             token = int(logits.argmax())
         generated.append(token)
+        if pretrained and (len(generated) == 1 or len(generated) % 4 == 0):
+            progress({"phase": "generate", "tokens": len(generated)})
         if token == eos:
             break
         ids.append(token)

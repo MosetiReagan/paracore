@@ -245,6 +245,11 @@ async fn model_vocab(path: &Path) -> HttpResult<u64> {
     }
     let json: Value = serde_json::from_slice(&data)
         .map_err(|_| ApiError::invalid("Invalid artifact metadata"))?;
+    if json.get("pretrained").is_some() {
+        return Err(ApiError::invalid(
+            "Pretrained Qwen datasets cannot supply a native deployment tokenizer",
+        ));
+    }
     json.get("vocab_size")
         .and_then(Value::as_u64)
         .ok_or_else(|| ApiError::invalid("Invalid artifact vocabulary"))

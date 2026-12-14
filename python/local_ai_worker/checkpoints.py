@@ -44,14 +44,14 @@ def lock_run(run: Path) -> Iterator[None]:
         os.close(fd)
 
 
-def _directories(checkpoints: Path) -> list[Path]:
+def directories(checkpoints: Path) -> list[Path]:
     return sorted(
         (path for path in checkpoints.iterdir() if _STEP_NAME.fullmatch(path.name)),
         reverse=True,
     )
 
 
-def _clear_abandoned_staging(checkpoints: Path) -> None:
+def clear_abandoned_staging(checkpoints: Path) -> None:
     for path in checkpoints.iterdir():
         if path.name.startswith(".step-") and path.is_dir() and not path.is_symlink():
             shutil.rmtree(path)
@@ -63,7 +63,7 @@ def save(
     optimizer: optim.Optimizer,
     scheduler: optim.lr_scheduler.LambdaLR,
     state: dict,
-    keep: int,
+    keep: int | None,
     run_fingerprint: str,
     rng_states: tuple[Tensor, ...] | None = None,
 ) -> Path:
@@ -94,14 +94,20 @@ def save(
             staged / "manifest.json",
             {"version": 1, "run": run_fingerprint, "files": checksums},
         )
-    obsolete = _directories(checkpoints)[keep:]
+    if keep is not None:
+        prune(checkpoints, keep)
+    return path
+
+
+def prune(checkpoints: Path, keep: int) -> None:
+    """Prune only after the requested checkpoint has been durably published."""
+    obsolete = directories(checkpoints)[keep:]
     for entry in obsolete:
         if entry.is_symlink() or not entry.is_dir():
             raise ValueError(f"checkpoint is not a directory: {entry.name}")
         shutil.rmtree(entry)
     if obsolete:
         sync_directory(checkpoints)
-    return path
 
 
 def _read(path: Path, run_fingerprint: str) -> tuple[dict, dict, dict]:
@@ -206,6 +212,43 @@ def _validate_scheduler(state: dict, scheduler: optim.lr_scheduler.LambdaLR) -> 
         raise ValueError("invalid learning-rate scheduler state in checkpoint")
 
 
+INVALID_CHECKPOINT = (
+    OSError,
+    ValueError,
+    TypeError,
+    KeyError,
+    RuntimeError,
+    SafetensorError,
+    OverflowError,
+)
+
+
+def load_validated(
+    path: Path,
+    model: nn.Module,
+    optimizer: optim.Optimizer,
+    scheduler: optim.lr_scheduler.LambdaLR,
+    run_fingerprint: str,
+    validate_state: Callable[[object, int], object],
+    rng_keys: set[str],
+) -> tuple[dict, dict, dict, dict]:
+    """Read one candidate without mutating a live worker or its RNG stream."""
+    values, weights, tensors = _read(path, run_fingerprint)
+    validate_state(values["training"], int(path.name.removeprefix("step-")))
+    params = model.state_dict()
+    if params.keys() != weights.keys() or any(
+        weight.shape != params[name].shape or weight.dtype != params[name].dtype
+        for name, weight in weights.items()
+    ):
+        raise ValueError("checkpoint model tensors are incompatible")
+    optimizer_state = _restore_optimizer_state(values, tensors, optimizer, rng_keys)
+    _validate_scheduler(values, scheduler)
+    validation_rng = torch.Generator(device="cpu")
+    for key in rng_keys:
+        validation_rng.set_state(tensors[key])
+    return values, weights, optimizer_state, tensors
+
+
 def restore(
     checkpoints: Path,
     model: nn.Module,
@@ -220,8 +263,8 @@ def restore(
     selected_step: int | None = None,
 ) -> tuple[Path | None, dict | None]:
     if selected_step is None:
-        _clear_abandoned_staging(checkpoints)
-        candidates = _directories(checkpoints)
+        clear_abandoned_staging(checkpoints)
+        candidates = directories(checkpoints)
     else:
         candidates = [checkpoints / f"step-{selected_step:08}"]
     rng_keys = {"rng"} if world_size == 1 else {f"rng.{n}" for n in range(world_size)}
@@ -229,28 +272,10 @@ def restore(
     rejected = []
     for path in candidates:
         try:
-            values, weights, tensors = _read(path, run_fingerprint)
-            validate_state(values["training"], int(path.name.removeprefix("step-")))
-            params = model.state_dict()
-            if params.keys() != weights.keys() or any(
-                weight.shape != params[name].shape or weight.dtype != params[name].dtype
-                for name, weight in weights.items()
-            ):
-                raise ValueError("checkpoint model tensors are incompatible")
-            optimizer_state = _restore_optimizer_state(values, tensors, optimizer, rng_keys)
-            _validate_scheduler(values, scheduler)
-            validation_rng = torch.Generator(device="cpu")
-            for key in rng_keys:
-                validation_rng.set_state(tensors[key])
-        except (
-            OSError,
-            ValueError,
-            TypeError,
-            KeyError,
-            RuntimeError,
-            SafetensorError,
-            OverflowError,
-        ) as error:
+            values, weights, optimizer_state, tensors = load_validated(
+                path, model, optimizer, scheduler, run_fingerprint, validate_state, rng_keys
+            )
+        except INVALID_CHECKPOINT as error:
             if selected_step is not None:
                 raise ValueError("selected distributed checkpoint is invalid") from error
             rejected.append(path)

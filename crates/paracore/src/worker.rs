@@ -318,7 +318,28 @@ pub async fn cleanup_dataset_spools(config: &WorkerConfig, workspace: &Path) -> 
     outcome.with_context(|| format!("reconcile dataset spool: {}", diagnostic.trim()))
 }
 
+pub(crate) const THREAD_VARIABLES: [&str; 7] = [
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "BLIS_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+    "RAYON_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+];
+
 fn spawn_worker(config: &WorkerConfig, workspace: &Path, threads: usize) -> Result<Child> {
+    python_command(config, workspace, threads, "local_ai_worker")?
+        .spawn()
+        .with_context(|| format!("launch worker with {}", config.python.display()))
+}
+
+pub(crate) fn python_command(
+    config: &WorkerConfig,
+    workspace: &Path,
+    threads: usize,
+    module: &str,
+) -> Result<Command> {
     let interpreter = if config.python.file_name() != Some(config.python.as_os_str()) {
         // Keep the virtual environment symlink spelling used to locate pyvenv.cfg.
         std::path::absolute(&config.python).context("resolve Python executable path")?
@@ -327,7 +348,7 @@ fn spawn_worker(config: &WorkerConfig, workspace: &Path, threads: usize) -> Resu
     };
     let mut command = Command::new(&interpreter);
     command
-        .args(["-I", "-u", "-m", "local_ai_worker"])
+        .args(["-I", "-u", "-m", module])
         .current_dir(workspace)
         .env_clear()
         .env("CUDA_VISIBLE_DEVICES", "")
@@ -352,15 +373,7 @@ fn spawn_worker(config: &WorkerConfig, workspace: &Path, threads: usize) -> Resu
         command.env("PATH", std::env::join_paths(search_path)?);
     }
     let thread_count = threads.to_string();
-    for var in [
-        "OMP_NUM_THREADS",
-        "MKL_NUM_THREADS",
-        "OPENBLAS_NUM_THREADS",
-        "BLIS_NUM_THREADS",
-        "NUMEXPR_NUM_THREADS",
-        "RAYON_NUM_THREADS",
-        "VECLIB_MAXIMUM_THREADS",
-    ] {
+    for var in THREAD_VARIABLES {
         command.env(var, &thread_count);
     }
 
@@ -392,9 +405,7 @@ fn spawn_worker(config: &WorkerConfig, workspace: &Path, threads: usize) -> Resu
             Ok(())
         });
     }
-    command
-        .spawn()
-        .with_context(|| format!("launch worker with {}", interpreter.display()))
+    Ok(command)
 }
 
 async fn exchange(

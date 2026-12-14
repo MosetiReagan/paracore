@@ -80,3 +80,16 @@ loopback/tmpfs results, not a prediction for EC2 or a ten-host deployment.
 
 For AWS access setup, see [AWS MCP access](aws-mcp.md). Connecting an MCP server
 does not create workers or change the memory requirements above.
+
+## Partitioned training
+
+Use `paracore pipeline` to train a new decoder from scratch. Each worker holds a contiguous group of layers and its own optimizer state. The coordinator relays activations and gradients through local pipes or SSH and assembles the final model in the first workspace. For pretrained Qwen datasets use [QLoRA](../implementation/ml.md#pretrained-qwen-models).
+
+To adapt the two-worker inventory above, remove `master_addr`, `master_port`, `timeout_seconds` and each worker's `interface`. Save it as `pipeline.json`. Use a local first worker, a separate workspace per stage and matching prepared data in each. Set at least one model layer per worker and use a fresh output path. Each host must fit its assigned stages. Allow space on the coordinator for the assembled model. An optional top-level `status_file` enables [dashboard monitoring](../architecture/http-api.md#pipeline-monitoring).
+
+```bash
+paracore pipeline plan --config pipeline.json
+paracore pipeline run --config pipeline.json
+```
+
+Planning checks placement without creating the run. For recovery, keep every workspace and the original inventory, set `"resume": true` inside `spec` and repeat the run command. The coordinator restores a common checkpoint across stages. Preserve all stage directories if recovery reports incompatible checkpoints.

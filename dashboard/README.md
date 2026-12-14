@@ -38,3 +38,19 @@ The runner checks artifact integrity and selects compatible CPU attention settin
 Artifact paths are relative to the current project. The API validates job submissions, worker inputs and requests. Runtime settings are displayed from the server configuration.
 
 Rejected submissions and resume requests retain the server's explanation. Upload confirmation appears only after the server acknowledges the source; the selected file remains available for retry when an upload fails. Changing a form clears its previous success message. Check Experiments for the recorded status and error after cancellation or recovery.
+
+## Fine-tune a pretrained Qwen model
+
+Use a dense Qwen2, Qwen2.5, Qwen3 or Qwen3.5 checkpoint. Qwen3.5 uses only the text decoder. See the [CPU worker guide](../docs/implementation/ml.md#pretrained-qwen-models) for the supported formats and CLI examples.
+
+1. Place the local Hugging Face checkpoint under the API project's directory, for example `models/qwen`. Include `config.json`, `tokenizer.json` and the original floating-point Safetensors weights. Include the index and every shard for a sharded checkpoint. The source upload form accepts training data only.
+2. In **Datasets**, select your sources, enable **Use a pretrained Qwen tokenizer for QLoRA** and enter the project-relative directory. Start with the suggested 32 context tokens on a memory-constrained CPU host.
+3. In **Training**, choose **QLoRA fine-tuning**, the prepared dataset and the same model directory. The form starts with a microbatch of one and activation checkpointing enabled. This job runs on one host. Check **Experiments** for the adapter path, which defaults to `runs/qlora/adapter`.
+4. In **Evaluation**, enter the model directory and the QLoRA adapter. To compare against the unadapted model, enter the same model directory as the baseline. The validation split must contain examples.
+5. In **Export & deploy**, use **Local inference** with the model and adapter paths. If there are registered deployments, select **Choose a model directly**. Keep the original model alongside the adapter. The merge, model export and registered deployment forms do not apply QLoRA adapters.
+
+## Monitor a pipeline
+
+Set `status_file` in the pipeline inventory and pass that same absolute path to `paracore serve --pipeline-status-file` alongside your usual server options. Run `paracore pipeline plan --config inventory.json` to preview placement or `paracore pipeline run --config inventory.json` to train. In **Hardware**, the read-only **Pipeline resources** panel refreshes the latest CLI snapshot every five seconds while open.
+
+Combined RAM and CPU capacity count each host label once. Each worker keeps its assigned layers in its own memory. Layer numbers start at one. The panel separates host RAM available at planning time, each worker's memory estimate and its measured resident memory. CPU usage of 100% corresponds to one logical CPU. A running snapshot older than two minutes is marked stale. Completed and failed runs retain their last readings as historical snapshots.

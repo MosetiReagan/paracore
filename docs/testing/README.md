@@ -56,3 +56,25 @@ default; pass `--headed` on a configured desktop to watch the same checks.
 Sandboxing remains enabled unless `--browser-no-sandbox` is explicitly supplied.
 Local execution and valid CI definitions do not establish native ARM or hosted
 success; the release report records the actual executed scope.
+
+## Partitioned CPU training
+
+Run the numerical and recovery checks from the repository root with two available CPU threads. The test uses temporary workspaces and synthetic data. A third available CPU enables an additional middle-stage test.
+
+```bash
+uv sync --locked --python 3.12
+cargo build --locked --workspace
+uv run --locked python tests/e2e/verify_pipeline.py --binary target/debug/paracore
+```
+
+## Pretrained Qwen adapter checks
+
+After building the CLI, run the offline Qwen3 and Qwen3.5 fixtures, including two local Gloo ranks. The Qwen3.5 case mixes text, vision and multi-token prediction tensors in two Safetensors shards. It checks adapter updates, corrupt-checkpoint fallback, exact optimizer recovery, evaluation, generation and the final partial global batch.
+
+    uv run --locked python tests/e2e/verify_qlora.py --binary target/debug/paracore --distributed
+
+For an optional numerical comparison, use an isolated Transformers dependency. The script constructs small seeded reference models in memory, independently rounds their weights to the same groups and compares logits and adapter gradients across a 64-token chunk boundary. The worker has no Transformers dependency.
+
+    HF_HUB_OFFLINE=1 uv run --locked --no-sync --with transformers==5.5.4 python tests/e2e/verify_qwen35_parity.py
+
+For the official 4B smoke test, follow the [CPU worker guide](../implementation/ml.md#pretrained-qwen-models). The [trial record](../../TASKS.md#qwen35-text-only-qlora-2026-12-14) gives the pinned model revision and scope.

@@ -68,7 +68,7 @@ struct Worker {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-enum Transport {
+pub(crate) enum Transport {
     Local {},
     Ssh {
         user: String,
@@ -238,46 +238,8 @@ impl Worker {
                 "invalid Gloo interface name"
             );
         }
-        if let Transport::Ssh {
-            user,
-            host,
-            port,
-            identity_file,
-            known_hosts,
-            executable,
-        } = &self.transport
-        {
-            validate_host(host)?;
-            ensure!(
-                (1..=64).contains(&user.len())
-                    && !user.starts_with('-')
-                    && user
-                        .bytes()
-                        .all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte)),
-                "invalid SSH user"
-            );
-            ensure!(*port > 0, "invalid SSH port");
-            ensure!(
-                self.workspace.is_absolute(),
-                "remote workspace must be absolute"
-            );
-            ensure!(
-                self.python.as_ref().is_some_and(|path| path.is_absolute()),
-                "remote python executable must be absolute"
-            );
-            verify_ssh_file(identity_file, "identity_file")?;
-            verify_ssh_file(known_hosts, "known_hosts")?;
-            if let Some(path) = executable {
-                ensure!(
-                    path.is_absolute()
-                        && path
-                            .to_str()
-                            .is_some_and(|name| !name.chars().any(char::is_control)),
-                    "SSH executable must be an absolute remote path"
-                );
-            }
-        }
-        Ok(())
+        self.transport
+            .validate(&self.workspace, self.python.as_deref())
     }
 
     fn node_key(&self) -> String {
@@ -315,7 +277,7 @@ fn validate_host(host: &str) -> Result<()> {
     Ok(())
 }
 
-fn is_loopback(host: &str) -> bool {
+pub(crate) fn is_loopback(host: &str) -> bool {
     host.trim_end_matches('.').eq_ignore_ascii_case("localhost")
         || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
@@ -335,8 +297,8 @@ fn verify_ssh_file(path: &Path, field: &str) -> Result<()> {
 }
 
 impl Transport {
-    fn ssh_command(&self, subcommand: &str) -> Option<Command> {
-        let Self::Ssh {
+    pub(crate) fn validate(&self, workspace: &Path, python: Option<&Path>) -> Result<()> {
+        if let Transport::Ssh {
             user,
             host,
             port,
@@ -344,13 +306,62 @@ impl Transport {
             known_hosts,
             executable,
         } = self
-        else {
+        {
+            validate_host(host)?;
+            ensure!(
+                (1..=64).contains(&user.len())
+                    && !user.starts_with('-')
+                    && user
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte)),
+                "invalid SSH user"
+            );
+            ensure!(*port > 0, "invalid SSH port");
+            ensure!(workspace.is_absolute(), "remote workspace must be absolute");
+            ensure!(
+                python.is_some_and(Path::is_absolute),
+                "remote python executable must be absolute"
+            );
+            verify_ssh_file(identity_file, "identity_file")?;
+            verify_ssh_file(known_hosts, "known_hosts")?;
+            if let Some(path) = executable {
+                ensure!(
+                    path.is_absolute()
+                        && path
+                            .to_str()
+                            .is_some_and(|name| !name.chars().any(char::is_control)),
+                    "SSH executable must be an absolute remote path"
+                );
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn ssh_command(&self, subcommand: &str) -> Option<Command> {
+        let Self::Ssh { executable, .. } = self else {
             return None;
         };
         let program = executable
             .as_ref()
             .map(|path| format!("'{}'", path.to_string_lossy().replace('\'', "'\\''")))
             .unwrap_or_else(|| "paracore".to_owned());
+        let mut command = self.ssh_session()?;
+        command.arg(format!("{program} {subcommand}"));
+        Some(command)
+    }
+
+    pub(crate) fn ssh_session(&self) -> Option<Command> {
+        let Self::Ssh {
+            user,
+            host,
+            port,
+            identity_file,
+            known_hosts,
+            ..
+        } = self
+        else {
+            return None;
+        };
         let mut command = Command::new("ssh");
         command
             .args([
@@ -398,7 +409,6 @@ impl Transport {
             .arg(user)
             .arg("--")
             .arg(host)
-            .arg(format!("{program} {subcommand}"))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
@@ -431,30 +441,8 @@ impl Lease {
 }
 
 async fn discover(worker: &Worker, cancellation: &CancellationToken) -> Result<Capacity> {
-    if let Some(mut command) = worker.transport.ssh_command("hardware") {
-        let mut child = command
-            .stdin(Stdio::null())
-            .spawn()
-            .context("launch SSH registration")?;
-        let stderr = child.stderr.take().context("SSH stderr unavailable")?;
-        let mut diagnostics =
-            AbortOnDropHandle::new(tokio::spawn(worker::drain_diagnostics(stderr)));
-        let result = tokio::select! {
-            biased;
-            _ = cancellation.cancelled() => Err(Cancelled.into()),
-            result = timeout(PROFILE_TIMEOUT, async {
-                let mut raw = Vec::new();
-                child.stdout.take().context("SSH stdout unavailable")?
-                    .take((worker::MAX_MESSAGE_BYTES + 1) as u64).read_to_end(&mut raw).await?;
-                ensure!(raw.len() <= worker::MAX_MESSAGE_BYTES, "SSH registration output is too large");
-                ensure!(child.wait().await?.success(), "SSH registration failed");
-                serde_json::from_slice(&raw).context("decode remote hardware profile")
-            }) => result.context("SSH registration timed out").and_then(|result| result),
-        };
-        if result.is_err() && child.id().is_some() {
-            let _ = child.kill().await;
-        }
-        add_diagnostics(result, &mut diagnostics).await
+    if let Some(command) = worker.transport.ssh_command("hardware") {
+        ssh_profile(command, cancellation).await
     } else {
         let profile = hardware::profile()?;
         Ok(Capacity {
@@ -465,7 +453,35 @@ async fn discover(worker: &Worker, cancellation: &CancellationToken) -> Result<C
     }
 }
 
-async fn add_diagnostics<T>(
+pub(crate) async fn ssh_profile<T: serde::de::DeserializeOwned>(
+    mut command: Command,
+    cancellation: &CancellationToken,
+) -> Result<T> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .spawn()
+        .context("launch SSH registration")?;
+    let stderr = child.stderr.take().context("SSH stderr unavailable")?;
+    let mut diagnostics = AbortOnDropHandle::new(tokio::spawn(worker::drain_diagnostics(stderr)));
+    let result = tokio::select! {
+        biased;
+        _ = cancellation.cancelled() => Err(Cancelled.into()),
+        result = timeout(PROFILE_TIMEOUT, async {
+            let mut raw = Vec::new();
+            child.stdout.take().context("SSH stdout unavailable")?
+                .take((worker::MAX_MESSAGE_BYTES + 1) as u64).read_to_end(&mut raw).await?;
+            ensure!(raw.len() <= worker::MAX_MESSAGE_BYTES, "SSH registration output is too large");
+            ensure!(child.wait().await?.success(), "SSH registration failed");
+            serde_json::from_slice(&raw).context("decode remote hardware profile")
+        }) => result.context("SSH registration timed out").and_then(|result| result),
+    };
+    if result.is_err() && child.id().is_some() {
+        let _ = child.kill().await;
+    }
+    add_diagnostics(result, &mut diagnostics).await
+}
+
+pub(crate) async fn add_diagnostics<T>(
     result: Result<T>,
     diagnostics: &mut AbortOnDropHandle<String>,
 ) -> Result<T> {

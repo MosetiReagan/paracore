@@ -312,3 +312,13 @@ td time, time { font-size: 0.72rem; color: #5d687a; }
   line-height: 1.65;
 }
 .download-hint { margin-top: 12px; }
+
+.pipeline-state { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 16px; color: var(--muted); font-size: 0.82rem; }
+.pipeline-totals, .pipeline-workers { display: grid; gap: 12px; margin: 0; font-variant-numeric: tabular-nums; }
+.pipeline-totals { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); padding: 14px; background: var(--canvas); border-radius: 8px; }
+.pipeline-totals dt { font-size: 0.78rem; color: var(--muted); }
+.pipeline-totals dd { margin: 5px 0 0; font-weight: 640; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.pipeline-workers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 306px), 1fr)); list-style: none; padding: 0; }
+.pipeline-workers li { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.pipeline-workers h3 { display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem; font-weight: 650; gap: 6px; margin-bottom: 12px; overflow-wrap: anywhere; }
+.pipeline-workers .values > div { flex-wrap: wrap; gap: 2px 10px; }

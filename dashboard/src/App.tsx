@@ -7,6 +7,7 @@ import {
 import { Api, bytes, date, isActive, number } from './api';
 import type { Hardware, Job, Project, Settings } from './api';
 import { usePolling } from './poll';
+import { PipelinePanel } from './pipeline';
 import { JobDetails, RunTable } from './runs';
 import { Checkpoints, Datasets, Deployment, Evaluation, Models, Training } from './workflows';
 import { Empty, Entry, Notice, Panel, RequestForm, Values } from './ui';
@@ -335,7 +336,10 @@ function Workbench({ api, initial, signOut }: { api: Api; initial: Project[]; si
         projects.refresh();
         choose(item.id);
       }} /> :
-        view === 'hardware' ? <HardwareView hardware={hardware.value} /> :
+        view === 'hardware' ? <div className="stack">
+          <PipelinePanel api={api} />
+          <HardwareView hardware={hardware.value} />
+        </div> :
         view === 'settings' ? <SettingsView settings={settings.value} signOut={signOut} /> :
         project ? <ProjectView key={project.id} api={api} project={project} view={view} hardware={hardware.value}
           settings={settings.value} navigate={navigate} selected={selected} setSelected={setSelected} /> :

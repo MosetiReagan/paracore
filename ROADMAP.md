@@ -30,3 +30,11 @@ Statuses describe the acceptance evidence in [TASKS.md](TASKS.md). Tests with na
 ## GitHub publication checks (2026-12-12)
 
 The current Paracore rename, CPU DDP changes and retained benchmark documentation passed fresh Linux x86-64 Rust, Python, dashboard, CLI, distributed recovery, PostgreSQL/API/TLS and source-package checks, with independent QA and source/security review. Publication review also corrected a long-benchmark output-pipe stall and a procfs disappearance race in the lifecycle test. Eight llama.cpp cases remain skipped locally; fresh hosted/native ARM64, full installer-matrix and headed-browser results remain separate evidence. See [publication validation and scope](TASKS.md#github-publication-2026-12-12).
+
+## Partitioned CPU pipeline (2026-12-14)
+
+The CLI completed [two-host training and recovery](TASKS.md#memory-aware-cpu-pipeline-2026-12-14) across Linux x86-64 hosts. The existing DDP workflow remains separate. The test covered a small six-layer model, encrypted transport, distributed AdamW state, assembly, inference and held-out evaluation. Larger-than-host workloads, speedup and three physical hosts remain unverified.
+
+## CPU fine-tuning (2026-12-14)
+
+The [Qwen3.5-4B trial](TASKS.md#single-worker-trial) exercised two text-only CPU updates, recovery, inference and evaluation. The [release checks](TASKS.md#december-14-release-checks) cover local tuning and small two-rank QLoRA fixtures. Distributed 4B training and language quality remain open.

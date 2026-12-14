@@ -16,14 +16,13 @@ from safetensors.torch import load_file
 from torch import Tensor, optim
 from torch.nn import functional as F
 
-from . import checkpoints
+from . import checkpoints, cpu_tuning, qlora
 from .adapters import LoRAConfig, adapter_tensors, add_adapters, read_adapter, save_adapter
 from .batches import PackedDataset, open_dataset
 from .config import boolean, fields, integer, number
 from .model import (
     Decoder,
     ModelConfig,
-    admit_model,
     load_model,
     save_model,
     verify_model,
@@ -36,7 +35,8 @@ from .paths import (
     workspace_path,
     write_json,
 )
-from .resources import peak_rss_bytes, rss_bytes
+from .qwen import QwenConfig, QwenDecoder, load_qwen
+from .resources import available_memory, peak_rss_bytes, rss_bytes
 
 if TYPE_CHECKING:
     from torch.nn.parallel import DistributedDataParallel
@@ -108,6 +108,8 @@ class TrainingState:
 
 
 def _model_config(spec: dict, dataset: PackedDataset) -> ModelConfig:
+    if "pretrained" in dataset.manifest:
+        raise ValueError("pretrained datasets require qlora training mode")
     requested = spec.get("config", {})
     if not isinstance(requested, dict):
         raise TypeError("config must be an object")
@@ -123,28 +125,31 @@ def _compatible(config: ModelConfig, dataset: PackedDataset) -> None:
         raise ValueError("model vocabulary size or context is incompatible with dataset")
 
 
-def _admit_training(
+def _training_bytes(
     model: ModelConfig,
     dataset: PackedDataset,
     config: TrainingConfig,
     lora: LoRAConfig | None,
     world_size: int,
-) -> None:
+) -> int:
     tokens = config.batch_size * dataset.block_size
     layers = 1 if config.activation_checkpointing else model.n_layers
     logits_and_loss = 16 * tokens * model.vocab_size
     activations = 4 * tokens * (10 * model.d_model + 3 * model.d_ff) * layers
-    attention = 4 * tokens * dataset.block_size * model.n_heads * layers
+    # Attention may hold scores, probabilities and their gradients. A checkpoint
+    # retains block inputs across the full depth, even with one active block.
+    attention = 3 * 4 * tokens * dataset.block_size * model.n_heads * layers
+    retained = 4 * tokens * model.d_model * model.n_layers if config.activation_checkpointing else 0
     multiplier = 3 if lora else 5
     adapter_bytes = 6 * model.n_layers * model.d_model * lora.rank * 20 if lora else 0
-    admit_model(
-        model,
-        multiplier=multiplier,
-        extra_bytes=logits_and_loss
+    return (
+        model.parameter_count() * 4 * multiplier
+        + logits_and_loss
         + activations
         + attention
+        + retained
         + adapter_bytes
-        + tokens * 16 * world_size,
+        + tokens * 16 * world_size
     )
 
 
@@ -159,7 +164,7 @@ def _schedule(optimizer: optim.Optimizer, config: TrainingConfig) -> optim.lr_sc
 
 
 def _update(
-    model: Decoder,
+    model: Decoder | QwenDecoder,
     optimizer: optim.Optimizer,
     scheduler: optim.lr_scheduler.LambdaLR,
     batches: Iterator[Tensor],
@@ -191,7 +196,11 @@ def _update(
             else nullcontext()
         )
         with accumulation:
-            logits = (parallel if parallel is not None else model)(batch[:, :-1])
+            inputs = batch[:, :-1]
+            if pad < 0:
+                # Right padding is never part of a real token's causal prefix.
+                inputs = inputs.masked_fill(inputs == pad, 0)
+            logits = (parallel if parallel is not None else model)(inputs)
             loss = F.cross_entropy(
                 logits.reshape(-1, model.config.vocab_size),
                 labels,
@@ -238,7 +247,12 @@ def _metrics(state: TrainingState, steps: int) -> dict:
 
 
 def train(workspace: Path, spec: dict, progress: Callable[[dict], None]) -> dict:
-    return _train(workspace, spec, progress)
+    original_threads = torch.get_num_threads()
+    try:
+        return _train(workspace, spec, progress)
+    finally:
+        if torch.get_num_threads() != original_threads:
+            torch.set_num_threads(original_threads)
 
 
 def _train(
@@ -251,13 +265,14 @@ def _train(
     fields(
         spec,
         TrainingConfig.__dataclass_fields__.keys()
-        | {"dataset", "output", "config", "model", "mode", "resume", "lora_rank", "lora_alpha"},
+        | {"dataset", "output", "config", "model", "mode", "resume", "lora_rank", "lora_alpha"}
+        | ({"optimize_cpu"} if collective is None else set()),
     )
     mode = spec.get("mode", "scratch")
-    if mode not in ("scratch", "continued", "full", "lora"):
-        raise ValueError("training mode must be scratch, continued, full or lora")
-    if mode != "lora" and ({"lora_rank", "lora_alpha"} & spec.keys()):
-        raise ValueError("adapter settings require lora training mode")
+    if mode not in ("scratch", "continued", "full", "lora", "qlora"):
+        raise ValueError("training mode must be scratch, continued, full, lora or qlora")
+    if mode not in ("lora", "qlora") and ({"lora_rank", "lora_alpha"} & spec.keys()):
+        raise ValueError("adapter settings require lora or qlora training mode")
     config = TrainingConfig.parse(spec)
     resume = boolean(spec, "resume")
     dataset = open_dataset(workspace, spec.get("dataset"))
@@ -271,9 +286,17 @@ def _train(
         raise ValueError("model and config are mutually exclusive")
     torch.manual_seed(config.seed)
     torch.use_deterministic_algorithms(True)
-    model_config, base = (
-        verify_model(model_path) if model_path is not None else (_model_config(spec, dataset), None)
-    )
+    if mode == "qlora":
+        model_config, base, tokenizer = qlora.inspect_base(model_path, dataset, progress)
+        del tokenizer
+    else:
+        if "pretrained" in dataset.manifest:
+            raise ValueError("pretrained datasets require qlora training mode")
+        model_config, base = (
+            verify_model(model_path)
+            if model_path is not None
+            else (_model_config(spec, dataset), None)
+        )
     _compatible(model_config, dataset)
     if (
         base is not None
@@ -281,12 +304,57 @@ def _train(
         and base["files"]["tokenizer.json"] != sha256_file(dataset.tokenizer)
     ):
         raise ValueError("model tokenizer differs from the prepared dataset tokenizer")
-    lora = LoRAConfig.parse(spec, model_config.d_model) if mode == "lora" else None
+    lora = LoRAConfig.parse(spec, model_config.d_model) if mode in ("lora", "qlora") else None
     world_size = collective.world_size if collective is not None else 1
-    _admit_training(model_config, dataset, config, lora, world_size)
-    model = load_model(model_path) if model_path is not None else Decoder(model_config)
-    if lora is not None:
-        add_adapters(model, lora)
+
+    def estimate(candidate: TrainingConfig) -> int:
+        if isinstance(model_config, QwenConfig):
+            return qlora.estimate_bytes(
+                model_config,
+                lora,
+                candidate.batch_size,
+                dataset.block_size,
+                training=True,
+                checkpoint=candidate.activation_checkpointing,
+            )
+        return _training_bytes(model_config, dataset, candidate, lora, world_size)
+
+    cpu_request = None
+    cpu_plan = None
+    if boolean(spec, "optimize_cpu"):
+        limit = torch.get_num_threads()
+        cpu_request = {"config": asdict(config), "threads": limit}
+        recorded = read_json(file_path(output, "run.json")) if resume else None
+        if resume and (
+            not isinstance(recorded, dict) or recorded.get("cpu_request") != cpu_request
+        ):
+            raise ValueError("resume request differs from the recorded CPU training run")
+        config, threads = cpu_tuning.resolve(
+            config, dataset.rows("train"), limit, available_memory(), estimate, recorded
+        )
+        if threads != limit:
+            torch.set_num_threads(threads)
+        cpu_plan = {
+            "threads": threads,
+            "batch_size": config.batch_size,
+            "grad_accum": config.grad_accum,
+            "activation_checkpointing": config.activation_checkpointing,
+            "estimated_bytes": estimate(config),
+        }
+
+    needed = estimate(config)
+    if (available := available_memory()) is not None and needed > available:
+        raise ValueError(
+            f"estimated model allocation ({needed} bytes) exceeds available RAM ({available} bytes)"
+        )
+    if isinstance(model_config, QwenConfig):
+        if not resume and output.exists():
+            raise FileExistsError(f"artifact already exists: {output.name}")
+        model = load_qwen(model_path, model_config, base, lora, progress)
+    else:
+        model = load_model(model_path) if model_path is not None else Decoder(model_config)
+        if lora is not None:
+            add_adapters(model, lora)
     model.train()
     model.activation_checkpointing = config.activation_checkpointing
     optimizer = optim.AdamW(
@@ -312,8 +380,16 @@ def _train(
         "torch_version": str(torch.__version__),
     }
 
+    if mode == "qlora":
+        run_metadata["quantization"] = qlora.QUANTIZATION
+    if cpu_request is not None:
+        run_metadata["cpu_request"] = cpu_request
+
+    def with_plan(data: dict) -> dict:
+        return data if cpu_plan is None else data | {"cpu_plan": cpu_plan}
+
     def execute() -> dict:
-        return _run_training(
+        result = _run_training(
             workspace,
             output,
             model,
@@ -322,10 +398,11 @@ def _train(
             dataset,
             config,
             resume,
-            progress,
+            lambda event: progress(with_plan(event)),
             lambda: _publish_result(workspace, output, model, dataset, lora, base, model_path),
             collective,
         )
+        return with_plan(result)
 
     if collective is not None:
         run_metadata["world_size"] = world_size
@@ -351,7 +428,7 @@ def _train(
 def _run_training(
     workspace: Path,
     output: Path,
-    model: Decoder,
+    model: Decoder | QwenDecoder,
     optimizer: optim.Optimizer,
     scheduler: optim.lr_scheduler.LambdaLR,
     dataset: PackedDataset,
@@ -482,7 +559,7 @@ def _run_training(
 def _publish_result(
     workspace: Path,
     output: Path,
-    model: Decoder,
+    model: Decoder | QwenDecoder,
     dataset: PackedDataset,
     lora: LoRAConfig | None,
     base: dict | None,
@@ -504,6 +581,15 @@ def _publish_result(
 
     if base is None or base_path is None:
         raise RuntimeError("adapter publication requires verified base model metadata")
+    if isinstance(model, QwenDecoder):
+        qlora.publish(path, model, base, lora)
+        return {
+            "model": base_path.relative_to(workspace).as_posix(),
+            "adapter": reference,
+            "quantization": qlora.QUANTIZATION,
+            "packed_bytes": model.packed_bytes,
+            "base_parameters": model.config.parameter_count(),
+        }
     if path.exists():
         config, recorded = read_adapter(path, model, base)
         expected = adapter_tensors(model)

@@ -48,6 +48,15 @@ class PackedDataset:
                 raise ValueError(f"{split} dataset has no packed rows")
             return
         width = self.block_size + 1
+        pretrained = "pretrained" in self.manifest
+        vocab_size = (
+            self.manifest["tokenizer_identity"]["vocab_size"] if pretrained else self.vocab_size
+        )
+        padding = (
+            count * self.block_size - self.manifest["splits"][split]["target_tokens"]
+            if pretrained
+            else 0
+        )
         expected_type = pa.list_(pa.field("element", pa.int32(), nullable=False), width)
         path = file_path(self.path, f"{split}.parquet")
         with pq.ParquetFile(path) as parquet:
@@ -59,6 +68,7 @@ class PackedDataset:
                 raise ValueError(f"packed dataset row count mismatch: {split}")
             while cycle or start < count:
                 skip = start % count
+                remaining = count - skip
                 group = 0
                 while skip >= parquet.metadata.row_group(group).num_rows:
                     skip -= parquet.metadata.row_group(group).num_rows
@@ -82,7 +92,15 @@ class PackedDataset:
                     if rows.null_count or values.null_count:
                         raise ValueError(f"packed dataset contains null tokens: {split}")
                     raw = values.to_numpy(zero_copy_only=True)
-                    if raw.min() < 0 or raw.max() >= self.vocab_size:
+                    remaining -= len(rows)
+                    content = raw
+                    if remaining == 0 and padding:
+                        # Qwen padding uses a negative ignore index outside the real vocabulary.
+                        # It must occur only in the declared suffix of the last physical row.
+                        if not np.all(raw[-padding:] == self.pad_token_id):
+                            raise ValueError(f"invalid packed dataset padding: {split}")
+                        content = raw[:-padding]
+                    if content.min() < 0 or content.max() >= vocab_size:
                         raise ValueError(f"packed dataset contains out-of-range tokens: {split}")
                     tensor = torch.from_numpy(raw.astype(np.int64).reshape(-1, width))
                     room = batch_size - buffered

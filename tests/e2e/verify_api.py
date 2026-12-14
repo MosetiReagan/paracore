@@ -16,6 +16,7 @@ from pathlib import Path
 
 from safetensors.torch import load_file
 from torch import equal
+from verify_qlora import create_qwen
 
 
 def port() -> int:
@@ -97,9 +98,53 @@ class Service:
         with response:
             data = response.read()
             assert response.status == expected, (path, response.status, data[:1000])
+            if path == "/api/v1/pipeline" and expected != 401:
+                assert response.headers.get("Cache-Control") == "no-store"
             if response.headers.get_content_type() == "application/json":
                 return json.loads(data)
             return data
+
+
+def verify_pipeline_status(service: Service, path: Path):
+    endpoint = "/api/v1/pipeline"
+    assert service.request(endpoint) is None
+    sample = {
+        "version": 1,
+        "state": "running",
+        "updated_at": int(time.time()),
+        "step": 2,
+        "steps": 4,
+        "loss": 1.25,
+        "workers": [
+            {
+                "rank": rank,
+                "host": f"host-{rank + 1}",
+                "transport": transport,
+                "threads": 2,
+                "effective_threads": 4,
+                "memory_total_bytes": 8 << 30,
+                "memory_available_bytes": 6 << 30,
+                "estimated_bytes": 1 << 30,
+                "start": 2 * rank,
+                "end": 2 * rank + 2,
+                "parameters": 10000,
+                "rss_bytes": 400 << 20,
+                "cpu_percent": 165.5,
+            }
+            for rank, transport in enumerate(("local", "ssh"))
+        ],
+    }
+    path.write_text(json.dumps(sample))
+    service.request(endpoint, token="", expected=401)
+    assert service.request(endpoint) == sample
+    path.write_text(json.dumps({**sample, "workspace": str(service.workspace)}))
+    assert service.request(endpoint, expected=503) == {"error": "Pipeline status unavailable"}
+    path.unlink()
+    os.mkfifo(path)
+    service.request(endpoint, expected=503)
+    path.unlink()
+    assert service.request(endpoint) is None
+    print("PASS authenticated, uncached pipeline status and invalid file rejection", flush=True)
 
 
 def run(service):
@@ -248,6 +293,79 @@ def run(service):
     assert 1 <= generated["result"]["tokens"] <= 3
     assert request(invoke, method="PATCH", payload={"enabled": False})["enabled"] is False
     request(f"{invoke}/generate", method="POST", payload=generation, expected=409)
+    for name, hybrid in (("qwen", False), ("qwen35", True)):
+        model = f"models/{name}"
+        dataset = f"datasets/{name}"
+        create_qwen(project_disk / model, hybrid=hybrid)
+        prepared = succeeded(
+            submit(
+                "prepare_dataset",
+                {
+                    "sources": [artifact["path"]],
+                    "output": dataset,
+                    "pretrained": model,
+                    "block_size": 16,
+                },
+            )
+        )
+        assert prepared["result"]["manifest"]["pretrained"]["model_type"] == (
+            "qwen3_5" if hybrid else "qwen3"
+        )
+        native = succeeded(
+            submit(
+                "create_model",
+                {
+                    "output": f"models/same-vocab-{name}",
+                    "config": {"vocab_size": 288, "block_size": 16},
+                },
+            )
+        )["result"]["model"]
+        incompatible = request(
+            deployments,
+            method="POST",
+            expected=400,
+            payload={"name": "mixed", "model": native, "dataset": dataset},
+        )
+        assert "Pretrained" in incompatible["error"]
+        tuned = succeeded(
+            submit(
+                "train",
+                {
+                    "dataset": dataset,
+                    "model": model,
+                    "mode": "qlora",
+                    "output": f"runs/{name}",
+                    "steps": 2,
+                },
+            )
+        )["result"]
+        assert tuned["trainable_parameters"] == (1216 if hybrid else 896)
+        assert tuned["adapter"] == f"runs/{name}/adapter"
+        candidate = {"model": model, "adapter": tuned["adapter"]}
+        scored = succeeded(
+            submit(
+                "evaluate",
+                {
+                    **candidate,
+                    "dataset": dataset,
+                    "baseline": model,
+                    "max_batches": 1,
+                },
+            )
+        )["result"]
+        assert scored["comparison"]["loss_delta"] != 0
+        answer = succeeded(
+            submit("infer", {**candidate, "prompt": "Document", "max_new_tokens": 1})
+        )
+        assert answer["result"]["tokens"] == 1
+        assert any(
+            item["path"] == tuned["adapter"] + "/qlora.json"
+            for item in request(f"{prefix}/artifacts")
+        )
+        print(
+            f"PASS API {name} pretrained preparation, QLoRA, baseline comparison and inference",
+            flush=True,
+        )
     initial_projects = request(f"{api}/projects")
     service.stop()
     service.start()
@@ -322,8 +440,11 @@ def main():
         parser.error("DATABASE_URL must point to an empty, disposable PostgreSQL database")
     with tempfile.TemporaryDirectory(prefix="paracore-api-") as directory:
         service = Service(args.binary.absolute(), args.python.absolute(), Path(directory))
+        status = Path(directory) / "pipeline.json"
+        service.command.extend(["--pipeline-status-file", str(status)])
         try:
             service.start()
+            verify_pipeline_status(service, status)
             run(service)
             if args.verify_tls:
                 verify_tls_and_rotation(service, Path(directory))

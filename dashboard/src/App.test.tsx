@@ -109,6 +109,20 @@ afterEach(() => {
 });
 
 describe('Remediation workflows', () => {
+  it('requests authenticated pipeline snapshots only on Hardware and handles an unconfigured pipeline', async () => {
+    const fetch = server({ projects: [], respond: (url) => url === '/pipeline' ? Response.json(null) : undefined });
+    const user = await connect();
+    const hardware = await screen.findByRole('button', { name: 'Hardware' });
+    expect(fetch.mock.calls.some(([url]) => url.endsWith('/pipeline'))).toBe(false);
+    await user.click(hardware);
+    await screen.findByText(/No pipeline snapshot is available/);
+    expect(screen.getByText('serve --pipeline-status-file')).toBeTruthy();
+    expect(screen.getByText('Effective available RAM')).toBeTruthy();
+    const [, init] = fetch.mock.calls.find(([url]) => url === routeBase + '/pipeline')!;
+    expect(init?.cache).toBe('no-store');
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer ' + token);
+  });
+
   const stopped: Job = {
     id: 'job-recover', project_id: initialProject.id, operation: 'train', threads: 2,
     spec: { output: 'runs/training' }, state: 'interrupted', progress: null, result: null, error: null,
@@ -246,6 +260,111 @@ describe('Remediation workflows', () => {
     const jobs = await within(recent).findAllByRole('button', { name: /Train model/ });
     expect(jobs[0].textContent).toContain('runs/newer');
     expect(jobs[1].textContent).toContain('runs/older');
+  });
+});
+
+describe('Pretrained CPU fine-tuning', () => {
+  function directory(path: string, ...files: string[]): Artifact[] {
+    return [
+      { path, kind: 'directory', bytes: null },
+      ...files.map((name): Artifact => ({ path: path + '/' + name, kind: 'file', bytes: 64 })),
+    ];
+  }
+
+  const artifacts = [
+    ...directory('sources', 'corpus.txt'),
+    ...directory('models/native', 'config.json', 'tokenizer.json', 'model.safetensors', 'artifact.json'),
+    ...directory('models/qwen', 'config.json', 'tokenizer.json', 'model.safetensors'),
+    ...directory('models/sharded', 'config.json', 'tokenizer.json', 'model.safetensors.index.json'),
+    ...directory('runs/lora/adapter', 'adapter.safetensors', 'adapter.json'),
+    ...directory('runs/qlora/adapter', 'adapter.safetensors', 'qlora.json'),
+  ];
+
+  function suggestions(input: HTMLInputElement) {
+    return Array.from(input.list!.options, (option) => option.value);
+  }
+
+  it('uses the checkpoint tokenizer exclusively when preparing a QLoRA dataset', async () => {
+    const jobs: Job[] = [];
+    server({ artifacts, jobs });
+    const user = await connect();
+    await user.click(await screen.findByRole('button', { name: 'Datasets' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'sources/corpus.txt' }));
+    fireEvent.change(screen.getByLabelText('Reuse tokenizer (optional)'), { target: { value: 'native/tokenizer.json' } });
+    await user.click(screen.getByRole('checkbox', { name: /pretrained Qwen tokenizer/ }));
+    expect(screen.queryByLabelText('Reuse tokenizer (optional)')).toBeNull();
+    expect(screen.queryByLabelText('Vocabulary target')).toBeNull();
+    const model = screen.getByLabelText<HTMLInputElement>('Pretrained model directory');
+    expect(suggestions(model)).toEqual(['models/qwen', 'models/sharded']);
+    expect(model.required).toBe(true);
+    fireEvent.change(model, { target: { value: 'models/qwen' } });
+    await user.click(screen.getByRole('button', { name: 'Prepare dataset' }));
+    await screen.findByRole('heading', { name: 'Experiments' });
+    expect(jobs[0]).toMatchObject({ operation: 'prepare_dataset', spec: {
+      sources: ['sources/corpus.txt'], pretrained: 'models/qwen', block_size: 32,
+    } });
+    expect(jobs[0].spec).not.toHaveProperty('vocab_size');
+    expect(jobs[0].spec).not.toHaveProperty('tokenizer');
+  });
+
+  it('resets the base selection and uses low-memory defaults in QLoRA mode', async () => {
+    const jobs: Job[] = [];
+    server({ artifacts, jobs });
+    const user = await connect();
+    await user.click(await screen.findByRole('button', { name: 'Configure training' }));
+    const mode = screen.getByLabelText('Training mode');
+    await user.selectOptions(mode, 'lora');
+    fireEvent.change(screen.getByLabelText('Base model'), { target: { value: 'models/native' } });
+    await user.selectOptions(mode, 'qlora');
+    const model = screen.getByLabelText<HTMLInputElement>('Pretrained model directory');
+    expect(model.value).toBe('');
+    expect(suggestions(model)).toEqual(['models/qwen', 'models/sharded']);
+    fireEvent.change(model, { target: { value: 'models/sharded' } });
+    fireEvent.change(screen.getByLabelText('Training dataset'), { target: { value: 'datasets/qwen' } });
+    fireEvent.change(screen.getByLabelText('LoRA rank'), { target: { value: '8' } });
+    await user.click(screen.getByRole('button', { name: 'Train model' }));
+    await screen.findByRole('heading', { name: 'Experiments' });
+    expect(jobs[0]).toMatchObject({ operation: 'train', spec: {
+      dataset: 'datasets/qwen', model: 'models/sharded', mode: 'qlora', lora_rank: 8, lora_alpha: 8,
+      output: 'runs/qlora', batch_size: 1, activation_checkpointing: true,
+    } });
+  });
+
+  it('separates QLoRA adapters from mergeable adapters', async () => {
+    server({ artifacts });
+    const user = await connect();
+    await user.click(await screen.findByRole('button', { name: 'Models' }));
+    await screen.findByRole('heading', { name: 'QLoRA adapters' });
+    expect(suggestions(screen.getByLabelText('Adapter'))).toEqual(['runs/lora/adapter']);
+    expect(suggestions(screen.getByLabelText('Base model'))).toEqual(['models/native']);
+  });
+
+  it.each(['evaluate', 'infer'])('applies a QLoRA adapter in a direct %s job', async (operation) => {
+    const jobs: Job[] = [];
+    server({ artifacts, jobs });
+    const user = await connect();
+    const evaluate = operation === 'evaluate';
+    await user.click(await screen.findByRole('button', { name: evaluate ? 'Evaluation' : 'Export & deploy' }));
+    const panel = within(screen.getByRole('heading', { name: evaluate ? 'Evaluate on the validation split' : 'Local inference' }).closest('section')!);
+    const adapter = panel.getByLabelText<HTMLInputElement>('QLoRA adapter (optional)');
+    expect(suggestions(adapter)).toEqual(['runs/qlora/adapter']);
+    const model = panel.getByLabelText<HTMLInputElement>('Model');
+    expect(suggestions(model)).toContain('models/qwen');
+    fireEvent.change(model, { target: { value: 'models/qwen' } });
+    fireEvent.change(adapter, { target: { value: 'runs/qlora/adapter' } });
+    if (evaluate) {
+      fireEvent.change(panel.getByLabelText('Dataset'), { target: { value: 'datasets/qwen' } });
+      fireEvent.change(panel.getByLabelText('Baseline model (optional)'), { target: { value: 'models/qwen' } });
+    } else {
+      expect(suggestions(screen.getByLabelText('Deployment model'))).not.toContain('models/qwen');
+      fireEvent.change(panel.getByLabelText('Prompt'), { target: { value: 'Once upon a time' } });
+    }
+    await user.click(panel.getByRole('button', { name: evaluate ? 'Evaluate model' : 'Generate text' }));
+    await screen.findByRole('heading', { name: 'Experiments' });
+    expect(jobs[0]).toMatchObject({ operation, spec: {
+      model: 'models/qwen', adapter: 'runs/qlora/adapter',
+      ...(evaluate ? { dataset: 'datasets/qwen', baseline: 'models/qwen' } : { prompt: 'Once upon a time' }),
+    } });
   });
 });
 
