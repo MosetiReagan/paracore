@@ -1,5 +1,9 @@
 # Engineering tasks and evidence
 
+## README guide refresh (2026-12-24)
+
+Expanded `README.md` with dataset, training/evaluation, API, distributed-mode, and operations walkthroughs. All 43 Markdown links were parsed; local paths and heading anchors resolve, and `git diff --check` passed. This documentation-only change does not modify runtime behavior or milestone acceptance criteria; runtime and product test suites were not run.
+
 ## GitHub publication (2026-12-12)
 
 The user authorized committing and pushing the current Paracore work to the existing GitHub repository. Lead owns the commit inventory, dashboard and packaging checks, integration, and publication to `remediation/production-hardening-20261203`. Independent QA `/root/publication_qa` owns read-only Rust and Python validation of the current checkout. Independent reviewer `/root/publication_review` owns read-only source, workflow, artifact, and credential review. Neither agent edits product files; build and test outputs stay outside the commit. Existing worktrees and unrelated user files remain preserved.

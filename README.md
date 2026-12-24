@@ -118,6 +118,75 @@ Paths in operation specifications are relative to the workspace. Each command pr
 
 To resume a training run, submit the same training specification and output path with "resume": true. The dataset, model, training settings, thread count, and PyTorch version must match the saved run. See [training and checkpoint recovery](docs/implementation/ml.md#checkpoints-and-recovery).
 
+## Prepare and inspect your own data
+
+Put source files inside the workspace and refer to them with workspace-relative paths. Preparation accepts UTF-8 text, CSV, JSONL, and Parquet. Text files are read one document per line; CSV, JSONL, and Parquet use a string column, named `text` by default. A JSONL file contains one object per nonblank line.
+
+For a JSONL corpus, save a specification such as `prepare.json`:
+
+~~~json
+{
+  "sources": ["sources/corpus.jsonl"],
+  "output": "datasets/domain-v1",
+  "vocab_size": 2048,
+  "block_size": 128,
+  "validation_fraction": 0.1,
+  "seed": 11,
+  "text_column": "text",
+  "min_chars": 1
+}
+~~~
+
+Run preparation and then verify the published dataset:
+
+~~~bash
+paracore run prepare_dataset --workspace workspace --threads 4 --spec prepare.json
+paracore run verify_dataset --workspace workspace --spec - <<'JSON'
+{"dataset":"datasets/domain-v1"}
+JSON
+~~~
+
+Preparation normalizes line endings and Unicode, removes NUL bytes and surrounding whitespace, filters short records, and deduplicates cleaned documents. It assigns whole documents to deterministic training and validation splits before packing token windows; long documents are not silently truncated. Review the manifest's counts and the tokenizer's unknown-token counts before training, especially when choosing a small vocabulary.
+
+A prepared dataset contains `tokenizer.json`, `manifest.json`, `train.parquet`, `validation.parquet`, and `provenance.parquet`. The manifest records configuration, source and artifact hashes, and data counts. Verification checks those recorded identities and validates the packed rows, token ranges, document boundaries, and counts. Keep the original source files if you need to independently reproduce the preparation: hashes in the prepared artifact do not replace the source data.
+
+To reuse a tokenizer from a prepared dataset or model, follow the tokenizer identity and compatibility requirements in [Prepared datasets](docs/architecture/datasets.md). Training and evaluation require the dataset tokenizer to match the model tokenizer; matching vocabulary sizes alone is not enough.
+
+## Train, resume, and evaluate
+
+A training specification selects a prepared dataset, a new run directory, and the workload. For example, save this as `train.json`:
+
+~~~json
+{
+  "dataset": "datasets/domain-v1",
+  "output": "runs/domain",
+  "steps": 1000,
+  "batch_size": 4,
+  "checkpoint_every": 100,
+  "seed": 42
+}
+~~~
+
+Start the job from the same workspace:
+
+~~~bash
+paracore run train --workspace workspace --threads 4 --spec train.json
+~~~
+
+The worker writes progress events to stderr and its final JSON result to stdout. Keep both streams when recording an experiment. The thread count is part of the run configuration. If the host is constrained, inspect `paracore hardware` first; use `--optimize-cpu` only with `train`, and remember that `--memory-limit-bytes` limits virtual address space rather than resident memory.
+
+A compatible interrupted run can resume from its existing output directory. Keep the same dataset, model, training settings, thread count, and Python/PyTorch environment, then add `"resume": true` to the original training specification and rerun the same command. Do not change the run's inputs or output path between the original request and recovery. The [training guide](docs/implementation/ml.md#checkpoints-and-recovery) explains checkpoint compatibility and recovery behavior.
+
+Evaluate a saved model on the dataset's held-out split:
+
+~~~bash
+paracore run evaluate --workspace workspace --threads 4 --spec - <<'JSON'
+{"model":"runs/domain/model","dataset":"datasets/domain-v1","batch_size":4}
+JSON
+~~~
+
+Evaluation reports token-weighted cross-entropy and perplexity together with timing and memory telemetry. For a regression gate, supply a compatible `baseline` model and a `max_loss_increase` threshold in the same specification. Inspect the returned `comparison.passed` field: the evaluation job can finish successfully while the comparison reports a regression. A validation loss comparison measures that fixed tokenized split; it does not establish general language quality or domain-specific behavior. See [Evaluation, export, and inference](docs/implementation/operations.md) for provenance and interpretation.
+
 ## Serve the API and dashboard
 
 The API requires PostgreSQL and an owner-only bearer-token file. It binds to 127.0.0.1:8020 by default. The following setup is for a local PostgreSQL service using peer authentication:
@@ -144,11 +213,88 @@ Open [http://127.0.0.1:8020/](http://127.0.0.1:8020/) and enter the token. GET /
 
 For non-loopback access, pass --allow-remote and TLS certificate/key files. Put a public endpoint behind an authenticated TLS proxy and restrict network access. One bearer token grants operator access to all projects in the instance; do not expose it to untrusted users.
 
+## Use the HTTP API
+
+The dashboard and API use the same authenticated Rust service. Every `/api/v1` request needs the bearer token; `/healthz` is public. The API manages projects, source uploads, jobs, event history, deployments, and queued generation. It stores metadata in PostgreSQL and keeps large project files in the workspace.
+
+After starting the service in the previous section, set the local endpoint and read the token from its private file:
+
+~~~bash
+API=http://127.0.0.1:8020
+TOKEN_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/local-ai/api-token"
+TOKEN="$(cat "$TOKEN_FILE")"
+curl -fsS "$API/healthz"
+~~~
+
+Create a project and copy the returned project ID into `PROJECT_ID`:
+
+~~~bash
+curl -fsS -X POST "$API/api/v1/projects" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"domain-model"}'
+~~~
+
+Upload a source file into that project's `sources/` directory:
+
+~~~bash
+export PROJECT_ID='paste-the-project-id-here'
+curl -fsS -X PUT "$API/api/v1/projects/$PROJECT_ID/sources/corpus.txt" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/octet-stream" \
+  --data-binary @workspace/corpus.txt
+~~~
+
+Submit work by posting an operation and its JSON specification. This example prepares the uploaded file:
+
+~~~bash
+curl -fsS -X POST "$API/api/v1/projects/$PROJECT_ID/jobs" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"operation":"prepare_dataset","threads":2,"spec":{"sources":["sources/corpus.txt"],"output":"datasets/domain","vocab_size":2048,"block_size":128,"validation_fraction":0.1}}'
+~~~
+
+The response includes a job ID. Use it to inspect current state and progress events:
+
+~~~bash
+export JOB_ID='paste-the-job-id-here'
+curl -fsS "$API/api/v1/jobs/$JOB_ID" \
+  -H "Authorization: Bearer $TOKEN"
+curl -fsS "$API/api/v1/jobs/$JOB_ID/events?after=0" \
+  -H "Authorization: Bearer $TOKEN"
+~~~
+
+The same job interface supports training, evaluation, export, cancellation, and eligible training recovery. Project deployments can register a model and queue generation through the API. A project runs one worker at a time, and the global scheduler applies configured job and CPU budgets. Read the [HTTP API guide](docs/architecture/http-api.md) before building automation: it documents route payloads, upload idempotency, job states, recovery, deadlines, database/workspace binding, and response limits.
+
+The API is intended for one trusted operator. It binds to loopback by default; exposing it outside the host requires explicit remote access and TLS configuration. Do not put the token in browser scripts, logs, source control, or shared shell history.
+
 ## Pretrained Qwen fine-tuning
 
 The worker uses checkpoint files supplied by the operator; it does not download or execute model code. It accepts documented local floating-point Safetensors layouts for dense Qwen2, Qwen2.5, Qwen3, and the text decoder of Qwen3.5. QLoRA uses INT4 packed base matrices with FP32 computation and saves the adapter separately. Keep the complete base checkpoint for inference and recovery.
 
 This path does not support image/video inputs, chat-template processing, mixture-of-experts models, prequantized input weights, or using the resulting QLoRA adapter with native adapter merge, GGUF export, or registered API deployments. See [Pretrained Qwen models](docs/implementation/ml.md#pretrained-qwen-models) for checkpoint layout, data/tokenizer setup, memory notes, and commands.
+
+## Choose a distributed execution mode
+
+Paracore has two different multi-worker workflows. Choose based on how model state fits on each machine:
+
+| Mode | What is split | Memory requirement | Command |
+| --- | --- | --- | --- |
+| CPU DDP | Training data batches and gradient computation are distributed across ranks. | Every rank holds a full copy of the model, gradients, optimizer state, and activations. Worker memory is not pooled. | `paracore distributed run --config inventory.json` |
+| Partitioned pipeline | A newly initialized model's layer ranges are assigned to stages. Activations and gradients move between stages. | Each worker must fit its assigned layers; the coordinator also needs room to assemble the final model. | `paracore pipeline plan --config pipeline.json`, then `paracore pipeline run --config pipeline.json` |
+
+Start with the examples in [Distributed CPU training](docs/deployment/distributed.md). Use the pipeline `plan` command to check worker placement before starting a run. For DDP, provide the same Paracore release and prepared dataset manifest on every host. Rank control over SSH uses pinned host keys; Gloo peer traffic needs a trusted private network and reachable rendezvous and peer ports. Neither adding hosts nor adding threads guarantees higher throughput, so measure the intended model and context on the target machines.
+
+Qwen fine-tuning uses the single-worker QLoRA path described below; the partitioned pipeline is for a newly initialized model. DDP does not shard model memory. These distinctions matter when assessing whether a workload fits.
+
+## Common operational checks
+
+- Run `paracore hardware` to inspect the Linux resources and limits visible to the process. CPU affinity and cgroup quotas can reduce the usable capacity below the host's advertised totals.
+- If the worker cannot find its Python environment, set `PARACORE_PYTHON` or pass `--python /path/to/python`. For a source checkout, install the locked worker dependencies with `uv sync --locked --python 3.12`.
+- If training or evaluation reports a tokenizer mismatch, prepare the dataset with the model's tokenizer or verify that the exact tokenizer bytes and configuration match. A same-sized vocabulary is not sufficient.
+- If an API job stops when the service is restarted, inspect its persisted status and use the API or dashboard recovery flow for eligible training. Keep the database and workspace path consistent with the original service configuration.
+- Before upgrades, back up PostgreSQL and the project workspace together. A binary rollback does not roll a database schema back; restore the matching database backup if an older release cannot use the migrated schema.
+- Use `paracore-manage doctor` to inspect the installed release and its runtime prerequisites. For source-checkout issues, use the verification commands in [Contributing](CONTRIBUTING.md) and the independent procedures in [Verification](docs/testing/README.md).
 
 ## Security and operations
 

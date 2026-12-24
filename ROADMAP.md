@@ -19,6 +19,10 @@ Statuses describe the acceptance evidence in [TASKS.md](TASKS.md). Tests with na
 | M12 Product identity | VERIFIED | Paracore brand, CLI/package/archive names and dashboard identity updated; legacy commands/configuration and persisted install/workspace data remain supported. Clean-snapshot package and installer checks passed on Linux x86-64 |
 
 
+## README documentation update (2026-12-24)
+
+The README now includes real-data preparation, training recovery and evaluation, authenticated API requests, distributed-mode selection, and operational guidance. Its Markdown links and local heading anchors resolve, and `git diff --check` passed. This documentation-only update does not change a release gate; milestone evidence and open scope above remain unchanged.
+
 ## CPU DDP acceleration and AWS access (2026-12-05)
 
 - Native CPU DDP/Gloo buckets with asynchronous SUM, accumulation-aware synchronization, safe empty-rank behavior and unchanged checkpoint artifacts are implemented. Same-engine three-rank multi-bucket recovery and loading existing manual-reducer checkpoints were exercised. Mixed reducer versions reject before initialization.
