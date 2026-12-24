@@ -19,6 +19,18 @@ Statuses describe the acceptance evidence in [TASKS.md](TASKS.md). Tests with na
 | M12 Product identity | VERIFIED | Paracore brand, CLI/package/archive names and dashboard identity updated; legacy commands/configuration and persisted install/workspace data remain supported. Clean-snapshot package and installer checks passed on Linux x86-64 |
 
 
+## Product goals not covered by current verified milestones
+
+A milestone marked VERIFIED has passed its stated acceptance evidence; it does not mean every part of the long-term CPU-native platform vision is complete.
+
+| Product goal | Current state | Follow-up acceptance needed |
+| --- | --- | --- |
+| Background use on employee workstations | Per-job thread limits, cgroup-aware capacity discovery, scheduler CPU budgets, and memory admission exist. Paracore does not detect user activity, identify idle CPU time, automatically yield/pause work, or set a dedicated low-priority policy. | Add and measure an explicit background policy under interactive CPU load, including responsiveness, resource ceilings, cancellation, and recovery. |
+| One management plane for a remote fleet | The CLI launches DDP and partitioned-pipeline workers. The API scheduler manages local project jobs; the dashboard can read pipeline status but does not own distributed worker registration or job lifecycle. | Define an authenticated API and dashboard workflow for remote worker enrollment, placement, progress, failure recovery, and resource accounting before claiming unified fleet management. |
+| Twenty-computer deployment | Multi-host DDP and worker-loss recovery were verified across two x86-64 VMs. The documented 20-host office topology has not been executed. | Run a representative multi-host acceptance trial and report throughput, resource use, failure recovery, and network requirements for the selected workload. |
+| Distributed CPU efficiency | The recorded two-VM sample reached 0.367x single-rank training throughput. Later reducer comparisons show improvements against the prior reducer at the same two-rank allocation; they do not show that two ranks beat one rank. | Measure single-rank versus multi-rank performance on controlled target hardware, with matched workloads, full-job wall time, per-rank memory, and validation results. |
+| Foundation-model capacity and quality | Small decoders can be trained from scratch, and fine-tuning workflows exist. Current evidence does not certify large-scale foundation-model capacity or model quality. | Set a target model/workload and publish CPU-hour, memory, recovery, evaluation, and quality criteria before sizing a production training plan. |
+
 ## README documentation update (2026-12-24)
 
 The README now includes real-data preparation, training recovery and evaluation, authenticated API requests, distributed-mode selection, and operational guidance. Its Markdown links and local heading anchors resolve, and `git diff --check` passed. This documentation-only update does not change a release gate; milestone evidence and open scope above remain unchanged.

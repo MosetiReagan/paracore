@@ -18,6 +18,36 @@ Paracore is designed for a **single trusted operator**. It runs numerical work o
 
 Training loss and small synthetic workflows help check that the software runs; they do not establish the language quality of a model.
 
+## Product goal and current scope
+
+Paracore's long-term goal is to make model training more accessible by using Linux CPU computers that organizations already own. The current product supplies an end-to-end CPU language-model workflow: data preparation, training, recovery, evaluation, export, local inference, and operations. It is a practical base for small internal models and experiments; the verified workflows do not establish the training capacity or language quality of a production-scale foundation model such as a future Hillgan/KaziAI model.
+
+| Objective | Current implementation | Verified boundary |
+| --- | --- | --- |
+| CPU-native training | Rust supervises isolated Python workers using CPU-only PyTorch. The native decoder can be trained from scratch, continued, or fully fine-tuned. | GPU execution is not supported. Model size and duration depend on each host's CPU, memory, and storage. |
+| Distributed training | PyTorch DDP synchronizes CPU ranks through Gloo. The separate partitioned pipeline divides a newly initialized model into layer stages over local or SSH workers. | DDP keeps a complete model and optimizer copy on every rank; it does not pool RAM. The pipeline has different placement and checkpoint requirements. |
+| Background use of office computers | Per-job thread counts, cgroup-aware capacity discovery, API CPU budgets, and memory admission limit resource use. | There is no user-activity or idle-CPU detection, automatic pause/yield policy, or dedicated low-priority training mode. A thread limit is a cap, not a promise that only otherwise-idle CPU time will be consumed. |
+| Fine-tuning | Continued pretraining, full-weight fine-tuning, LoRA, and a documented CPU QLoRA path for supported dense Qwen checkpoints. | QLoRA support has checkpoint, context, and adapter-use limits; see the [CPU worker guide](docs/implementation/ml.md#pretrained-qwen-models). |
+| Resource management | Runtime admission accounts for visible CPU affinity/quota and memory headroom. API jobs share configured CPU, worker, and memory budgets. | --memory-limit-bytes and --worker-memory-limit-bytes constrain virtual address space; use a service cgroup for strict aggregate resident-memory enforcement. |
+| Unified management | The CLI runs local jobs and launches distributed DDP or partitioned-pipeline jobs. The authenticated Rust API and React dashboard manage projects, local jobs, deployments, and inference. | Distributed DDP and pipeline execution are CLI-led. The dashboard can display a pipeline status snapshot, but the API does not yet register and schedule a remote worker fleet as managed jobs. |
+
+### Architecture
+
+| Component | Implementation |
+| --- | --- |
+| Runtime, CLI, API, and orchestration | Rust |
+| Numerical training and data operations | Isolated Python worker with CPU-only PyTorch |
+| Data-parallel synchronization | Gloo through PyTorch DDP |
+| Operating system and target architectures | Linux; x86-64 and ARM64, with verification tied to the revisions and environments in the [roadmap](ROADMAP.md) |
+| Web dashboard | React and TypeScript, served through the Rust API |
+| Model artifacts | Safetensors, row-wise INT8 storage, and GGUF |
+
+### The 20-computer office scenario
+
+A 20-computer office cluster is a deployment goal, not a tested scale claim. Each host needs a matching Paracore installation, compatible prepared-data and model artifacts, and enough local resources for its assigned work. Use DDP only when each participating machine can hold a full model, its optimizer state, and training activations. Use the partitioned pipeline when dividing a newly initialized model into layer ranges is a better fit; each stage must still fit its assigned layers, and the coordinator must have room to assemble the final model.
+
+Keep Gloo peer traffic on a trusted private network, pin SSH host keys for remote rank control, and set per-host thread and memory budgets from the capacity actually available to the Paracore process. The [distributed deployment guide](docs/deployment/distributed.md) has a two-worker inventory and recovery procedure. Current multi-host evidence covers two VMs; no 20-host throughput, reliability, or cost result is claimed. Distributed training is not guaranteed to be faster: the recorded two-VM comparison measured 0.367x the single-rank training throughput in that workload. Later DDP reducer measurements compare implementations at the same two-rank allocation and do not establish scaling beyond a single worker. See [distributed benchmark results](docs/benchmarking/two-vm-gloo.md) and [DDP reducer measurements](docs/benchmarking/ddp-cpu-2026-12-05.md).
+
 ## How it is put together
 
 - **Rust runtime and CLI** profile Linux CPU and memory limits, admit worker resources, supervise worker processes, manage job state, and provide the authenticated HTTP API.

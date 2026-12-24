@@ -1,5 +1,9 @@
 # Engineering tasks and evidence
 
+## CPU-native platform objective alignment
+
+Expanded `README.md` with the CPU-native platform objective, the Rust/PyTorch/Gloo/Linux/React architecture, and a 20-computer deployment scenario. The README now maps each objective to the current implementation and names the verified boundaries: background use has resource caps but no idle-aware policy; API/dashboard orchestration does not manage remote DDP or pipeline jobs; twenty-host operation is unverified; and recorded distributed throughput remains workload-dependent. Added corresponding uncompleted product gates to `ROADMAP.md`. Checked every newly added local README path and heading anchor, and `git diff --check` passed. Documentation-only change; runtime tests were not run.
+
 ## README guide refresh (2026-12-24)
 
 Expanded `README.md` with dataset, training/evaluation, API, distributed-mode, and operations walkthroughs. All 43 Markdown links were parsed; local paths and heading anchors resolve, and `git diff --check` passed. This documentation-only change does not modify runtime behavior or milestone acceptance criteria; runtime and product test suites were not run.
